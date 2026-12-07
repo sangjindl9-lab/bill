@@ -1,0 +1,455 @@
+import { z } from "zod";
+
+/* ────────────────────────────── 사실(Fact) ────────────────────────────── */
+
+export const FACT_KINDS = [
+  "sku",
+  "name",
+  "brand",
+  "category",
+  "model",
+  "color",
+  "size",
+  "spec",
+  "material",
+  "components",
+  "origin",
+  "certification",
+  "caution",
+] as const;
+export type FactKind = (typeof FACT_KINDS)[number];
+
+export const FACT_SOURCES = [
+  "seller_input", // 판매자 입력
+  "original_photo", // 원본 사진
+  "ocr", // OCR (후보만)
+  "supplier_doc", // 공급사 자료
+  "ai_suggestion", // AI 제안 (승인 전에는 사실이 아님)
+] as const;
+export type FactSource = (typeof FACT_SOURCES)[number];
+
+export const FACT_STATUSES = ["unverified", "conflict", "approved"] as const;
+export type FactStatus = (typeof FACT_STATUSES)[number];
+
+export const FACT_SOURCE_LABEL: Record<FactSource, string> = {
+  seller_input: "판매자 입력",
+  original_photo: "원본 사진",
+  ocr: "OCR 추출(후보)",
+  supplier_doc: "공급사 자료",
+  ai_suggestion: "AI 제안(후보)",
+};
+
+export const FACT_STATUS_LABEL: Record<FactStatus, string> = {
+  unverified: "미확인",
+  conflict: "충돌",
+  approved: "승인",
+};
+
+export interface Fact {
+  id: string;
+  projectId: string;
+  kind: FactKind;
+  label: string;
+  value: string;
+  unit: string | null;
+  source: FactSource;
+  evidence: string | null;
+  status: FactStatus;
+  previousValue: string | null;
+  conflictValue: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+
+/* ────────────────────────────── 사진 ────────────────────────────── */
+
+export const PHOTO_ROLES = [
+  "hero",
+  "front",
+  "side",
+  "back",
+  "label",
+  "detail",
+  "usage",
+] as const;
+export type PhotoRole = (typeof PHOTO_ROLES)[number];
+
+export const PHOTO_ROLE_LABEL: Record<PhotoRole, string> = {
+  hero: "대표컷",
+  front: "정면",
+  side: "측면",
+  back: "뒷면",
+  label: "라벨",
+  detail: "디테일",
+  usage: "사용컷",
+};
+
+export type PhotoWarningCode =
+  | "low_resolution"
+  | "blurry"
+  | "similar"
+  | "label_unreadable"
+  | "no_angle_guidance";
+
+export interface PhotoWarning {
+  code: PhotoWarningCode;
+  message: string;
+}
+
+export interface Photo {
+  id: string;
+  projectId: string;
+  originalName: string;
+  mime: string;
+  width: number;
+  height: number;
+  bytes: number;
+  role: PhotoRole;
+  roleSource: "suggested" | "user";
+  warnings: PhotoWarning[];
+  orderIndex: number;
+  createdAt: string;
+}
+
+export type DerivativeKind =
+  | "crop"
+  | "zoom"
+  | "rotate"
+  | "brightness"
+  | "background";
+
+export interface PhotoDerivative {
+  id: string;
+  projectId: string;
+  photoId: string;
+  kind: DerivativeKind;
+  params: Record<string, number | string>;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
+/* ────────────────────────────── 블록 ────────────────────────────── */
+
+export const BLOCK_TYPES = [
+  "hero", // 대표 이미지
+  "points", // 구매 포인트
+  "gallery", // 사진·확대 컷
+  "usage", // 사용법
+  "spec", // 옵션·스펙표
+  "components", // 구성품·주의사항
+  "faq", // FAQ·배송/교환
+] as const;
+export type BlockType = (typeof BLOCK_TYPES)[number];
+
+export const BLOCK_LABEL: Record<BlockType, string> = {
+  hero: "대표 이미지",
+  points: "구매 포인트",
+  gallery: "사진·확대 컷",
+  usage: "사용법",
+  spec: "옵션·스펙표",
+  components: "구성품·주의사항",
+  faq: "FAQ·배송/교환",
+};
+
+const heroDataSchema = z.object({
+  heading: z.string().max(160),
+  subheading: z.string().max(400),
+  imagePhotoId: z.string().nullable(),
+  badge: z.string().max(40),
+});
+
+const pointsDataSchema = z.object({
+  title: z.string().max(80),
+  items: z
+    .array(z.object({ title: z.string().max(80), body: z.string().max(400) }))
+    .max(8),
+});
+
+const galleryDataSchema = z.object({
+  title: z.string().max(80),
+  items: z
+    .array(
+      z.object({
+        photoId: z.string().nullable(),
+        caption: z.string().max(200),
+      }),
+    )
+    .max(8),
+});
+
+const usageDataSchema = z.object({
+  title: z.string().max(80),
+  steps: z.array(z.string().max(300)).max(10),
+});
+
+const specDataSchema = z.object({
+  title: z.string().max(80),
+  rows: z
+    .array(
+      z.object({
+        label: z.string().max(60),
+        value: z.string().max(200),
+      }),
+    )
+    .max(40),
+  showOptions: z.boolean(),
+});
+
+const componentsDataSchema = z.object({
+  title: z.string().max(80),
+  items: z.array(z.string().max(200)).max(20),
+  cautions: z.array(z.string().max(300)).max(20),
+});
+
+const faqDataSchema = z.object({
+  title: z.string().max(80),
+  items: z
+    .array(z.object({ q: z.string().max(200), a: z.string().max(600) }))
+    .max(15),
+  shipping: z.string().max(600),
+  exchange: z.string().max(600),
+});
+
+export const BLOCK_DATA_SCHEMAS = {
+  hero: heroDataSchema,
+  points: pointsDataSchema,
+  gallery: galleryDataSchema,
+  usage: usageDataSchema,
+  spec: specDataSchema,
+  components: componentsDataSchema,
+  faq: faqDataSchema,
+} as const;
+
+export type BlockData = {
+  hero: z.infer<typeof heroDataSchema>;
+  points: z.infer<typeof pointsDataSchema>;
+  gallery: z.infer<typeof galleryDataSchema>;
+  usage: z.infer<typeof usageDataSchema>;
+  spec: z.infer<typeof specDataSchema>;
+  components: z.infer<typeof componentsDataSchema>;
+  faq: z.infer<typeof faqDataSchema>;
+};
+
+export const blockStyleSchema = z.object({
+  backgroundColor: z.string().max(20),
+  textColor: z.string().max(20),
+  accentColor: z.string().max(20),
+  fontFamily: z.string().max(60),
+  paddingY: z.number().min(0).max(160),
+  align: z.enum(["left", "center"]),
+});
+export type BlockStyle = z.infer<typeof blockStyleSchema>;
+
+export interface Block<T extends BlockType = BlockType> {
+  id: string;
+  projectId: string;
+  type: T;
+  orderIndex: number;
+  visible: boolean;
+  data: BlockData[T];
+  style: BlockStyle;
+  factRefs: string[];
+  recheck: boolean;
+  recheckReason: string | null;
+  updatedAt: string;
+}
+
+export type AnyBlock = { [K in BlockType]: Block<K> }[BlockType];
+
+/* ────────────────────────────── 프로젝트 ────────────────────────────── */
+
+export const PROJECT_STATUSES = [
+  "draft",
+  "needs_review",
+  "approved",
+  "downloaded",
+] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
+  draft: "초안",
+  needs_review: "검수 필요",
+  approved: "승인",
+  downloaded: "다운로드 완료",
+};
+
+export interface Project {
+  id: string;
+  ownerKey: string;
+  title: string;
+  status: ProjectStatus;
+  templateId: string;
+  channelPresetId: string;
+  brandKitId: string | null;
+  dismissedIssues: string[];
+  createdAt: string;
+  updatedAt: string;
+  approvedAt: string | null;
+  downloadedAt: string | null;
+}
+
+export interface Version {
+  id: string;
+  projectId: string;
+  name: string;
+  snapshot: ProjectSnapshot;
+  createdAt: string;
+}
+
+export interface ProjectSnapshot {
+  project: Pick<
+    Project,
+    "title" | "status" | "templateId" | "channelPresetId"
+  >;
+  facts: Fact[];
+  blocks: AnyBlock[];
+  photos: Photo[];
+}
+
+export interface OutputRecord {
+  id: string;
+  projectId: string;
+  kind:
+    | "jpg"
+    | "png"
+    | "sections_zip"
+    | "split_zip"
+    | "html_zip"
+    | "project_json";
+  filename: string;
+  path: string;
+  bytes: number;
+  projectVersion: number;
+  templateVersion: string;
+  channelPresetId: string;
+  channelVersion: string;
+  snapshot: ProjectSnapshot;
+  createdAt: string;
+}
+
+export interface BrandKit {
+  id: string;
+  ownerKey: string;
+  name: string;
+  logoAssetId: string | null;
+  colors: { primary: string; secondary: string; background: string };
+  fontFamily: string;
+  tone: string;
+  bannedWords: string[];
+  commonNotices: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/* ────────────────────────────── 검수 ────────────────────────────── */
+
+export type IssueSeverity = "block" | "warn";
+
+export interface ReviewIssue {
+  /** 안정적인 식별자 (숨김 처리 키로 사용) */
+  key: string;
+  severity: IssueSeverity;
+  code:
+    | "missing_required_fact"
+    | "fact_conflict"
+    | "unapproved_fact_used"
+    | "unapproved_claim"
+    | "placeholder_text"
+    | "photo_quality"
+    | "recheck_needed"
+    | "missing_photo"
+    | "banned_word";
+  message: string;
+  blockId?: string;
+  factId?: string;
+  photoId?: string;
+  targetTab?: "photos" | "facts" | "edit" | "review" | "export";
+}
+
+export interface ReviewResult {
+  issues: ReviewIssue[];
+  dismissed: string[];
+  blockingCount: number;
+  warningCount: number;
+  canApprove: boolean;
+  canSaleExport: boolean;
+  canDraftExport: boolean;
+}
+
+export interface ChannelLike {
+  width: number;
+  maxHeight: number | null;
+  maxBytes?: number;
+}
+
+export interface ProjectBundle {
+  project: Project;
+  photos: Photo[];
+  derivatives: PhotoDerivative[];
+  facts: Fact[];
+  blocks: AnyBlock[];
+  outputs: OutputRecord[];
+  versions: Version[];
+  brandKit: BrandKit | null;
+  review: ReviewResult;
+  template: { id: string; name: string; version: string };
+  channel: {
+    id: string;
+    name: string;
+    width: number;
+    maxHeight: number | null;
+    maxBytes: number;
+    sourceUrl: string;
+    checkedAt: string;
+    notes: string[];
+    verified: { width: boolean; maxHeight: boolean; maxBytes: boolean };
+  };
+}
+
+export const projectCreateSchema = z.object({
+  title: z.string().min(1).max(120),
+  templateId: z.enum(["living", "fashion", "digital"]),
+  channelPresetId: z.enum(["naver_smartstore", "coupang", "custom"]),
+});
+
+export const factInputSchema = z.object({
+  kind: z.enum(FACT_KINDS),
+  label: z.string().min(1).max(60),
+  value: z.string().min(1).max(400),
+  unit: z.string().max(20).nullable().optional(),
+  source: z.enum(FACT_SOURCES),
+  evidence: z.string().max(300).nullable().optional(),
+});
+
+export const factUpdateSchema = z.object({
+  value: z.string().min(1).max(400),
+  unit: z.string().max(20).nullable().optional(),
+  source: z.enum(FACT_SOURCES).optional(),
+  evidence: z.string().max(300).nullable().optional(),
+  approve: z.boolean().optional(),
+});
+
+export const blockPatchSchema = z.object({
+  data: z.unknown().optional(),
+  style: blockStyleSchema.partial().optional(),
+  visible: z.boolean().optional(),
+  orderIndex: z.number().int().min(0).max(200).optional(),
+});
+
+export const aiDraftRequestSchema = z.object({
+  confirmed: z.literal(true),
+  idempotencyKey: z.string().min(6).max(120),
+  scope: z.object({
+    photoIds: z.array(z.string()).max(2),
+    includeFactCandidates: z.boolean(),
+  }),
+  maxCostKrw: z.number().int().min(0).max(1_000_000),
+});
+
+export const aiBlockEditRequestSchema = z.object({
+  blockId: z.string().min(1),
+  instruction: z.string().min(1).max(300),
+  idempotencyKey: z.string().min(6).max(120),
+  maxCostKrw: z.number().int().min(0).max(100_000),
+});

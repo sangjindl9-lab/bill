@@ -1,0 +1,676 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, apiFetch, newIdempotencyKey } from "@/lib/client/api";
+import {
+  BLOCK_LABEL,
+  BLOCK_TYPES,
+  PROJECT_STATUS_LABEL,
+  type AnyBlock,
+  type BlockType,
+  type ProjectBundle,
+  type ReviewIssue,
+} from "@/lib/domain/types";
+import FactsPanel from "./FactsPanel";
+import PhotosPanel from "./PhotosPanel";
+import ReviewPanel from "./ReviewPanel";
+import ExportPanel from "./ExportPanel";
+import BlocksPanel from "./BlocksPanel";
+
+type Tab = "photos" | "facts" | "blocks" | "review" | "export";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "photos", label: "사진" },
+  { id: "facts", label: "사실 카드" },
+  { id: "blocks", label: "블록 편집" },
+  { id: "review", label: "검수" },
+  { id: "export", label: "내보내기" },
+];
+
+const STATUS_CLASS: Record<string, string> = {
+  draft: "chip chip-draft",
+  needs_review: "chip chip-review",
+  approved: "chip chip-approved",
+  downloaded: "chip chip-downloaded",
+};
+
+export interface ToastState {
+  message: string;
+  error?: boolean;
+}
+
+export default function Editor({ projectId }: { projectId: string }) {
+  const [bundle, setBundle] = useState<ProjectBundle | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("blocks");
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [blockDraft, setBlockDraft] = useState<Record<string, unknown> | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [previewKey, setPreviewKey] = useState(0);
+  const [previewHeight, setPreviewHeight] = useState(1600);
+  const [scale, setScale] = useState(1);
+  const [title, setTitle] = useState("");
+  const [proposal, setProposal] = useState<{
+    blockId: string;
+    summary: string;
+    data: Record<string, unknown>;
+  } | null>(null);
+
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingData = useRef<Record<string, unknown> | null>(null);
+  const savedData = useRef<Record<string, Record<string, unknown>>>({});
+  const history = useRef<{ blockId: string; before: Record<string, unknown>; after: Record<string, unknown> }[]>([]);
+  const future = useRef<typeof history.current>([]);
+  const previewWrap = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  const notify = useCallback((message: string, error = false) => {
+    setToast({ message, error });
+    setTimeout(() => setToast(null), error ? 6000 : 3200);
+  }, []);
+
+  const applyBundle = useCallback((next: ProjectBundle) => {
+    setBundle(next);
+    setPreviewKey((key) => key + 1);
+    setTitle(next.project.title);
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await apiFetch<ProjectBundle>(`/api/projects/${projectId}`);
+      setBundle(data);
+      setTitle(data.project.title);
+      setLoadError(null);
+      setSelectedBlockId((current) => current ?? data.blocks[0]?.id ?? null);
+    } catch (error) {
+      setLoadError(error instanceof ApiError ? error.message : "프로젝트를 불러오지 못했습니다.");
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const selectedBlock = useMemo(
+    () => bundle?.blocks.find((block) => block.id === selectedBlockId) ?? null,
+    [bundle, selectedBlockId],
+  );
+
+  useEffect(() => {
+    if (!selectedBlock) {
+      setBlockDraft(null);
+      return;
+    }
+    const copy = JSON.parse(JSON.stringify(selectedBlock.data)) as Record<string, unknown>;
+    setBlockDraft(copy);
+    savedData.current[selectedBlock.id] = copy;
+    setProposal(null);
+  }, [selectedBlockId, selectedBlock?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 미리보기 배율 계산
+  useEffect(() => {
+    const element = previewWrap.current;
+    if (!element || !bundle) return;
+    const update = () => {
+      const available = element.clientWidth - 20;
+      setScale(Math.min(1, Math.max(0.2, available / bundle.channel.width)));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [bundle?.channel.width, bundle]);
+
+  // Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return;
+      if (event.key.toLowerCase() !== "z") return;
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      event.preventDefault();
+      if (event.shiftKey) void redo();
+      else void undo();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
+
+  async function saveBlockData(blockId: string, data: Record<string, unknown>): Promise<boolean> {
+    try {
+      const response = await apiFetch<{ block: AnyBlock; bundle: ProjectBundle }>(
+        `/api/projects/${projectId}/blocks/${blockId}`,
+        { method: "PATCH", body: JSON.stringify({ data }) },
+      );
+      setBundle(response.bundle);
+      setPreviewKey((key) => key + 1);
+      setSaveState("saved");
+      return true;
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "저장하지 못했습니다.", true);
+      setSaveState("idle");
+      return false;
+    }
+  }
+
+  const scheduleSave = useCallback(
+    (data: Record<string, unknown>) => {
+      if (!selectedBlockId) return;
+      setSaveState("saving");
+      pendingData.current = data;
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      const blockId = selectedBlockId;
+      saveTimer.current = setTimeout(async () => {
+        const value = pendingData.current;
+        if (!value) return;
+        const ok = await saveBlockData(blockId, value);
+        if (!ok) return;
+        const before = savedData.current[blockId];
+        if (before && JSON.stringify(before) !== JSON.stringify(value)) {
+          history.current.push({ blockId, before, after: value });
+          future.current = [];
+        }
+        savedData.current[blockId] = value;
+        setSaveState("saved");
+        setTimeout(() => setSaveState((state) => (state === "saved" ? "idle" : state)), 1800);
+      }, 450);
+    },
+    [selectedBlockId, projectId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  function updateBlockData(data: Record<string, unknown>) {
+    setBlockDraft(data);
+    scheduleSave(data);
+  }
+
+  async function updateBlockStyle(style: Record<string, unknown>) {
+    if (!selectedBlockId) return;
+    try {
+      const response = await apiFetch<{ block: AnyBlock; bundle: ProjectBundle }>(
+        `/api/projects/${projectId}/blocks/${selectedBlockId}`,
+        { method: "PATCH", body: JSON.stringify({ style }) },
+      );
+      applyBundle(response.bundle);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "스타일을 저장하지 못했습니다.", true);
+    }
+  }
+
+  async function undo() {
+    const entry = history.current.pop();
+    if (!entry) return;
+    future.current.push(entry);
+    setSelectedBlockId(entry.blockId);
+    setBlockDraft(entry.before);
+    savedData.current[entry.blockId] = entry.before;
+    await saveBlockData(entry.blockId, entry.before);
+  }
+
+  async function redo() {
+    const entry = future.current.pop();
+    if (!entry) return;
+    history.current.push(entry);
+    setSelectedBlockId(entry.blockId);
+    setBlockDraft(entry.after);
+    savedData.current[entry.blockId] = entry.after;
+    await saveBlockData(entry.blockId, entry.after);
+  }
+
+  async function blockAction(action: "up" | "down" | "duplicate" | "hide" | "delete") {
+    if (!selectedBlock || !bundle) return;
+    const index = bundle.blocks.findIndex((block) => block.id === selectedBlock.id);
+    try {
+      if (action === "up" || action === "down") {
+        const swapWith = action === "up" ? index - 1 : index + 1;
+        if (swapWith < 0 || swapWith >= bundle.blocks.length) return;
+        const order = bundle.blocks.map((block) => block.id);
+        [order[index], order[swapWith]] = [order[swapWith], order[index]];
+        const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}/blocks`, {
+          method: "PATCH",
+          body: JSON.stringify({ order }),
+        });
+        applyBundle(next);
+      } else if (action === "duplicate") {
+        const created = await apiFetch<{ block: AnyBlock; bundle: ProjectBundle }>(
+          `/api/projects/${projectId}/blocks`,
+          { method: "POST", body: JSON.stringify({ type: selectedBlock.type, afterBlockId: selectedBlock.id }) },
+        );
+        await apiFetch(`/api/projects/${projectId}/blocks/${created.block.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ data: selectedBlock.data }),
+        });
+        const refreshed = await apiFetch<ProjectBundle>(`/api/projects/${projectId}`);
+        applyBundle(refreshed);
+        setSelectedBlockId(created.block.id);
+      } else if (action === "hide") {
+        const next = await apiFetch<{ bundle: ProjectBundle }>(
+          `/api/projects/${projectId}/blocks/${selectedBlock.id}`,
+          { method: "PATCH", body: JSON.stringify({ visible: !selectedBlock.visible }) },
+        );
+        applyBundle(next.bundle);
+      } else {
+        const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}/blocks/${selectedBlock.id}`, {
+          method: "DELETE",
+        });
+        applyBundle(next);
+        setSelectedBlockId(next.blocks[0]?.id ?? null);
+      }
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "블록 작업을 처리하지 못했습니다.", true);
+    }
+  }
+
+  async function addBlock(type: BlockType) {
+    try {
+      const created = await apiFetch<{ block: AnyBlock; bundle: ProjectBundle }>(
+        `/api/projects/${projectId}/blocks`,
+        { method: "POST", body: JSON.stringify({ type }) },
+      );
+      applyBundle(created.bundle);
+      setSelectedBlockId(created.block.id);
+      setTab("blocks");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "블록을 추가하지 못했습니다.", true);
+    }
+  }
+
+  async function saveTitle() {
+    if (!bundle || title.trim() === bundle.project.title) return;
+    try {
+      const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: title.trim() || bundle.project.title }),
+      });
+      applyBundle(next);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "이름을 저장하지 못했습니다.", true);
+    }
+  }
+
+  async function reviewAction(action: "submit" | "approve" | "dismiss" | "version", extra: Record<string, unknown> = {}) {
+    setBusy(action);
+    try {
+      const response = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/review`, {
+        method: "POST",
+        body: JSON.stringify({ action, ...extra }),
+      });
+      applyBundle(response.bundle);
+      notify(
+        action === "submit"
+          ? "검수를 요청했습니다."
+          : action === "approve"
+            ? "승인했습니다. 이제 판매용 출력을 만들 수 있습니다."
+            : action === "dismiss"
+              ? "검수 항목을 숨겼습니다."
+              : "버전을 만들었습니다.",
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "처리하지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restoreVersion(versionId: string) {
+    try {
+      const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}/versions/${versionId}/restore`, {
+        method: "POST",
+      });
+      applyBundle(next);
+      notify("이전 버전으로 복구했습니다.");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "복구하지 못했습니다.", true);
+    }
+  }
+
+  async function runDraft(options: { maxCostKrw: number; includeFactCandidates: boolean; photoIds: string[] }) {
+    setBusy("draft");
+    try {
+      await apiFetch(`/api/projects/${projectId}/draft`, {
+        method: "POST",
+        body: JSON.stringify({
+          confirmed: true,
+          idempotencyKey: newIdempotencyKey("draft"),
+          maxCostKrw: options.maxCostKrw,
+          scope: { photoIds: options.photoIds, includeFactCandidates: options.includeFactCandidates },
+        }),
+      });
+      const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}`);
+      applyBundle(next);
+      setSelectedBlockId(next.blocks[0]?.id ?? null);
+      notify("초안을 만들었습니다. 사진에서 확인되지 않은 값은 '확인 필요'로 남겼습니다.");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "초안을 만들지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runBlockAi(instruction: string) {
+    if (!selectedBlock) return;
+    setBusy("ai-edit");
+    try {
+      const response = await apiFetch<{
+        proposal: { blockId: string; data: Record<string, unknown>; summary: string };
+      }>(`/api/projects/${projectId}/blocks/${selectedBlock.id}/ai-edit`, {
+        method: "POST",
+        body: JSON.stringify({
+          blockId: selectedBlock.id,
+          instruction,
+          idempotencyKey: newIdempotencyKey("edit"),
+          maxCostKrw: 0,
+        }),
+      });
+      setProposal(response.proposal);
+      notify("변경안을 만들었습니다. 미리보기를 확인하고 적용하세요.");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "AI 수정에 실패했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function applyProposal() {
+    if (!proposal || !selectedBlockId) return;
+    setBlockDraft(proposal.data);
+    const ok = await saveBlockData(selectedBlockId, proposal.data);
+    if (ok) {
+      setProposal(null);
+      notify("변경안을 적용했습니다.");
+    }
+  }
+
+  async function addFact(input: Record<string, unknown>) {
+    setBusy("fact");
+    try {
+      const response = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/facts`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      applyBundle(response.bundle);
+      notify("사실 항목을 저장했습니다. 승인해야 상세페이지에 사용됩니다.");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "사실을 저장하지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function updateFact(factId: string, patch: Record<string, unknown>) {
+    setBusy(`fact-${factId}`);
+    try {
+      const response = await apiFetch<{ bundle: ProjectBundle; recheckedBlocks: string[] }>(
+        `/api/projects/${projectId}/facts/${factId}`,
+        { method: "PATCH", body: JSON.stringify(patch) },
+      );
+      applyBundle(response.bundle);
+      notify(
+        response.recheckedBlocks.length > 0
+          ? `승인값을 저장했습니다. 연관 블록 ${response.recheckedBlocks.length}곳에 재검수를 표시했습니다.`
+          : "사실 항목을 저장했습니다.",
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "사실을 저장하지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div>
+      {loadError && <div className="notice notice-danger">{loadError}</div>}
+      {!bundle && !loadError && <p className="muted">불러오는 중…</p>}
+
+      {bundle && (
+        <>
+          <div className="editor-head">
+            <div className="row" style={{ flex: 1, minWidth: 0 }}>
+              <input
+                className="title-input"
+                type="text"
+                value={title}
+                aria-label="프로젝트 이름"
+                onChange={(event) => setTitle(event.target.value)}
+                onBlur={() => void saveTitle()}
+                data-testid="project-title-input"
+              />
+              <span className={STATUS_CLASS[bundle.project.status]} data-testid="project-status">
+                {PROJECT_STATUS_LABEL[bundle.project.status]}
+              </span>
+              <span className="small muted" data-testid="save-state">
+                {saveState === "saving" ? "저장 중…" : saveState === "saved" ? "자동 저장됨" : ""}
+              </span>
+            </div>
+            <div className="row">
+              <button type="button" className="btn" onClick={() => void load()} data-testid="refresh-project">
+                새로고침
+              </button>
+              {bundle.project.status === "draft" && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void reviewAction("submit")}
+                  disabled={busy !== null}
+                  data-testid="submit-review"
+                >
+                  검수 요청
+                </button>
+              )}
+              {(bundle.project.status === "needs_review" || bundle.project.status === "draft") && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void reviewAction("approve")}
+                  disabled={busy !== null || !bundle.review.canApprove}
+                  data-testid="approve-project"
+                  title={bundle.review.canApprove ? "승인" : "막는 검수 항목을 먼저 해결하세요"}
+                >
+                  승인
+                </button>
+              )}
+              {bundle.review.blockingCount > 0 && (
+                <span className="chip chip-block" data-testid="blocking-count">
+                  막는 항목 {bundle.review.blockingCount}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="editor-grid">
+            <aside className="panel side-panel">
+              <div className="panel-head">
+                <span>사진 · 블록</span>
+                <span className="small muted">{bundle.photos.length}장</span>
+              </div>
+              <div className="panel-body">
+                <div className="thumb-grid">
+                  {bundle.photos.map((photo) => (
+                    <div className="thumb" key={photo.id}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/api/projects/${projectId}/files/photos/${photo.id}`}
+                        alt={photo.originalName}
+                        data-testid={`photo-thumb-${photo.id}`}
+                      />
+                      <div className="thumb-body">
+                        <span>{photo.role === "hero" ? "대표컷" : photo.role}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="side-list" data-testid="block-list">
+                  {bundle.blocks.map((block, index) => (
+                    <button
+                      key={block.id}
+                      type="button"
+                      className={`side-item ${block.visible ? "" : "hidden-block"}`}
+                      aria-current={block.id === selectedBlockId}
+                      onClick={() => {
+                        setSelectedBlockId(block.id);
+                        setTab("blocks");
+                      }}
+                      data-testid={`block-item-${block.type}`}
+                    >
+                      <span className="idx">{index + 1}</span>
+                      <span>{BLOCK_LABEL[block.type]}</span>
+                      {block.recheck && <span className="chip chip-warn">재검수</span>}
+                      {!block.visible && <span className="small muted">숨김</span>}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="field">
+                  <span>블록 추가</span>
+                  <select
+                    defaultValue=""
+                    onChange={(event) => {
+                      if (event.target.value) void addBlock(event.target.value as BlockType);
+                      event.target.value = "";
+                    }}
+                    data-testid="add-block-select"
+                  >
+                    <option value="">블록 종류 선택…</option>
+                    {BLOCK_TYPES.map((type) => (
+                      <option value={type} key={type}>
+                        {BLOCK_LABEL[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </aside>
+
+            <section className="preview-shell" ref={previewWrap} aria-label="상세페이지 미리보기">
+              <div className="preview-scale" style={{ width: bundle.channel.width * scale, height: previewHeight * scale }}>
+                <iframe
+                  ref={iframeRef}
+                  key={previewKey}
+                  className="preview-frame"
+                  title="상세페이지 미리보기"
+                  data-testid="preview-frame"
+                  src={`/api/projects/${projectId}/preview?v=${previewKey}`}
+                  style={{
+                    width: bundle.channel.width,
+                    height: previewHeight,
+                    transform: `scale(${scale})`,
+                    transformOrigin: "top left",
+                  }}
+                  onLoad={(event) => {
+                    const doc = event.currentTarget.contentDocument;
+                    if (doc?.documentElement) setPreviewHeight(doc.documentElement.scrollHeight + 8);
+                  }}
+                />
+              </div>
+            </section>
+
+            <aside className="panel">
+              <div className="tabs" role="tablist" aria-label="편집 패널">
+                {TABS.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    role="tab"
+                    aria-selected={tab === item.id}
+                    className="tab"
+                    onClick={() => setTab(item.id)}
+                    data-testid={`tab-${item.id}`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="panel-body">
+                {tab === "photos" && (
+                  <PhotosPanel
+                    projectId={projectId}
+                    bundle={bundle}
+                    busy={busy}
+                    setBusy={setBusy}
+                    onBundle={applyBundle}
+                    notify={notify}
+                  />
+                )}
+                {tab === "facts" && (
+                  <FactsPanel bundle={bundle} busy={busy} onAdd={addFact} onUpdate={updateFact} />
+                )}
+                {tab === "blocks" && (
+                  <BlocksPanel
+                    projectId={projectId}
+                    bundle={bundle}
+                    block={selectedBlock}
+                    draft={blockDraft}
+                    onChange={updateBlockData}
+                    onStyleChange={updateBlockStyle}
+                    onAction={blockAction}
+                    onAddBlock={addBlock}
+                    onRunDraft={runDraft}
+                    onRunAi={runBlockAi}
+                    busy={busy}
+                    proposal={proposal}
+                    onApplyProposal={applyProposal}
+                    onCancelProposal={() => setProposal(null)}
+                    onUndo={undo}
+                    onRedo={redo}
+                    canUndo={history.current.length > 0}
+                    canRedo={future.current.length > 0}
+                    notify={notify}
+                  />
+                )}
+                {tab === "review" && (
+                  <ReviewPanel
+                    bundle={bundle}
+                    busy={busy}
+                    onAction={reviewAction}
+                    onRestore={restoreVersion}
+                    onJump={(issue: ReviewIssue) => {
+                      if (issue.blockId) {
+                        setSelectedBlockId(issue.blockId);
+                        setTab("blocks");
+                      } else if (issue.targetTab) {
+                        setTab(issue.targetTab === "edit" ? "blocks" : issue.targetTab);
+                      }
+                    }}
+                  />
+                )}
+                {tab === "export" && (
+                  <ExportPanel
+                    projectId={projectId}
+                    bundle={bundle}
+                    busy={busy}
+                    setBusy={setBusy}
+                    onBundle={applyBundle}
+                    notify={notify}
+                  />
+                )}
+              </div>
+            </aside>
+          </div>
+
+          <nav className="bottom-nav" aria-label="모바일 편집 패널">
+            {TABS.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className="tab"
+                aria-selected={tab === item.id}
+                onClick={() => setTab(item.id)}
+                data-testid={`mobile-tab-${item.id}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
+
+      {toast && (
+        <div className={`toast ${toast.error ? "error" : ""}`} role="status" data-testid="toast">
+          {toast.message}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+{
+  "name": "nuguna-detail-page",
+  "version": "1.0.0",
+  "private": true,
+  "description": "누구나 상세 페이지 — 상품 사진 1~2장으로 상세페이지 초안·편집·검수·내보내기",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p ${PORT:-3100}",
+    "db:init": "tsx scripts/db-init.ts",
+    "db:reset": "tsx scripts/db-reset.ts",
+    "samples": "tsx scripts/generate-samples.ts",
+    "seed:sample": "tsx scripts/seed-sample.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "pretest:e2e": "npm run build",
+    "test:e2e": "playwright test",
+    "verify": "npm run typecheck && npm run test && npm run test:e2e"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "jszip": "^3.10.1",
+    "next": "15.5.7",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "sharp": "^0.34.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.9",
+    "@types/react-dom": "^19.1.7",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

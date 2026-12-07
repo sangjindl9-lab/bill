@@ -1,0 +1,60 @@
+import type { NextRequest } from "next/server";
+import { fail } from "@/lib/api";
+import { repos } from "@/lib/repos";
+import { HttpError, notFound } from "@/lib/security/errors";
+import { readOwner } from "@/lib/security/session";
+import { getProjectOrThrow } from "@/lib/services/projectService";
+import { getStorage, storageKeys } from "@/lib/storage";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+export async function GET(
+  request: NextRequest,
+  ctx: { params: Promise<{ id: string; photoId: string }> },
+) {
+  try {
+    const { id, photoId } = await ctx.params;
+    const store = repos();
+    const project = getProjectOrThrow(store, id, readOwner(request));
+    const photo = store.photos.get(project.id, photoId);
+    if (!photo) throw notFound("사진을 찾지 못했습니다.");
+
+    const derivativeId = request.nextUrl.searchParams.get("derivative");
+    const storage = getStorage();
+    let buffer: Buffer;
+    let mime = photo.mime;
+    let ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : "jpg";
+
+    if (derivativeId) {
+      const derivative = store.derivatives
+        .list(project.id)
+        .find((item) => item.id === derivativeId && item.photoId === photo.id);
+      if (!derivative) throw notFound("파생본을 찾지 못했습니다.");
+      buffer = await storage.get(storageKeys.derivative(project.id, derivative.id));
+      mime = "image/png";
+      ext = "png";
+    } else {
+      buffer = await storage.get(storageKeys.original(project.id, photo.id, ext));
+    }
+
+    if (!buffer) throw notFound("사진 파일이 없습니다.");
+    if (!MIME[ext]) throw new HttpError(415, "지원하지 않는 이미지 형식입니다.");
+
+    return new Response(new Uint8Array(buffer), {
+      headers: {
+        "content-type": mime,
+        "cache-control": "private, max-age=0, no-store",
+        "content-length": String(buffer.byteLength),
+      },
+    });
+  } catch (error) {
+    return fail(error);
+  }
+}
