@@ -27,12 +27,14 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ outputI
 
     const ext = output.filename.split(".").pop() ?? "zip";
     const buffer = await getStorage().get(output.path);
+    // filename* (RFC 5987) 를 모르는 클라이언트도 이름을 받도록 ASCII 대체 이름을 함께 보낸다.
+    const asciiFallback = output.filename.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'");
 
     return new Response(new Uint8Array(buffer), {
       headers: {
         "content-type": TYPES[ext] ?? "application/octet-stream",
         "content-length": String(buffer.byteLength),
-        "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(output.filename)}`,
+        "content-disposition": `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(output.filename)}`,
         "cache-control": "private, no-store",
       },
     });
