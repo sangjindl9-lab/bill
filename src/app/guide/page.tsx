@@ -107,10 +107,13 @@ export default function GuidePage() {
       </section>
 
       <section className="card stack">
-        <h2>7. 이번 검증에서 하지 않은 것</h2>
+        <h2>7. 공개 배포와 이번 검증에서 하지 않은 것</h2>
         <ul>
-          <li>공개 배포(Railway 등) — 하지 않았습니다.</li>
-          <li>실제 Claude API 호출 — <strong>미검증</strong></li>
+          <li>
+            공개 배포(Railway) — <strong>완료</strong>: {" "}
+            <a href="https://nuguna-detail-page-production.up.railway.app">nuguna-detail-page-production.up.railway.app</a> (로그인 없이 바로 접속, 데이터는 /data 볼륨에 저장)
+          </li>
+          <li>실제 Claude API 호출 — <strong>미검증</strong> <span className="small muted">(배포 환경은 NDP_AI_MODE=disabled·월 예산 0원으로 유료 호출이 일어나지 않습니다)</span></li>
           <li>외부 유료 이미지 생성·번역 API — <strong>미검증</strong>(어댑터·비용 계산만)</li>
           <li>네이버·쿠팡 라이브 게시 — <strong>미검증</strong></li>
           <li>PG 결제·구독 활성화 — 하지 않았습니다.</li>

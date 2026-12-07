@@ -25,10 +25,10 @@ interface OutputResponse {
   };
 }
 
-function triggerDownload(url: string) {
+function triggerDownload(url: string, filename: string) {
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "";
+  anchor.download = filename;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -66,7 +66,7 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
           locale,
         }),
       });
-      triggerDownload(response.output.downloadUrl);
+      triggerDownload(response.output.downloadUrl, response.output.filename);
       const refreshed = await apiFetch<ProjectBundle>(`/api/projects/${projectId}`);
       onBundle(refreshed);
       notify(`${response.output.filename} 파일을 만들었습니다 (${formatBytes(response.output.bytes)}).`);

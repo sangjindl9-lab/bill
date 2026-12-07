@@ -157,7 +157,16 @@ npm run test:e2e   # E2E 18개 (데스크톱 + 모바일 390px)
 
 > E2E/출력 렌더링에는 Chromium이 필요합니다. `npx playwright install chromium` 또는 `NDP_CHROMIUM_PATH` 지정.
 
-## 9. Railway 배포 시 (이번엔 배포하지 않음)
+## 9. 공개 배포 (Railway · 완료)
+
+- 주소: **https://nuguna-detail-page-production.up.railway.app** — 로그인·비밀번호 없이 바로 접속합니다.
+- Railway 프로젝트/서비스: `nuguna-detail-page` / `nuguna-detail-page` (브랜치 `feat/pickle-nuguna-detail-v1`)
+- 빌드/기동: 저장소의 `Dockerfile`(node:22-slim, Next 빌드 + Playwright Chromium 포함) + `railway.toml`(헬스체크 `/api/health`), 기동 시 `npm run db:init` → `next start -p $PORT`
+- 영구 볼륨 `/data` → `NDP_DATA_DIR=/data`, `NDP_DB_PATH=/data/nuguna-detail-page.db`, `NDP_STORAGE_DIR=/data/nuguna-detail-page-storage`
+- 유료 기능은 배포 환경에서도 OFF: `NDP_AI_MODE=disabled`, `NDP_AI_MONTHLY_BUDGET_KRW=0`, 이미지·번역 `local`
+
+### 다른 Railway 서비스에 배포할 때
+
 
 1. **서비스명** `nuguna-detail-page` (다른 서비스와 중복 금지)
 2. **볼륨** `/data` 마운트 → `NDP_DATA_DIR=/data`, `NDP_DB_PATH=/data/nuguna-detail-page.db`, `NDP_STORAGE_DIR=/data/nuguna-detail-page-storage`
@@ -171,7 +180,7 @@ npm run test:e2e   # E2E 18개 (데스크톱 + 모바일 390px)
 
 ## 11. 이번 단계에서 하지 않은 것 (미검증)
 
-- 공개 배포(Railway·Vercel 등): 하지 않음
+- 공개 배포(Railway·Vercel 등): **Railway 완료**(위 9번)
 - 실제 Claude API 호출: **미검증**
 - 외부 유료 이미지 생성·번역 API: **미검증**(어댑터·비용 계산만)
 - 네이버 커머스·쿠팡 윙 라이브 API: **미검증**(샌드박스·설정 화면만)
