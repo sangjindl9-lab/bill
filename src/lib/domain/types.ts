@@ -116,7 +116,8 @@ export type DerivativeKind =
   | "zoom"
   | "rotate"
   | "brightness"
-  | "background";
+  | "background"
+  | "staged";
 
 export interface PhotoDerivative {
   id: string;
@@ -126,6 +127,11 @@ export interface PhotoDerivative {
   params: Record<string, number | string>;
   width: number;
   height: number;
+  /** 생성 주체(로컬 Sharp · 외부 이미지 어댑터) */
+  provider: string;
+  /** true 면 원본을 합성한 연출 컷 — 배지·메타데이터로 원본과 구분한다. */
+  staged: boolean;
+  label: string;
   createdAt: string;
 }
 
@@ -316,7 +322,8 @@ export interface OutputRecord {
     | "sections_zip"
     | "split_zip"
     | "html_zip"
-    | "project_json";
+    | "project_json"
+    | "bundle_zip";
   filename: string;
   path: string;
   bytes: number;

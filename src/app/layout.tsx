@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import NotificationBell from "@/components/NotificationBell";
 
 export const metadata: Metadata = {
   title: "누구나 상세 페이지",
@@ -19,14 +20,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <nav className="app-nav" aria-label="주요 메뉴">
             <a href="/">프로젝트</a>
             <a href="/new">새 상품</a>
+            <a href="/batch">일괄 제작</a>
+            <a href="/team">팀</a>
+            <a href="/integrations">연동</a>
             <a href="/settings/brand">브랜드 키트</a>
             <a href="/settings/ai">AI 설정·사용량</a>
+            <a href="/plans">요금제</a>
             <a href="/guide">사용 설명서</a>
           </nav>
+          <NotificationBell />
         </header>
         <main className="app-main">{children}</main>
         <footer className="app-footer">
-          누구나 상세 페이지 · 1차 버전 · 승인된 사실만으로 상세페이지를 만듭니다.
+          누구나 상세 페이지 · 1·2·3차 구현 완료 · 승인된 사실만으로 상세페이지를 만듭니다. 외부 유료 API·라이브 쇼핑몰·PG 결제는
+          미검증입니다.
         </footer>
       </body>
     </html>

@@ -33,6 +33,7 @@ export default defineConfig({
       PORT: String(PORT),
       NDP_AI_MODE: "disabled",
       NDP_AI_MONTHLY_BUDGET_KRW: "0",
+      NDP_WEBHOOK_ALLOW_LOOPBACK: "1",
     },
   },
 });

@@ -16,14 +16,18 @@ import PhotosPanel from "./PhotosPanel";
 import ReviewPanel from "./ReviewPanel";
 import ExportPanel from "./ExportPanel";
 import BlocksPanel from "./BlocksPanel";
+import LocalePanel from "./LocalePanel";
+import PublishPanel from "./PublishPanel";
 
-type Tab = "photos" | "facts" | "blocks" | "review" | "export";
+type Tab = "photos" | "facts" | "blocks" | "review" | "locale" | "publish" | "export";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "photos", label: "사진" },
   { id: "facts", label: "사실 카드" },
   { id: "blocks", label: "블록 편집" },
   { id: "review", label: "검수" },
+  { id: "locale", label: "다국어" },
+  { id: "publish", label: "게시" },
   { id: "export", label: "내보내기" },
 ];
 
@@ -52,6 +56,7 @@ export default function Editor({ projectId }: { projectId: string }) {
   const [previewHeight, setPreviewHeight] = useState(1600);
   const [scale, setScale] = useState(1);
   const [title, setTitle] = useState("");
+  const [actor, setActor] = useState<{ role: string; name: string; owner: boolean } | null>(null);
   const [proposal, setProposal] = useState<{
     blockId: string;
     summary: string;
@@ -92,6 +97,12 @@ export default function Editor({ projectId }: { projectId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    apiFetch<{ actor: { role: string; name: string; owner: boolean } }>("/api/team")
+      .then((data) => setActor(data.actor))
+      .catch(() => setActor(null));
+  }, []);
 
   const selectedBlock = useMemo(
     () => bundle?.blocks.find((block) => block.id === selectedBlockId) ?? null,
@@ -289,7 +300,10 @@ export default function Editor({ projectId }: { projectId: string }) {
     }
   }
 
-  async function reviewAction(action: "submit" | "approve" | "dismiss" | "version", extra: Record<string, unknown> = {}) {
+  async function reviewAction(
+    action: "submit" | "approve" | "reject" | "dismiss" | "version",
+    extra: Record<string, unknown> = {},
+  ) {
     setBusy(action);
     try {
       const response = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/review`, {
@@ -302,9 +316,11 @@ export default function Editor({ projectId }: { projectId: string }) {
           ? "검수를 요청했습니다."
           : action === "approve"
             ? "승인했습니다. 이제 판매용 출력을 만들 수 있습니다."
-            : action === "dismiss"
-              ? "검수 항목을 숨겼습니다."
-              : "버전을 만들었습니다.",
+            : action === "reject"
+              ? "반려하고 초안으로 되돌렸습니다."
+              : action === "dismiss"
+                ? "검수 항목을 숨겼습니다."
+                : "버전을 만들었습니다.",
       );
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "처리하지 못했습니다.", true);
@@ -439,6 +455,12 @@ export default function Editor({ projectId }: { projectId: string }) {
               <span className={STATUS_CLASS[bundle.project.status]} data-testid="project-status">
                 {PROJECT_STATUS_LABEL[bundle.project.status]}
               </span>
+              {actor && (
+                <span className="chip chip-draft" data-testid="actor-role">
+                  {actor.role === "worker" ? "작업자" : actor.role === "reviewer" ? "검수자" : "관리자"}
+                  {actor.owner ? "(소유자)" : ` · ${actor.name}`}
+                </span>
+              )}
               <span className="small muted" data-testid="save-state">
                 {saveState === "saving" ? "저장 중…" : saveState === "saved" ? "자동 저장됨" : ""}
               </span>
@@ -621,10 +643,12 @@ export default function Editor({ projectId }: { projectId: string }) {
                 )}
                 {tab === "review" && (
                   <ReviewPanel
+                    projectId={projectId}
                     bundle={bundle}
                     busy={busy}
                     onAction={reviewAction}
                     onRestore={restoreVersion}
+                    onRefresh={() => void load()}
                     onJump={(issue: ReviewIssue) => {
                       if (issue.blockId) {
                         setSelectedBlockId(issue.blockId);
@@ -634,6 +658,12 @@ export default function Editor({ projectId }: { projectId: string }) {
                       }
                     }}
                   />
+                )}
+                {tab === "locale" && (
+                  <LocalePanel projectId={projectId} bundle={bundle} notify={notify} />
+                )}
+                {tab === "publish" && (
+                  <PublishPanel projectId={projectId} bundle={bundle} notify={notify} onBundle={applyBundle} />
                 )}
                 {tab === "export" && (
                   <ExportPanel

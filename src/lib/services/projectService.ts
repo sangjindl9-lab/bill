@@ -199,6 +199,13 @@ export function approveProject(repos: Repositories, project: Project): void {
   setStatus(repos, project, "approved");
 }
 
+export function rejectProject(repos: Repositories, project: Project): void {
+  if (project.status !== "needs_review" && project.status !== "approved") {
+    throw conflict("검수 요청 또는 승인 상태에서만 반려할 수 있습니다.");
+  }
+  setStatus(repos, project, "draft");
+}
+
 export function dismissIssue(repos: Repositories, project: Project, key: string): void {
   const bundle = loadBundle(repos, project);
   const issue = bundle.review.issues.find((item) => item.key === key);

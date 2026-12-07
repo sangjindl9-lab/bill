@@ -110,3 +110,48 @@ export async function downloadFromButton(page: Page, testId: string): Promise<{ 
   expect(filePath).toBeTruthy();
   return { path: filePath as string, filename: download.suggestedFilename() };
 }
+
+/** 승인까지 끝난 프로젝트 (검수 제출 → 승인) */
+export async function createApprovedProjectViaApi(
+  request: APIRequestContext,
+  options: { photos?: 1 | 2; title?: string; spec?: string } = {},
+): Promise<{ id: string; photoIds: string[] }> {
+  const created = await createProjectViaApi(request, { photos: options.photos ?? 1, title: options.title ?? "승인된 E2E 상품" });
+  await addApprovedFact(request, created.id, { kind: "sku", label: "SKU", value: "E2E-500" });
+  await addApprovedFact(request, created.id, { kind: "name", label: "상품명", value: options.title ?? "승인된 E2E 상품" });
+  await addApprovedFact(request, created.id, { kind: "category", label: "카테고리", value: "생활용품 > 텀블러" });
+  await addApprovedFact(request, created.id, { kind: "spec", label: "용량", value: options.spec ?? "500mL" });
+  await runDraftViaApi(request, created.id, created.photoIds, `draft-${created.id}-${Date.now()}`);
+  const submitted = await request.post(`/api/projects/${created.id}/review`, { data: { action: "submit" } });
+  expect(submitted.status(), await submitted.text()).toBe(200);
+  const approved = await request.post(`/api/projects/${created.id}/review`, { data: { action: "approve" } });
+  expect(approved.status(), await approved.text()).toBe(200);
+  return created;
+}
+
+/** 로컬 웹훅 수신 서버 (SSRF 테스트 예외: NDP_WEBHOOK_ALLOW_LOOPBACK=1) */
+export async function startWebhookReceiver(): Promise<{
+  url: string;
+  received: { body: string; signature: string | null }[];
+  close: () => Promise<void>;
+}> {
+  const http = await import("node:http");
+  const received: { body: string; signature: string | null }[] = [];
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      received.push({ body: Buffer.concat(chunks).toString("utf8"), signature: (req.headers["x-ndp-signature"] as string) ?? null });
+      res.writeHead(200);
+      res.end("ok");
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}/hook`,
+    received,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}

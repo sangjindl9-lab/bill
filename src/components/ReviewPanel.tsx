@@ -1,16 +1,31 @@
 "use client";
 
-import { useState } from "react";
-import { formatDate } from "@/lib/client/api";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, apiFetch, formatDate } from "@/lib/client/api";
 import { BLOCK_LABEL, type ProjectBundle, type ReviewIssue } from "@/lib/domain/types";
+import type { ApprovalLog, ReviewComment } from "@/lib/domain/phase23";
 
 interface Props {
+  projectId: string;
   bundle: ProjectBundle;
   busy: string | null;
-  onAction: (action: "submit" | "approve" | "dismiss" | "version", extra?: Record<string, unknown>) => void;
+  onAction: (
+    action: "submit" | "approve" | "reject" | "dismiss" | "version",
+    extra?: Record<string, unknown>,
+  ) => void;
   onRestore: (versionId: string) => void;
   onJump: (issue: ReviewIssue) => void;
+  onRefresh: () => void;
 }
+
+const ACTION_LABEL: Record<ApprovalLog["action"], string> = {
+  submit: "검수 요청",
+  approve: "승인",
+  reject: "반려",
+  role_change: "역할 변경",
+  publish: "게시",
+  rollback: "복원",
+};
 
 const CODE_LABEL: Record<ReviewIssue["code"], string> = {
   missing_required_fact: "필수 정보 누락",
@@ -52,9 +67,45 @@ function summariseDiff(
   return { facts, blocks };
 }
 
-export default function ReviewPanel({ bundle, busy, onAction, onRestore, onJump }: Props) {
+export default function ReviewPanel({ projectId, bundle, busy, onAction, onRestore, onJump, onRefresh }: Props) {
   const [versionName, setVersionName] = useState("");
   const [compareId, setCompareId] = useState<string | null>(null);
+  const [comments, setComments] = useState<ReviewComment[]>([]);
+  const [logs, setLogs] = useState<ApprovalLog[]>([]);
+  const [comment, setComment] = useState("");
+  const [commentError, setCommentError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ comments: ReviewComment[]; logs: ApprovalLog[] }>(
+        `/api/projects/${projectId}/comments`,
+      );
+      setComments(data.comments);
+      setLogs(data.logs);
+    } catch {
+      // 의견·이력은 보조 정보이므로 실패해도 검수판은 그대로 쓴다.
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory, bundle.project.status, bundle.project.updatedAt]);
+
+  async function submitComment() {
+    if (comment.trim().length === 0) return;
+    setCommentError(null);
+    try {
+      await apiFetch(`/api/projects/${projectId}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ body: comment.trim() }),
+      });
+      // 의견은 반려 사유로도 쓰이므로 지우지 않는다.
+      await loadHistory();
+      onRefresh();
+    } catch (error) {
+      setCommentError(error instanceof ApiError ? error.message : "의견을 남기지 못했습니다.");
+    }
+  }
   const { review } = bundle;
   const compareVersion = bundle.versions.find((version) => version.id === compareId) ?? null;
   const diff = compareVersion ? summariseDiff(compareVersion, bundle) : null;
@@ -92,6 +143,76 @@ export default function ReviewPanel({ bundle, busy, onAction, onRestore, onJump 
         >
           승인
         </button>
+        {(bundle.project.status === "needs_review" || bundle.project.status === "approved") && (
+          <button
+            type="button"
+            className="btn btn-danger"
+            disabled={busy !== null || comment.trim().length < 5}
+            onClick={() => onAction("reject", { comment: comment.trim() })}
+            data-testid="review-reject-button"
+            title={comment.trim().length < 5 ? "반려 사유를 5자 이상 적어 주세요" : "반려하고 초안으로 되돌립니다"}
+          >
+            반려
+          </button>
+        )}
+      </div>
+
+      <div className="stack">
+        <h3>검수 의견 · 반려 사유</h3>
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <input
+            type="text"
+            placeholder="검수 의견을 적으면 반려 버튼이 열립니다 (5자 이상)"
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            data-testid="review-comment-input"
+            style={{ flex: 1 }}
+          />
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={comment.trim().length === 0}
+            onClick={() => void submitComment()}
+            data-testid="review-comment-save"
+          >
+            의견 남기기
+          </button>
+        </div>
+        {commentError && (
+          <div className="notice notice-danger small" data-testid="review-comment-error">
+            {commentError}
+          </div>
+        )}
+        {comments.length === 0 && <p className="small muted">아직 검수 의견이 없습니다.</p>}
+        <div className="stack" data-testid="review-comments">
+          {comments.map((item) => (
+            <div className="output-item" key={item.id}>
+              <span>
+                <strong>{item.author}</strong> <span className="muted small">({item.role})</span>
+                <br />
+                {item.body}
+              </span>
+              <span className="muted small">{formatDate(item.createdAt)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="stack">
+        <h3>승인·반려 이력</h3>
+        {logs.length === 0 && <p className="small muted">아직 기록이 없습니다.</p>}
+        <div className="stack" data-testid="approval-logs">
+          {logs.map((log) => (
+            <div className="output-item" key={log.id}>
+              <span>
+                {ACTION_LABEL[log.action]} · {log.actor}
+                <br />
+                <span className="muted small">{log.detail ?? ""}</span>
+              </span>
+              <span className="muted small">{formatDate(log.createdAt)}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {review.blockingCount > 0 && (

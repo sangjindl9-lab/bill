@@ -3,13 +3,15 @@ import JSZip from "jszip";
 import sharp from "sharp";
 import { getChannelPreset } from "@/lib/domain/channel-presets";
 import { getTemplate } from "@/lib/domain/templates";
-import { BLOCK_LABEL, type OutputRecord, type Photo, type Project, type ProjectBundle } from "@/lib/domain/types";
+import { BLOCK_LABEL, type AnyBlock, type OutputRecord, type Photo, type Project, type ProjectBundle } from "@/lib/domain/types";
 import { measureBlocks, renderBlocksPng, renderFullPagePng } from "@/lib/render/browser";
 import { escapeHtml, renderDetailPageHtml } from "@/lib/render/html";
 import { chunkForStitch, planPages, type BlockHeight } from "@/lib/render/paginate";
 import type { Repositories } from "@/lib/repositories";
 import { badRequest, conflict, unprocessable } from "@/lib/security/errors";
 import { getStorage, storageKeys, type FileStorage } from "@/lib/storage";
+import { applyApprovedConversions, applyApprovedConversionsToFacts, assertLocalizationReady } from "@/lib/i18n/service";
+import { buildContentBundle } from "@/lib/export/bundle";
 import { loadBundle, snapshotOf } from "./projectService";
 
 export interface ExportOptions {
@@ -19,6 +21,8 @@ export interface ExportOptions {
   sectionBlockIds?: string[];
   maxHeight?: number | null;
   partialBlockIds?: string[];
+  /** ko(기본) | en | ja — en/ja 는 번역본의 블록·사실을 쓴다. */
+  locale?: "ko" | "en" | "ja";
 }
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -37,6 +41,21 @@ export async function exportProject(
   const sale = !options.draft;
   const channel = getChannelPreset(project.channelPresetId);
   const template = getTemplate(project.templateId);
+  const locale = options.locale ?? "ko";
+
+  let renderBlocks = bundle.blocks;
+  let renderFacts = bundle.facts;
+  let renderTitle = project.title;
+  if (locale !== "ko") {
+    const localization = repos.localizations.get(project.id, locale);
+    if (!localization) {
+      throw unprocessable(`${locale.toUpperCase()} 번역본이 없습니다. 다국어 버전을 먼저 만들어 주세요.`, "localization_missing");
+    }
+    assertLocalizationReady(localization, sale);
+    renderBlocks = applyApprovedConversions(localization.blocks, localization.conversions);
+    renderFacts = applyApprovedConversionsToFacts(localization.facts, localization.conversions);
+    renderTitle = localization.title;
+  }
 
   if (sale) {
     if (project.status !== "approved" && project.status !== "downloaded") {
@@ -52,10 +71,10 @@ export async function exportProject(
 
   if (bundle.photos.length === 0) throw unprocessable("상품 사진이 없어 출력할 수 없습니다.");
 
-  const visibleBlocks = bundle.blocks.filter((block) => block.visible);
+  const visibleBlocks = renderBlocks.filter((block) => block.visible);
   if (visibleBlocks.length === 0) throw unprocessable("출력할 블록이 없습니다.");
 
-  assertPhotosPresent(bundle);
+  assertPhotosPresent(renderBlocks, bundle.photos);
 
   const photoBuffers = await loadPhotoBuffers(storage, bundle.photos);
   const dataUris = new Map<string, string>();
@@ -65,12 +84,12 @@ export async function exportProject(
 
   const watermark = sale ? false : true;
   const fullHtml = renderDetailPageHtml({
-    productTitle: bundle.project.title,
+    productTitle: renderTitle,
     template,
     channel,
-    blocks: bundle.blocks,
+    blocks: renderBlocks,
     photos: bundle.photos,
-    facts: bundle.facts,
+    facts: renderFacts,
     brandKit: bundle.brandKit,
     imageSrc: (photoId) => dataUris.get(photoId) ?? null,
     watermark,
@@ -88,7 +107,7 @@ export async function exportProject(
 
   const version = repos.outputs.countFor(project.id) + 1;
   const versionLabel = `v${String(version).padStart(3, "0")}`;
-  const baseName = buildBaseName(bundle, channel.id, versionLabel);
+  const baseName = buildBaseName(bundle, channel.id, versionLabel, locale);
   const createdAt = new Date().toISOString();
   const maxHeight = options.maxHeight ?? channel.maxHeight;
 
@@ -142,12 +161,12 @@ export async function exportProject(
       let sequence = 1;
       for (const page of pages) {
         const pageHtml = renderDetailPageHtml({
-          productTitle: bundle.project.title,
+          productTitle: renderTitle,
           template,
           channel,
-          blocks: bundle.blocks,
+          blocks: renderBlocks,
           photos: bundle.photos,
-          facts: bundle.facts,
+          facts: renderFacts,
           brandKit: bundle.brandKit,
           imageSrc: (photoId) => dataUris.get(photoId) ?? null,
           watermark,
@@ -163,7 +182,7 @@ export async function exportProject(
           height: page.height,
           oversized: page.oversized,
           blocks: page.blockIds.map((blockId) => {
-            const block = bundle.blocks.find((item) => item.id === blockId);
+            const block = renderBlocks.find((item) => item.id === blockId);
             return { id: blockId, type: block?.type ?? "unknown", label: block ? BLOCK_LABEL[block.type] : "" };
           }),
         });
@@ -201,12 +220,12 @@ export async function exportProject(
         relativeSources.set(photoId, `images/${name}`);
       }
       const html = renderDetailPageHtml({
-        productTitle: bundle.project.title,
+        productTitle: renderTitle,
         template,
         channel,
-        blocks: bundle.blocks,
+        blocks: renderBlocks,
         photos: bundle.photos,
-        facts: bundle.facts,
+        facts: renderFacts,
         brandKit: bundle.brandKit,
         imageSrc: (photoId) => relativeSources.get(photoId) ?? null,
         watermark,
@@ -215,9 +234,10 @@ export async function exportProject(
       zip.file(
         "README.txt",
         [
-          `${bundle.project.title} 상세페이지 (누구나 상세 페이지)`,
+          `${renderTitle} 상세페이지 (누구나 상세 페이지)`,
           "",
           "index.html 파일을 열면 인터넷 연결 없이 볼 수 있습니다.",
+          `언어: ${locale}`,
           `출력 시점 상태: ${project.status === "approved" ? "승인" : "초안"}`,
           `채널: ${channel.name} / 폭 ${channel.width}px`,
           `생성: ${new Date(createdAt).toLocaleString("ko-KR")}`,
@@ -231,9 +251,15 @@ export async function exportProject(
       const json = {
         product: "누구나 상세 페이지",
         exportedAt: createdAt,
+        locale,
         project: bundle.project,
-        facts: bundle.facts,
-        blocks: bundle.blocks,
+        facts: renderFacts,
+        blocks: renderBlocks,
+        localizations: repos.localizations.list(project.id).map((item) => ({
+          locale: item.locale,
+          status: item.status,
+          title: item.title,
+        })),
         photos: bundle.photos.map((photo) => ({
           id: photo.id,
           originalName: photo.originalName,
@@ -248,6 +274,27 @@ export async function exportProject(
       buffer = Buffer.from(JSON.stringify(json, null, 2), "utf8");
       filename = `${baseName}_project.json`;
       kind = "project_json";
+      break;
+    }
+    case "bundle_zip": {
+      const png = await renderStitched(fullHtml, width, heights);
+      const detailJpeg = await toJpeg(png, 92);
+      const bundleResult = await buildContentBundle({
+        bundle,
+        blocks: renderBlocks,
+        facts: renderFacts,
+        title: renderTitle,
+        photos: bundle.photos,
+        photoBuffers,
+        detailJpeg,
+        locale,
+        versionLabel,
+      });
+      buffer = bundleResult.buffer;
+      const sku = baseName.split("_ko_")[0].split("_en_")[0].split("_ja_")[0];
+      filename = `${sku}_bundle_${locale}_${versionLabel}.zip`;
+      kind = "bundle_zip";
+      extra = { manifest: bundleResult.manifest };
       break;
     }
     default:
@@ -282,10 +329,10 @@ export async function exportProject(
   return record;
 }
 
-function assertPhotosPresent(bundle: ProjectBundle): void {
-  const photoIds = new Set(bundle.photos.map((photo) => photo.id));
+function assertPhotosPresent(blocks: AnyBlock[], photos: Photo[]): void {
+  const photoIds = new Set(photos.map((photo) => photo.id));
   const missing: string[] = [];
-  for (const block of bundle.blocks) {
+  for (const block of blocks) {
     if (!block.visible) continue;
     if (block.type === "hero" && block.data.imagePhotoId && !photoIds.has(block.data.imagePhotoId)) {
       missing.push("대표 이미지");
@@ -316,7 +363,12 @@ async function loadPhotoBuffers(
   return out;
 }
 
-export function buildBaseName(bundle: ProjectBundle, channelId: string, versionLabel: string): string {
+export function buildBaseName(
+  bundle: ProjectBundle,
+  channelId: string,
+  versionLabel: string,
+  locale = "ko",
+): string {
   const sku =
     bundle.facts.find((fact) => fact.kind === "sku" && fact.status === "approved")?.value ??
     bundle.facts.find((fact) => fact.kind === "sku")?.value ??
@@ -325,7 +377,7 @@ export function buildBaseName(bundle: ProjectBundle, channelId: string, versionL
     .replace(/[^0-9A-Za-z가-힣_-]+/g, "-")
     .replace(/-+/g, "-")
     .slice(0, 40);
-  return `${safeSku}_ko_${channelId}_${versionLabel}`;
+  return `${safeSku}_${locale}_${channelId}_${versionLabel}`;
 }
 
 export function filenameFor(baseName: string, sequence: number, ext: string): string {

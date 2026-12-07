@@ -6,6 +6,7 @@ import { repos } from "@/lib/repos";
 import { readOwner } from "@/lib/security/session";
 import { renderDetailPageHtml } from "@/lib/render/html";
 import { getProjectOrThrow } from "@/lib/services/projectService";
+import { applyApprovedConversions } from "@/lib/i18n/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,22 +16,38 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
     const { id } = await ctx.params;
     const store = repos();
     const project = getProjectOrThrow(store, id, readOwner(request));
-    const blocks = store.blocks.list(project.id);
-    const photos = store.photos.list(project.id);
-    const facts = store.facts.list(project.id);
+    let blocks = store.blocks.list(project.id);
+    let facts = store.facts.list(project.id);
+    let productTitle = project.title;
     const brandKit = project.brandKitId ? store.brandKits.get(project.brandKitId) : null;
     const draft = request.nextUrl.searchParams.get("draft") === "1";
+    const locale = request.nextUrl.searchParams.get("locale");
+    let localeApproved = false;
+
+    if (locale && locale !== "ko") {
+      const localization = store.localizations.get(project.id, locale);
+      if (localization) {
+        localeApproved = localization.status === "approved";
+        blocks = applyApprovedConversions(localization.blocks, localization.conversions);
+        facts = localization.facts;
+        productTitle = localization.title;
+      }
+    }
 
     const html = renderDetailPageHtml({
-      productTitle: project.title,
+      productTitle,
       template: getTemplate(project.templateId),
       channel: getChannelPreset(project.channelPresetId),
       blocks,
-      photos,
+      photos: store.photos.list(project.id),
       facts,
       brandKit,
       imageSrc: (photoId) => `/api/projects/${project.id}/files/photos/${photoId}`,
-      watermark: draft || project.status === "draft" || project.status === "needs_review",
+      watermark:
+        draft ||
+        project.status === "draft" ||
+        project.status === "needs_review" ||
+        (locale !== null && locale !== "ko" && !localeApproved),
     });
 
     return new Response(html, {

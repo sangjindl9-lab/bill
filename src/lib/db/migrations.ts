@@ -158,6 +158,165 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "002_phase2_phase3",
+    sql: `
+      -- 2차: 연출 컷(배경 정리·스튜디오 합성)은 파생본에 표시를 남긴다. 원본은 그대로 둔다.
+      ALTER TABLE photo_derivatives ADD COLUMN provider TEXT NOT NULL DEFAULT 'local';
+      ALTER TABLE photo_derivatives ADD COLUMN staged INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE photo_derivatives ADD COLUMN label TEXT NOT NULL DEFAULT '';
+
+      -- 2차: 엑셀·CSV 일괄 제작 작업 큐
+      CREATE TABLE IF NOT EXISTS batch_jobs (
+        id TEXT PRIMARY KEY,
+        owner_key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        source_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft',
+        mapping TEXT NOT NULL DEFAULT '{}',
+        rows_total INTEGER NOT NULL DEFAULT 0,
+        rows_done INTEGER NOT NULL DEFAULT 0,
+        rows_failed INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_batch_jobs_owner ON batch_jobs(owner_key, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS batch_rows (
+        id TEXT PRIMARY KEY,
+        job_id TEXT NOT NULL REFERENCES batch_jobs(id) ON DELETE CASCADE,
+        row_index INTEGER NOT NULL,
+        sku TEXT NOT NULL,
+        name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        payload TEXT NOT NULL DEFAULT '{}',
+        photo_refs TEXT NOT NULL DEFAULT '[]',
+        project_id TEXT,
+        error TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_batch_rows_job ON batch_rows(job_id, row_index);
+
+      -- 2차: 다국어(ko/en/ja) 버전
+      CREATE TABLE IF NOT EXISTS localizations (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        locale TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft',
+        title TEXT NOT NULL,
+        blocks TEXT NOT NULL DEFAULT '[]',
+        facts TEXT NOT NULL DEFAULT '[]',
+        conversions TEXT NOT NULL DEFAULT '[]',
+        provider TEXT NOT NULL DEFAULT 'local_dictionary',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(project_id, locale)
+      );
+
+      -- 3차: 팀·권한·검수 이력
+      CREATE TABLE IF NOT EXISTS team_members (
+        id TEXT PRIMARY KEY,
+        owner_key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        role TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'invited',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_team_members_owner ON team_members(owner_key, created_at);
+
+      CREATE TABLE IF NOT EXISTS review_comments (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        author TEXT NOT NULL,
+        role TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_review_comments_project ON review_comments(project_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS approval_logs (
+        id TEXT PRIMARY KEY,
+        project_id TEXT,
+        owner_key TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        role TEXT NOT NULL,
+        action TEXT NOT NULL,
+        detail TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_approval_logs_project ON approval_logs(project_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS notifications (
+        id TEXT PRIMARY KEY,
+        owner_key TEXT NOT NULL,
+        project_id TEXT,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        link TEXT,
+        read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_notifications_owner ON notifications(owner_key, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS webhooks (
+        id TEXT PRIMARY KEY,
+        owner_key TEXT NOT NULL,
+        url TEXT NOT NULL,
+        events TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_webhooks_owner ON webhooks(owner_key, created_at);
+
+      CREATE TABLE IF NOT EXISTS webhook_deliveries (
+        id TEXT PRIMARY KEY,
+        webhook_id TEXT NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        event TEXT NOT NULL,
+        status TEXT NOT NULL,
+        status_code INTEGER,
+        signature TEXT,
+        payload TEXT NOT NULL,
+        error TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_webhook ON webhook_deliveries(webhook_id, created_at DESC);
+
+      -- 3차: 쇼핑몰 게시 커넥터(로컬 샌드박스 + 공식 API 설정 자리)
+      CREATE TABLE IF NOT EXISTS publish_connections (
+        id TEXT PRIMARY KEY,
+        owner_key TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'disconnected',
+        api_key_masked TEXT,
+        api_key_secret TEXT,
+        extra TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(owner_key, channel)
+      );
+
+      CREATE TABLE IF NOT EXISTS publish_history (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        owner_key TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'sandbox',
+        status TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        snapshot TEXT NOT NULL,
+        message TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_publish_history_project ON publish_history(project_id, created_at DESC);
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

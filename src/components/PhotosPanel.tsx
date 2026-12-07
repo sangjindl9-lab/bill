@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, apiFetch, formatDate } from "@/lib/client/api";
 import { PHOTO_ROLES, PHOTO_ROLE_LABEL, type ProjectBundle } from "@/lib/domain/types";
 import type { ToastState } from "./Editor";
@@ -25,6 +25,19 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(bundle.photos[0]?.id ?? null);
   const [derivativeId, setDerivativeId] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
+  const [stagedMode, setStagedMode] = useState<"remove_bg" | "studio_solid" | "studio_gradient">("studio_solid");
+  const [stagedColor, setStagedColor] = useState("#f4f1ea");
+  const [stagedGradientTo, setStagedGradientTo] = useState("#dcd5c7");
+  const [stagedPadding, setStagedPadding] = useState(8);
+  const [stagedShadow, setStagedShadow] = useState(true);
+  const [stagedProvider, setStagedProvider] = useState("local_sharp");
+  const [providers, setProviders] = useState<{ id: string; label: string; external: boolean; estimatedKrw: number }[]>([]);
+
+  useEffect(() => {
+    apiFetch<{ providers: { id: string; label: string; external: boolean; estimatedKrw: number }[] }>("/api/providers/bg")
+      .then((data) => setProviders(data.providers))
+      .catch(() => setProviders([{ id: "local_sharp", label: "로컬 Sharp(무료)", external: false, estimatedKrw: 0 }]));
+  }, []);
 
   const photo = bundle.photos.find((item) => item.id === selectedPhotoId) ?? bundle.photos[0] ?? null;
   const photosDerivatives = bundle.derivatives.filter((item) => item.photoId === photo?.id);
@@ -65,6 +78,42 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
       notify(response.notes.join(" ") || "원본은 그대로 두고 파생본을 만들었습니다.");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "파생본을 만들지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function createStagedCut() {
+    if (!photo) return;
+    setBusy("staged");
+    try {
+      const response = await apiFetch<{
+        derivative: { id: string };
+        notes: string[];
+        bundle: ProjectBundle;
+        estimateKrw: number;
+        chargedKrw: number;
+        providerId: string;
+      }>(`/api/projects/${projectId}/photos/${photo.id}/staged`, {
+        method: "POST",
+        body: JSON.stringify({
+          mode: stagedMode,
+          color: stagedMode === "remove_bg" ? undefined : stagedColor,
+          gradientTo: stagedMode === "studio_gradient" ? stagedGradientTo : undefined,
+          paddingPct: stagedPadding,
+          shadow: stagedShadow,
+          providerId: stagedProvider,
+          maxCostKrw: 0,
+        }),
+      });
+      onBundle(response.bundle);
+      setDerivativeId(response.derivative.id);
+      setCompare(true);
+      notify(
+        `${response.notes.join(" ") || "연출 컷을 만들었습니다."} (비용 ${response.estimateKrw.toLocaleString("ko-KR")}원)`,
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "연출 컷을 만들지 못했습니다.", true);
     } finally {
       setBusy(null);
     }
@@ -160,6 +209,71 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
             </div>
           )}
 
+          <div className="stack" data-testid="staged-cut-section">
+            <span className="small muted">연출 컷 만들기 — 배경 정리·스튜디오 합성 (원본은 바뀌지 않습니다)</span>
+            <div className="row">
+              <select
+                value={stagedMode}
+                onChange={(event) => setStagedMode(event.target.value as typeof stagedMode)}
+                data-testid="staged-mode"
+                aria-label="연출 컷 방식"
+              >
+                <option value="remove_bg">배경 정리</option>
+                <option value="studio_solid">스튜디오 단색</option>
+                <option value="studio_gradient">스튜디오 그라데이션</option>
+              </select>
+              {stagedMode !== "remove_bg" && (
+                <input
+                  type="color"
+                  value={stagedColor}
+                  onChange={(event) => setStagedColor(event.target.value)}
+                  aria-label="배경색"
+                  style={{ width: 44, height: 34, padding: 2 }}
+                />
+              )}
+              {stagedMode === "studio_gradient" && (
+                <input
+                  type="color"
+                  value={stagedGradientTo}
+                  onChange={(event) => setStagedGradientTo(event.target.value)}
+                  aria-label="그라데이션 끝 색"
+                  style={{ width: 44, height: 34, padding: 2 }}
+                />
+              )}
+            </div>
+            <label className="field">
+              <span>여백 {stagedPadding}%</span>
+              <input
+                type="range"
+                min={0}
+                max={30}
+                value={stagedPadding}
+                onChange={(event) => setStagedPadding(Number(event.target.value))}
+                data-testid="staged-padding"
+              />
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={stagedShadow} onChange={(event) => setStagedShadow(event.target.checked)} />
+              바닥 그림자 넣기
+            </label>
+            <label className="field">
+              <span>이미지 제공자</span>
+              <select value={stagedProvider} onChange={(event) => setStagedProvider(event.target.value)} data-testid="staged-provider">
+                {providers.map((provider) => (
+                  <option value={provider.id} key={provider.id}>
+                    {provider.label} · 예상 {provider.estimatedKrw.toLocaleString("ko-KR")}원
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="row">
+              <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void createStagedCut()} data-testid="staged-create">
+                {busy === "staged" ? "만드는 중…" : "연출 컷 만들기"}
+              </button>
+              <span className="small muted">로컬은 무료, 외부 어댑터는 유료·미검증(호출 안 함)</span>
+            </div>
+          </div>
+
           <div className="stack">
             <span className="small muted">보정 파생본 만들기 (원본은 바뀌지 않습니다)</span>
             <div className="row">
@@ -190,7 +304,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
                   <option value="">원본 보기</option>
                   {photosDerivatives.map((item) => (
                     <option value={item.id} key={item.id}>
-                      {item.kind} · {formatDate(item.createdAt)}
+                      {item.staged ? `연출 컷 · ${item.label}` : item.kind} · {formatDate(item.createdAt)}
                     </option>
                   ))}
                 </select>
@@ -226,14 +340,17 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
                   style={{ width: "100%", borderRadius: 8, border: "1px solid #ded9cf" }}
                   data-testid="derivative-preview"
                 />
-                <figcaption className="small muted">파생본 ({activeDerivative.kind})</figcaption>
+                <figcaption className="small muted">
+                  {activeDerivative.staged && <span className="chip chip-approved">연출 컷</span>}{" "}
+                  파생본 ({activeDerivative.staged ? activeDerivative.label : activeDerivative.kind}) · 원본 불변
+                </figcaption>
               </figure>
             )}
           </div>
 
           <p className="small muted">
-            배경 제거·AI 배경 생성·모델 착용 컷은 2차 기능입니다. 1차에서는 원본을 보존한 채 자르기·확대·밝기·회전·단색 배경만
-            파생본으로 만듭니다.
+            연출 컷은 항상 <strong>연출 컷</strong> 배지와 제공자·설정 메타데이터로 원본과 구분해 저장됩니다. 외부 유료 이미지 생성
+            어댑터는 예상 비용·예산 연동만 구현했고 이번 검증에서는 실제 호출하지 않았습니다(미검증).
           </p>
         </>
       )}

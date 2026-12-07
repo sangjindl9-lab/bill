@@ -45,6 +45,9 @@ export async function POST(
       params: result.params,
       width: result.width,
       height: result.height,
+      provider: "local",
+      staged: false,
+      label: "",
       createdAt: new Date().toISOString(),
     };
     store.derivatives.insert(derivative);

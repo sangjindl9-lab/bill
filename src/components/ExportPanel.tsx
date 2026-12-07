@@ -41,11 +41,18 @@ const EXPORTS: { kind: string; label: string; description: string; testid: strin
   { kind: "sections_zip", label: "섹션 이미지 ZIP", description: "블록별 이미지를 따로 저장합니다.", testid: "export-sections" },
   { kind: "html_zip", label: "HTML + 이미지 ZIP", description: "인터넷 없이 열리는 HTML 묶음입니다.", testid: "export-html" },
   { kind: "project_json", label: "프로젝트 JSON", description: "사실·블록·채널 정보를 다시 불러올 수 있게 저장합니다.", testid: "export-json" },
+  {
+    kind: "bundle_zip",
+    label: "상품 콘텐츠 묶음 ZIP",
+    description: "썸네일(1:1)·옵션 이미지·상세 이미지·상품명·구매 문구·키워드 후보·상품정보고시를 한 번에.",
+    testid: "export-bundle",
+  },
 ];
 
 export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle, notify }: Props) {
   const [draft, setDraft] = useState(bundle.project.status !== "approved" && bundle.project.status !== "downloaded");
   const [maxHeight, setMaxHeight] = useState(bundle.channel.maxHeight ?? 5000);
+  const [locale, setLocale] = useState<"ko" | "en" | "ja">("ko");
 
   async function runExport(kind: string) {
     setBusy(`export-${kind}`);
@@ -56,6 +63,7 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
           kind,
           draft,
           maxHeight: kind === "split_zip" ? maxHeight : undefined,
+          locale,
         }),
       });
       triggerDownload(response.output.downloadUrl);
@@ -88,6 +96,15 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
           막는 검수 항목 {bundle.review.blockingCount}건이 남아 있어 판매용 출력은 서버에서 차단됩니다.
         </div>
       )}
+
+      <label className="field">
+        <span>출력 언어</span>
+        <select value={locale} onChange={(event) => setLocale(event.target.value as typeof locale)} data-testid="export-locale">
+          <option value="ko">한국어 (ko)</option>
+          <option value="en">English (en)</option>
+          <option value="ja">日本語 (ja)</option>
+        </select>
+      </label>
 
       <label className="field">
         <span>분할 세로 상한 (px)</span>
@@ -138,6 +155,20 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
           </div>
         ))}
       </div>
+
+      <details className="card" data-testid="bundle-preview">
+        <summary>묶음 ZIP 구성 미리보기</summary>
+        <ul className="small">
+          <li><code>thumbnail_1x1.jpg</code> — 대표 사진 1:1 썸네일</li>
+          <li><code>option_XX_역할.jpg</code> — 옵션·사진 컷(800×800)</li>
+          <li><code>detail_full.jpg</code> — 상세 세로 이미지</li>
+          <li><code>product_name.txt</code> · <code>purchase_points.txt</code></li>
+          <li><code>keywords.txt</code> — <strong>참고용 키워드 후보 — 검색 상위 노출·매출 보장 아님</strong></li>
+          <li><code>product_info_notice.html</code> — 상품정보제공고시 표(승인된 사실만)</li>
+          <li><code>bundle_manifest.json</code> — 구성·언어·연출 컷·면책 문구</li>
+        </ul>
+        <p className="small muted">ZIP 파일명: <code>SKU_bundle_{locale}_vNNN.zip</code></p>
+      </details>
 
       <h3>출력 기록</h3>
       {bundle.outputs.length === 0 && <p className="small muted">아직 만든 파일이 없습니다.</p>}

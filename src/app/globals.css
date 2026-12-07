@@ -815,3 +815,100 @@ label.checkbox {
     gap: 6px 12px;
   }
 }
+
+/* ── 2·3차 화면 (알림 · 진행률 · 연동) ───────────────────────── */
+.progress {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: #ece7dc;
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  background: #1f4d3f;
+}
+
+.export-option.active {
+  border-color: #1f4d3f;
+  background: #f2f7f4;
+}
+
+.notif-wrap {
+  position: relative;
+  margin-left: 8px;
+}
+
+.notif-button {
+  position: relative;
+}
+
+.notif-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: #b23b25;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.notif-panel {
+  position: absolute;
+  right: 0;
+  top: 42px;
+  z-index: 60;
+  width: min(360px, 90vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #d8d2c6;
+  background: #fffdf8;
+  box-shadow: 0 18px 40px rgba(30, 26, 20, 0.18);
+}
+
+.notif-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: #f6f2e9;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.notif-item.read {
+  opacity: 0.62;
+  background: transparent;
+}
+
+.notif-item .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #b23b25;
+  vertical-align: middle;
+}
+
+.side-item.active {
+  border-color: #1f4d3f;
+  background: #eef4f1;
+}
+
+.issue.block {
+  border-left: 3px solid #b23b25;
+}

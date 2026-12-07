@@ -11,10 +11,11 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const schema = z.object({
-  kind: z.enum(["jpg", "png", "sections_zip", "split_zip", "html_zip", "project_json"]),
+  kind: z.enum(["jpg", "png", "sections_zip", "split_zip", "html_zip", "project_json", "bundle_zip"]),
   draft: z.boolean().optional(),
   sectionBlockIds: z.array(z.string()).max(20).optional(),
   maxHeight: z.number().int().min(500).max(30000).nullable().optional(),
+  locale: z.enum(["ko", "en", "ja"]).optional(),
 });
 
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -29,6 +30,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
       draft: body.draft ?? false,
       sectionBlockIds: body.sectionBlockIds,
       maxHeight: body.maxHeight,
+      locale: body.locale,
     });
 
     return ok(
@@ -40,6 +42,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
           bytes: output.bytes,
           projectVersion: output.projectVersion,
           createdAt: output.createdAt,
+          locale: body.locale ?? "ko",
           downloadUrl: `/api/outputs/${output.id}`,
         },
       },

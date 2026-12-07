@@ -21,6 +21,15 @@ export const config = {
   monthlyBudgetKrw: Number(process.env.NDP_AI_MONTHLY_BUDGET_KRW ?? 0),
   aiModel: process.env.NDP_AI_MODEL || "claude-sonnet-4-5",
   anthropicKey: process.env.ANTHROPIC_API_KEY || "",
+  /** 연출 컷 외부 이미지 생성 어댑터 (기본 로컬, 유료 외부 호출 OFF) */
+  imageProviderMode: process.env.NDP_IMAGE_PROVIDER === "external" ? ("external" as const) : ("local" as const),
+  imageProviderEndpoint: process.env.NDP_IMAGE_ENDPOINT || "",
+  imageProviderKey: process.env.NDP_IMAGE_API_KEY || "",
+  imageProviderCostKrw: Number(process.env.NDP_IMAGE_COST_KRW ?? 120),
+  /** 번역 제공자: local(기본) | external(유료·미검증) */
+  translateProvider: process.env.NDP_TRANSLATE_PROVIDER === "external" ? ("external" as const) : ("local" as const),
+  translateEndpoint: process.env.NDP_TRANSLATE_ENDPOINT || "",
+  translateKey: process.env.NDP_TRANSLATE_API_KEY || "",
 };
 
 export function hasAnthropicKey(): boolean {
