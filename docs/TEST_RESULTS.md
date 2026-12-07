@@ -71,6 +71,10 @@
 | HTML ZIP 외부 접속 없음(https/http·script 없음, 이미지 포함) | `tests/e2e/verify6-export-mobile.spec.ts`, `tests/unit/export.test.ts` |
 | 모바일 390px 사진 추가·검수·다운로드 | `tests/e2e/verify6-export-mobile.spec.ts` |
 
+## 새 클론 검증
+
+GitHub 의 `feat/pickle-nuguna-detail-v1` 를 새 디렉터리에 클론해 `npm ci` → `npm run build` → `npm run db:init` → `npm test`(43/43) → 서버 기동 → 샘플 프로젝트 생성 → JPG 출력(147KB)까지 다시 확인했습니다.
+
 ## 미검증 항목
 
 - **Claude 실서비스 호출 미검증** — 실제 API 키로 호출하지 않았습니다. `ClaudeProvider` 코드 경로는 작성되어 있으나 실행 검증은 없습니다.
