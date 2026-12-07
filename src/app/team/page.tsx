@@ -12,6 +12,15 @@ interface TeamResponse {
   note: string;
 }
 
+const ACTION_LABEL: Record<string, string> = {
+  submit: "검수 요청",
+  approve: "승인",
+  reject: "반려",
+  role_change: "역할 변경",
+  publish: "게시",
+  rollback: "복원",
+};
+
 export default function TeamPage() {
   const [data, setData] = useState<TeamResponse | null>(null);
   const [logs, setLogs] = useState<(ApprovalLog & { projectTitle: string | null })[]>([]);
@@ -210,7 +219,7 @@ export default function TeamPage() {
           {logs.map((log) => (
             <div className="output-item" key={log.id}>
               <span>
-                <strong>{log.action}</strong> · {log.actor} ({log.role})
+                <strong>{ACTION_LABEL[log.action] ?? log.action}</strong> · {log.actor} ({log.role})
                 <br />
                 <span className="muted small">
                   {log.projectTitle ? `${log.projectTitle} · ` : ""}

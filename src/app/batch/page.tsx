@@ -13,6 +13,13 @@ import {
 
 type JobSummary = BatchJob & { pending: number; failed: number; duplicates: number; missingPhotos: number };
 
+const JOB_STATUS_LABEL: Record<BatchJob["status"], string> = {
+  draft: "준비",
+  running: "처리 중",
+  completed: "완료",
+  partial: "일부 실패",
+};
+
 const STATUS_LABEL: Record<BatchRow["status"], string> = {
   pending: "대기",
   running: "처리 중",
@@ -108,6 +115,7 @@ export default function BatchPage() {
       }>(`/api/batch/${jobId}/run`, { method: "POST", body: JSON.stringify({ rowIds }) });
       setDetail({ job: result.job, rows: result.rows, issues: [] });
       await loadJobs();
+      await loadDetail(jobId);
       setNotice(
         result.errors.length > 0
           ? `${result.processed.length}건 완료, ${result.errors.length}건 실패. 남은 행 ${result.remaining}건.`
@@ -197,7 +205,7 @@ export default function BatchPage() {
                   <span className="muted small">{formatDate(job.createdAt)} · 대기 {job.pending}</span>
                 </span>
                 <span className={`chip ${job.status === "completed" ? "chip-approved" : job.status === "partial" ? "chip-warn" : "chip-draft"}`}>
-                  {job.status}
+                  {JOB_STATUS_LABEL[job.status] ?? job.status}
                 </span>
               </button>
             ))}

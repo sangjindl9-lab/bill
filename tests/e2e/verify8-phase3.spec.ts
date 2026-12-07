@@ -49,7 +49,7 @@ test.describe("3차 — 권한·검수 이력·알림·웹훅·게시", () => {
 
     // 관리자로 돌아와 팀원을 추가하고 역할을 바꾼다 → 감사 이력에 남는다.
     await page.goto("/team");
-    await expect(page.getByTestId("team-activity")).toContainText("reject", { timeout: 30_000 });
+    await expect(page.getByTestId("team-activity")).toContainText("반려", { timeout: 30_000 });
     await page.getByTestId("switch-owner").click();
     await page.getByTestId("invite-name").fill("김검수");
     await page.getByTestId("invite-email").fill("rev-e2e@example.com");
@@ -57,7 +57,7 @@ test.describe("3차 — 권한·검수 이력·알림·웹훅·게시", () => {
     await page.getByTestId("invite-submit").click();
     await expect(page.getByTestId("team-members")).toContainText("김검수", { timeout: 30_000 });
     await page.getByTestId("member-role-rev-e2e@example.com").selectOption("reviewer");
-    await expect(page.getByTestId("team-activity")).toContainText("role_change", { timeout: 30_000 });
+    await expect(page.getByTestId("team-activity")).toContainText("역할 변경", { timeout: 30_000 });
   });
 
   test("샌드박스 게시 → 웹훅 서명 전송 → 이전 버전 복원까지 동작한다", async ({ page, request }) => {
