@@ -104,6 +104,8 @@ test.describe("상세페이지 마무리·텍스트 수정·요금제", () => {
     await page.getByTestId("project-title-input").click();
     await expect(page.getByTestId("save-state")).toHaveText(/자동 저장됨/, { timeout: 20_000 });
     await expect(frame.getByText("더블클릭으로 고친 제목")).toBeVisible({ timeout: 30_000 });
+    // 편집 패널의 입력칸도 같은 값으로 맞춰져, 다음 입력이 예전 문구를 덮어쓰지 않는다.
+    await expect(page.getByTestId("hook-title")).toHaveValue("더블클릭으로 고친 제목");
 
     // 글자 크기 조절이 미리보기에 반영된다 (블록 스타일)
     await page.getByTestId("tab-blocks").click();

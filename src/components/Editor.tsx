@@ -191,6 +191,8 @@ export default function Editor({ projectId }: { projectId: string }) {
         if (!block) return;
         const next = withFieldValue(block.data as Record<string, unknown>, data.field, data.value ?? "");
         setSelectedBlockId(block.id);
+        setBlockDraft(next);
+        savedData.current[block.id] = next;
         void saveBlockData(block.id, next);
         return;
       }
@@ -764,7 +766,24 @@ export default function Editor({ projectId }: { projectId: string }) {
                   />
                 )}
                 {tab === "chat" && (
-                  <ChatPanel projectId={projectId} bundle={bundle} selectedBlockId={selectedBlockId} onBundle={applyBundle} notify={notify} />
+                  <ChatPanel
+                    projectId={projectId}
+                    bundle={bundle}
+                    selectedBlockId={selectedBlockId}
+                    onBundle={(next) => {
+                      applyBundle(next);
+                      // AI 가 고친 블록을 편집 패널에도 즉시 반영해, 다음 입력이 예전 문구로 덮어쓰지 않게 한다.
+                      if (selectedBlockId) {
+                        const updated = next.blocks.find((item) => item.id === selectedBlockId);
+                        if (updated) {
+                          const copy = JSON.parse(JSON.stringify(updated.data)) as Record<string, unknown>;
+                          setBlockDraft(copy);
+                          savedData.current[updated.id] = copy;
+                        }
+                      }
+                    }}
+                    notify={notify}
+                  />
                 )}
                 {tab === "review" && (
                   <ReviewPanel
