@@ -16,6 +16,7 @@ const schema = z.object({
   sectionBlockIds: z.array(z.string()).max(20).optional(),
   maxHeight: z.number().int().min(500).max(30000).nullable().optional(),
   locale: z.enum(["ko", "en", "ja"]).optional(),
+  channelPresetId: z.string().max(40).optional(),
 });
 
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
       sectionBlockIds: body.sectionBlockIds,
       maxHeight: body.maxHeight,
       locale: body.locale,
+      channelPresetId: body.channelPresetId,
     });
 
     return ok(

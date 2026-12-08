@@ -1,5 +1,14 @@
-import { PLANS, type PlanDefinition, type PlanId } from "@/lib/domain/phase23";
+import { CREDIT_PACKS, CREDIT_RULES, PLANS, type CreditPack, type PlanDefinition, type PlanId } from "@/lib/domain/phase23";
 import type { Repositories } from "@/lib/repositories";
+
+/** 예전 요금제 이름으로 저장된 설정은 새 이름으로 읽는다. */
+const LEGACY_PLAN_IDS: Record<string, PlanId> = { trial: "free", starter: "starter", pro: "pro", agency: "agency" };
+
+function resolvePlanId(stored: string | null): PlanId {
+  if (!stored) return "free";
+  const mapped = LEGACY_PLAN_IDS[stored];
+  return mapped ?? "free";
+}
 
 function monthStart(now = new Date()): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
@@ -7,6 +16,8 @@ function monthStart(now = new Date()): string {
 
 export interface PlanOverview {
   plans: PlanDefinition[];
+  creditPacks: CreditPack[];
+  creditRules: string[];
   currentPlan: PlanDefinition;
   usage: {
     month: string;
@@ -22,7 +33,7 @@ export interface PlanOverview {
 }
 
 export function planOverview(repos: Repositories, ownerKey: string, now = new Date()): PlanOverview {
-  const planId = (repos.settings.get(`plan:${ownerKey}`) ?? "trial") as PlanId;
+  const planId = resolvePlanId(repos.settings.get(`plan:${ownerKey}`));
   const plan = PLANS.find((item) => item.id === planId) ?? PLANS[0];
   const start = monthStart(now);
   const month = start.slice(0, 7);
@@ -40,23 +51,26 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
     .reduce((sum, job) => sum + repos.batch.listRows(job.id).filter((row) => row.status === "succeeded").length, 0);
 
   const used = projects;
+  const limit = Math.max(1, plan.monthlyProjects);
   return {
     plans: PLANS,
+    creditPacks: CREDIT_PACKS,
+    creditRules: CREDIT_RULES,
     currentPlan: plan,
     usage: {
       month,
       projects: used,
       limit: plan.monthlyProjects,
       remaining: Math.max(0, plan.monthlyProjects - used),
-      percent: Math.min(100, Math.round((used / plan.monthlyProjects) * 100)),
+      percent: Math.min(100, Math.round((used / limit) * 100)),
       outputs,
       batchRows,
       aiSpentKrw: repos.budget.sumForMonth(month),
     },
     billing: {
       enabled: false,
-      message: "결제(PG)는 연동하지 않았습니다. 플랜 변경·초과 결제는 일어나지 않습니다.",
-      overagePolicy: "포함 건수를 넘어도 자동 결제하지 않고 새 프로젝트 생성을 안내합니다.",
+      message: "결제(PG)는 아직 연동하지 않았습니다. 플랜 변경·충전은 실제 결제 없이 화면 안내로만 동작합니다.",
+      overagePolicy: "월 포함 건수를 넘어도 자동 결제하지 않습니다. 충전을 직접 선택할 때만 1건 2,500원 · 10건 19,000원이 적용됩니다.",
     },
   };
 }

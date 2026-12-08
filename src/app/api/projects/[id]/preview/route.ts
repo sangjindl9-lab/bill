@@ -21,6 +21,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
     let productTitle = project.title;
     const brandKit = project.brandKitId ? store.brandKits.get(project.brandKitId) : null;
     const draft = request.nextUrl.searchParams.get("draft") === "1";
+    const editorMode = request.nextUrl.searchParams.get("edit") === "1";
     const locale = request.nextUrl.searchParams.get("locale");
     let localeApproved = false;
 
@@ -48,6 +49,8 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
         project.status === "draft" ||
         project.status === "needs_review" ||
         (locale !== null && locale !== "ko" && !localeApproved),
+      editorMode,
+      palette: project.palette ?? null,
     });
 
     return new Response(html, {

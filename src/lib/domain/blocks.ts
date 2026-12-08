@@ -13,6 +13,7 @@ export function defaultStyle(template: Template, index = 0): BlockStyle {
     textColor: template.palette.text,
     accentColor: template.palette.primary,
     fontFamily: template.fontFamily,
+    fontScale: 1,
     paddingY: 48,
     align: "left",
   };

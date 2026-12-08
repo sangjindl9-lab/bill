@@ -330,6 +330,13 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE photos ADD COLUMN ai_cut_kind TEXT;
     `,
   },
+  {
+    id: "004_theme",
+    sql: `
+      -- 레퍼런스 이미지에서 추출한 색상·무드를 프로젝트 전체 색감에 적용한다.
+      ALTER TABLE projects ADD COLUMN palette_json TEXT;
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

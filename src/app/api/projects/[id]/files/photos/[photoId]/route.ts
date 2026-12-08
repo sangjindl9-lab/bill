@@ -13,6 +13,7 @@ const MIME: Record<string, string> = {
   jpg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  gif: "image/gif",
 };
 
 export async function GET(
@@ -30,7 +31,7 @@ export async function GET(
     const storage = getStorage();
     let buffer: Buffer;
     let mime = photo.mime;
-    let ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : "jpg";
+    let ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : photo.mime === "image/gif" ? "gif" : "jpg";
 
     if (derivativeId) {
       const derivative = store.derivatives
@@ -47,11 +48,19 @@ export async function GET(
     if (!buffer) throw notFound("사진 파일이 없습니다.");
     if (!MIME[ext]) throw new HttpError(415, "지원하지 않는 이미지 형식입니다.");
 
+    const download = request.nextUrl.searchParams.get("download") === "1";
+    const asciiFallback = photo.originalName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'");
+
     return new Response(new Uint8Array(buffer), {
       headers: {
         "content-type": mime,
         "cache-control": "private, max-age=0, no-store",
         "content-length": String(buffer.byteLength),
+        ...(download
+          ? {
+              "content-disposition": `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(photo.originalName)}`,
+            }
+          : {}),
       },
     });
   } catch (error) {

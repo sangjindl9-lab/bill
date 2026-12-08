@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch, newIdempotencyKey } from "@/lib/client/api";
 import {
+  AI_CUT_LABEL,
   BLOCK_LABEL,
   BLOCK_TYPES,
   PROJECT_STATUS_LABEL,
@@ -19,14 +20,16 @@ import BlocksPanel from "./BlocksPanel";
 import LocalePanel from "./LocalePanel";
 import PublishPanel from "./PublishPanel";
 import GeneratePanel from "./GeneratePanel";
+import ChatPanel from "./ChatPanel";
 
-type Tab = "generate" | "photos" | "facts" | "blocks" | "review" | "locale" | "publish" | "export";
+type Tab = "generate" | "photos" | "facts" | "blocks" | "chat" | "review" | "locale" | "publish" | "export";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "generate", label: "AI 생성" },
   { id: "photos", label: "사진" },
   { id: "facts", label: "사실 카드" },
   { id: "blocks", label: "블록 편집" },
+  { id: "chat", label: "AI 수정" },
   { id: "review", label: "검수" },
   { id: "locale", label: "다국어" },
   { id: "publish", label: "게시" },
@@ -45,6 +48,24 @@ export interface ToastState {
   error?: boolean;
 }
 
+/** "items.0.title" 같은 경로에 값을 넣는다. 미리보기 더블클릭 인라인 편집에서 쓴다. */
+function withFieldValue(data: Record<string, unknown>, path: string, value: string): Record<string, unknown> {
+  const parts = path.split(".");
+  const clone = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+  let node: unknown = clone;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    const key = parts[index];
+    if (Array.isArray(node)) node = node[Number(key)];
+    else if (node && typeof node === "object") node = (node as Record<string, unknown>)[key];
+    else return clone;
+    if (node === undefined || node === null) return clone;
+  }
+  const lastKey = parts[parts.length - 1];
+  if (Array.isArray(node)) node[Number(lastKey)] = value;
+  else if (node && typeof node === "object") (node as Record<string, unknown>)[lastKey] = value;
+  return clone;
+}
+
 export default function Editor({ projectId }: { projectId: string }) {
   const [bundle, setBundle] = useState<ProjectBundle | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -57,6 +78,8 @@ export default function Editor({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState(0);
   const [previewHeight, setPreviewHeight] = useState(1600);
+  const [frameReady, setFrameReady] = useState(0);
+  const [focusRequest, setFocusRequest] = useState<{ field: string | null; blockId: string; at: number } | null>(null);
   const [scale, setScale] = useState(1);
   const [title, setTitle] = useState("");
   const [actor, setActor] = useState<{ role: string; name: string; owner: boolean } | null>(null);
@@ -157,6 +180,65 @@ export default function Editor({ projectId }: { projectId: string }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   });
+
+  // 미리보기에서 문구를 클릭하면 그 블록의 편집칸으로 바로 이동한다.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { source?: string; type?: string; blockId?: string | null; field?: string | null; value?: string } | null;
+      if (!data || data.source !== "ndp-preview") return;
+      if (data.type === "inline-edit" && data.blockId && data.field) {
+        const block = bundle?.blocks.find((item) => item.id === data.blockId);
+        if (!block) return;
+        const next = withFieldValue(block.data as Record<string, unknown>, data.field, data.value ?? "");
+        setSelectedBlockId(block.id);
+        void saveBlockData(block.id, next);
+        return;
+      }
+      if (data.type !== "select-block" || !data.blockId) return;
+      setSelectedBlockId(data.blockId);
+      setTab("blocks");
+      setFocusRequest({ field: data.field ?? null, blockId: data.blockId, at: Date.now() });
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [bundle]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 선택한 블록을 미리보기에서 강조한다.
+  useEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame?.contentWindow) return;
+    frame.contentWindow.postMessage({ type: "ndp:highlight", blockId: selectedBlockId }, "*");
+  }, [selectedBlockId, frameReady]);
+
+  // 클릭한 문구의 입력칸에 포커스를 준다.
+  useEffect(() => {
+    if (!focusRequest || tab !== "blocks") return;
+    const timer = setTimeout(() => {
+      const editor = document.querySelector('[data-testid="block-editor"]');
+      if (!editor) return;
+      editor.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const field = focusRequest.field;
+      const exact = field ? `[data-ndp-field="${field.replace(/"/g, '\\"')}"]` : null;
+      const base = field ? field.split(".")[0] : null;
+      const loose = base ? `[data-ndp-field="${base.replace(/"/g, '\\"')}"]` : null;
+      const target =
+        (exact ? editor.querySelector<HTMLElement>(exact) : null) ??
+        (loose ? editor.querySelector<HTMLElement>(loose) : null) ??
+        editor.querySelector<HTMLElement>("input, textarea, select");
+      target?.focus();
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        target.setSelectionRange(target.value.length, target.value.length);
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [focusRequest, tab]);
+
+  function openTextEditor() {
+    if (!bundle) return;
+    if (!selectedBlockId) setSelectedBlockId(bundle.blocks[0]?.id ?? null);
+    setTab("blocks");
+    setFocusRequest({ field: null, blockId: selectedBlockId ?? bundle.blocks[0]?.id ?? "", at: Date.now() });
+  }
 
   async function saveBlockData(blockId: string, data: Record<string, unknown>): Promise<boolean> {
     try {
@@ -475,6 +557,15 @@ export default function Editor({ projectId }: { projectId: string }) {
               </span>
             </div>
             <div className="row">
+              <button
+                type="button"
+                className="btn"
+                onClick={openTextEditor}
+                data-testid="edit-text-shortcut"
+                title="상품명·제목·문구·스펙·FAQ 를 바로 고칩니다"
+              >
+                텍스트·내용 수정
+              </button>
               <button type="button" className="btn" onClick={() => void load()} data-testid="refresh-project">
                 새로고침
               </button>
@@ -509,6 +600,10 @@ export default function Editor({ projectId }: { projectId: string }) {
             </div>
           </div>
 
+          <p className="small muted" data-testid="edit-hint" style={{ margin: "2px 0 8px" }}>
+            미리보기에서 고칠 문구를 클릭하면 오른쪽 <strong>블록 편집</strong>의 해당 입력칸으로 바로 이동합니다.
+          </p>
+
           <div className="editor-grid">
             <aside className="panel side-panel">
               <div className="panel-head">
@@ -528,11 +623,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                       <div className="thumb-body">
                         <span>
                           {photo.roleSource === "ai"
-                            ? photo.aiCutKind === "detail"
-                              ? "AI 디테일"
-                              : photo.aiCutKind === "usage"
-                                ? "AI 연출"
-                                : "AI 착용"
+                            ? AI_CUT_LABEL[photo.aiCutKind ?? ""] ?? "AI 컷"
                             : photo.role === "hero"
                               ? "대표컷"
                               : photo.role}
@@ -592,7 +683,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                   className="preview-frame"
                   title="상세페이지 미리보기"
                   data-testid="preview-frame"
-                  src={`/api/projects/${projectId}/preview?v=${previewKey}`}
+                  src={`/api/projects/${projectId}/preview?v=${previewKey}&edit=1`}
                   style={{
                     width: bundle.channel.width,
                     height: previewHeight,
@@ -602,6 +693,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                   onLoad={(event) => {
                     const doc = event.currentTarget.contentDocument;
                     if (doc?.documentElement) setPreviewHeight(doc.documentElement.scrollHeight + 8);
+                    setFrameReady((value) => value + 1);
                   }}
                 />
               </div>
@@ -670,6 +762,9 @@ export default function Editor({ projectId }: { projectId: string }) {
                     canRedo={future.current.length > 0}
                     notify={notify}
                   />
+                )}
+                {tab === "chat" && (
+                  <ChatPanel projectId={projectId} bundle={bundle} selectedBlockId={selectedBlockId} onBundle={applyBundle} notify={notify} />
                 )}
                 {tab === "review" && (
                   <ReviewPanel

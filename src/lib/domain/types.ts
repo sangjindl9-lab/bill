@@ -123,6 +123,8 @@ export const AI_CUT_LABEL: Record<string, string> = {
   hero: "AI 착용·사용컷",
   usage: "AI 상황 연출컷",
   detail: "AI 디테일컷",
+  gif: "움직이는 GIF",
+  thumbnail: "대표 썸네일",
 };
 
 export type DerivativeKind =
@@ -281,6 +283,8 @@ export const blockStyleSchema = z.object({
   textColor: z.string().max(20),
   accentColor: z.string().max(20),
   fontFamily: z.string().max(60),
+  /** 글자 크기 배율 (1 = 기본). 0.7~1.5 */
+  fontScale: z.number().min(0.7).max(1.5).optional(),
   paddingY: z.number().min(0).max(160),
   align: z.enum(["left", "center"]),
 });
@@ -336,6 +340,18 @@ export interface Project {
   aiAnalysis?: string | null;
   /** AI 생성 단계별 진행 상태(JSON) */
   aiGeneration?: string | null;
+  /** 레퍼런스 이미지에서 추출한 색상·무드 (없으면 템플릿 색 사용) */
+  palette?: PaletteOverride | null;
+}
+
+/** 레퍼런스 이미지의 색감을 상세페이지 전체에 적용할 때 쓰는 팔레트 */
+export interface PaletteOverride {
+  primary: string;
+  accent: string;
+  background: string;
+  text: string;
+  mood: string;
+  sourceName?: string;
 }
 
 export interface Version {
@@ -460,7 +476,7 @@ export interface ProjectBundle {
 export const projectCreateSchema = z.object({
   title: z.string().min(1).max(120),
   templateId: z.enum(["living", "fashion", "digital"]),
-  channelPresetId: z.enum(["naver_smartstore", "coupang", "custom"]),
+  channelPresetId: z.enum(["naver_smartstore", "naver_smartstore_860", "coupang", "toss_shopping", "own_mall", "custom"]),
 });
 
 export const factInputSchema = z.object({

@@ -39,7 +39,7 @@ export interface ProjectRepository {
   update(
     id: string,
     patch: Partial<
-      Pick<Project, "title" | "status" | "channelPresetId" | "brandKitId" | "dismissedIssues" | "aiAnalysis" | "aiGeneration">
+      Pick<Project, "title" | "status" | "channelPresetId" | "brandKitId" | "dismissedIssues" | "aiAnalysis" | "aiGeneration" | "palette">
     > & { approvedAt?: string | null; downloadedAt?: string | null },
   ): void;
   remove(id: string): void;
@@ -260,12 +260,13 @@ export class SqliteRepositories implements Repositories {
       const timestamp = now();
       this.db
         .prepare(
-          `INSERT INTO projects (id, owner_key, title, status, template_id, channel_preset_id, brand_kit_id, dismissed_issues, created_at, updated_at, approved_at, downloaded_at)
-           VALUES (@id, @ownerKey, @title, @status, @templateId, @channelPresetId, @brandKitId, @dismissedIssues, @createdAt, @updatedAt, @approvedAt, @downloadedAt)`,
+          `INSERT INTO projects (id, owner_key, title, status, template_id, channel_preset_id, brand_kit_id, dismissed_issues, created_at, updated_at, approved_at, downloaded_at, palette_json)
+           VALUES (@id, @ownerKey, @title, @status, @templateId, @channelPresetId, @brandKitId, @dismissedIssues, @createdAt, @updatedAt, @approvedAt, @downloadedAt, @paletteJson)`,
         )
         .run({
           ...input,
           dismissedIssues: JSON.stringify(input.dismissedIssues ?? []),
+          paletteJson: input.palette ? JSON.stringify(input.palette) : null,
           createdAt: timestamp,
           updatedAt: timestamp,
           approvedAt: input.approvedAt ?? null,
@@ -294,12 +295,13 @@ export class SqliteRepositories implements Repositories {
         downloadedAt: "downloaded_at",
         aiAnalysis: "ai_analysis",
         aiGeneration: "ai_generation",
+        palette: "palette_json",
       };
       for (const [key, column] of Object.entries(map)) {
         if (!(key in patch)) continue;
         fields.push(`${column} = ?`);
         const value = (patch as Record<string, unknown>)[key];
-        values.push(key === "dismissedIssues" ? JSON.stringify(value ?? []) : value);
+        values.push(key === "dismissedIssues" ? JSON.stringify(value ?? []) : key === "palette" ? (value ? JSON.stringify(value) : null) : value);
       }
       fields.push("updated_at = ?");
       values.push(now(), id);
@@ -1073,6 +1075,7 @@ function mapProject(row: Row): Project {
     downloadedAt: (row.downloaded_at as string | null) ?? null,
     aiAnalysis: (row.ai_analysis as string | null) ?? null,
     aiGeneration: (row.ai_generation as string | null) ?? null,
+    palette: row.palette_json ? (JSON.parse(String(row.palette_json)) as Project["palette"]) : null,
   };
 }
 

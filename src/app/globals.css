@@ -768,7 +768,7 @@ label.checkbox {
 
   .bottom-nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
     position: sticky;
     bottom: 0;
@@ -922,4 +922,68 @@ label.checkbox {
 
 .issue.block {
   border-left: 3px solid #b23b25;
+}
+
+/* 요금제 비교 */
+.plan-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+}
+
+.plan-card {
+  padding: 18px;
+}
+
+.plan-card-featured {
+  border-color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--ok);
+}
+
+.plan-card-current {
+  background: #fbfaf7;
+}
+
+.plan-name {
+  font-size: 16px;
+}
+
+.plan-price {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.plan-price-unit {
+  margin-left: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b655c;
+}
+
+.plan-meta {
+  margin: 0;
+  font-size: 14px;
+  color: #3c382f;
+}
+
+.plan-features {
+  margin: 0;
+  padding-left: 18px;
+  color: #5a554b;
+}
+
+.plan-features li {
+  margin: 3px 0;
+}
+
+@media (max-width: 560px) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-price {
+    font-size: 24px;
+  }
 }

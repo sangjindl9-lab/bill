@@ -23,12 +23,15 @@ export interface ExportOptions {
   partialBlockIds?: string[];
   /** ko(기본) | en | ja — en/ja 는 번역본의 블록·사실을 쓴다. */
   locale?: "ko" | "en" | "ja";
+  /** 판매처별 규격(네이버 848/860, 쿠팡 780, 토스 1080, 자사몰 1000). 없으면 프로젝트 설정값. */
+  channelPresetId?: string;
 }
 
 const MIME_BY_EXT: Record<string, string> = {
   jpg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
+  gif: "image/gif",
 };
 
 export async function exportProject(
@@ -39,7 +42,7 @@ export async function exportProject(
 ): Promise<OutputRecord> {
   const bundle = loadBundle(repos, project);
   const sale = !options.draft;
-  const channel = getChannelPreset(project.channelPresetId);
+  const channel = getChannelPreset(options.channelPresetId ?? project.channelPresetId);
   const template = getTemplate(project.templateId);
   const locale = options.locale ?? "ko";
 
@@ -93,6 +96,7 @@ export async function exportProject(
     brandKit: bundle.brandKit,
     imageSrc: (photoId) => dataUris.get(photoId) ?? null,
     watermark,
+    palette: project.palette ?? null,
   });
 
   const width = channel.width;
@@ -170,6 +174,7 @@ export async function exportProject(
           brandKit: bundle.brandKit,
           imageSrc: (photoId) => dataUris.get(photoId) ?? null,
           watermark,
+          palette: project.palette ?? null,
           onlyBlockIds: page.blockIds,
         });
         const png = await renderFullPagePng(pageHtml, width);
@@ -214,7 +219,7 @@ export async function exportProject(
       const imageFolder = zip.folder("images");
       const relativeSources = new Map<string, string>();
       for (const [photoId, photo] of photoBuffers) {
-        const ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : "jpg";
+        const ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : photo.mime === "image/gif" ? "gif" : "jpg";
         const name = `photo-${photoId}.${ext}`;
         imageFolder?.file(name, photo.buffer);
         relativeSources.set(photoId, `images/${name}`);
@@ -229,6 +234,7 @@ export async function exportProject(
         brandKit: bundle.brandKit,
         imageSrc: (photoId) => relativeSources.get(photoId) ?? null,
         watermark,
+        palette: project.palette ?? null,
       });
       zip.file("index.html", html);
       zip.file(
@@ -354,7 +360,7 @@ async function loadPhotoBuffers(
 ): Promise<Map<string, { buffer: Buffer; mime: string }>> {
   const out = new Map<string, { buffer: Buffer; mime: string }>();
   for (const photo of photos) {
-    const ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : "jpg";
+    const ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : photo.mime === "image/gif" ? "gif" : "jpg";
     const key = storageKeys.original(photo.projectId, photo.id, ext);
     if (!storage.exists(key)) continue;
     const buffer = await storage.get(key);

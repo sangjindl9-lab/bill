@@ -49,10 +49,44 @@ const EXPORTS: { kind: string; label: string; description: string; testid: strin
   },
 ];
 
+const CHANNEL_CHOICES: { id: string; label: string }[] = [
+  { id: "naver_smartstore", label: "네이버 스마트스토어 · 848px" },
+  { id: "naver_smartstore_860", label: "네이버 스마트스토어 · 860px" },
+  { id: "coupang", label: "쿠팡 · 780px" },
+  { id: "toss_shopping", label: "토스쇼핑 · 1080px" },
+  { id: "own_mall", label: "자사몰·11번가 · 1000px" },
+  { id: "custom", label: "사용자 지정 · 1000px" },
+];
+
 export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle, notify }: Props) {
   const [draft, setDraft] = useState(bundle.project.status !== "approved" && bundle.project.status !== "downloaded");
   const [maxHeight, setMaxHeight] = useState(bundle.channel.maxHeight ?? 5000);
   const [locale, setLocale] = useState<"ko" | "en" | "ja">("ko");
+  const [channelPresetId, setChannelPresetId] = useState(bundle.channel.id);
+  const [thumbPhotoId, setThumbPhotoId] = useState(bundle.photos.find((photo) => photo.role === "hero")?.id ?? bundle.photos[0]?.id ?? "");
+  const [thumbBadge, setThumbBadge] = useState("BEST");
+  const [thumbHeadline, setThumbHeadline] = useState(bundle.project.title);
+  const [thumbResult, setThumbResult] = useState<{ url: string; name: string } | null>(null);
+
+  async function makeThumbnail() {
+    setBusy("thumbnail");
+    try {
+      const response = await apiFetch<{ photo: { originalName: string; id: string }; downloadUrl: string; bundle: ProjectBundle }>(
+        `/api/projects/${projectId}/thumbnail`,
+        {
+          method: "POST",
+          body: JSON.stringify({ photoId: thumbPhotoId || null, badge: thumbBadge, headline: thumbHeadline }),
+        },
+      );
+      onBundle(response.bundle);
+      setThumbResult({ url: response.downloadUrl, name: response.photo.originalName });
+      notify("1000×1000 대표 썸네일을 만들었습니다. 내려받기를 누르세요.");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "썸네일을 만들지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function runExport(kind: string) {
     setBusy(`export-${kind}`);
@@ -64,6 +98,7 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
           draft,
           maxHeight: kind === "split_zip" ? maxHeight : undefined,
           locale,
+          channelPresetId,
         }),
       });
       triggerDownload(response.output.downloadUrl, response.output.filename);
@@ -97,12 +132,29 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
         </div>
       )}
 
+      <div className="notice notice-info small" data-testid="footer-notice">
+        상세페이지 마지막에 제작사·결제·고객센터 푸터는 넣지 않습니다. 쇼핑몰에 올릴 상품 이미지로 바로 끝납니다.
+        <br />
+        연출·착용 컷을 쓴 경우 아래 문구를 상품 페이지 고지란에 함께 적어 주세요. “연출·착용 이미지 일부는 AI로 생성한 이미지이며, 실제 상품과 색·질감이 다르게 보일 수 있습니다.”
+      </div>
+
       <label className="field">
         <span>출력 언어</span>
         <select value={locale} onChange={(event) => setLocale(event.target.value as typeof locale)} data-testid="export-locale">
           <option value="ko">한국어 (ko)</option>
           <option value="en">English (en)</option>
           <option value="ja">日本語 (ja)</option>
+        </select>
+      </label>
+
+      <label className="field">
+        <span>판매처 규격 (출력 폭)</span>
+        <select value={channelPresetId} onChange={(event) => setChannelPresetId(event.target.value)} data-testid="export-channel">
+          {CHANNEL_CHOICES.map((choice) => (
+            <option value={choice.id} key={choice.id}>
+              {choice.label}
+            </option>
+          ))}
         </select>
       </label>
 
@@ -169,6 +221,43 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
         </ul>
         <p className="small muted">ZIP 파일명: <code>SKU_bundle_{locale}_vNNN.zip</code></p>
       </details>
+
+      <div className="stack card" style={{ padding: 14 }} data-testid="thumbnail-panel">
+        <h3 style={{ margin: 0 }}>대표 썸네일 1000×1000</h3>
+        <p className="small muted" style={{ margin: 0 }}>
+          상세페이지와 별도로 판매처 목록에 쓰는 정사각 썸네일을 만듭니다. 사진·배지·카피를 골라 주세요.
+        </p>
+        <label className="field">
+          <span>사진</span>
+          <select value={thumbPhotoId} onChange={(event) => setThumbPhotoId(event.target.value)} data-testid="thumb-photo">
+            {bundle.photos.map((photo) => (
+              <option value={photo.id} key={photo.id}>
+                {photo.originalName}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="row">
+          <label className="field" style={{ flex: 1 }}>
+            <span>배지</span>
+            <input type="text" value={thumbBadge} maxLength={20} onChange={(event) => setThumbBadge(event.target.value)} data-testid="thumb-badge" />
+          </label>
+          <label className="field" style={{ flex: 2 }}>
+            <span>카피</span>
+            <input type="text" value={thumbHeadline} maxLength={60} onChange={(event) => setThumbHeadline(event.target.value)} data-testid="thumb-headline" />
+          </label>
+        </div>
+        <div className="row">
+          <button type="button" className="btn btn-small" onClick={() => void makeThumbnail()} disabled={busy !== null || bundle.photos.length === 0} data-testid="make-thumbnail">
+            {busy === "thumbnail" ? "만드는 중…" : "1000×1000 썸네일 만들기"}
+          </button>
+          {thumbResult && (
+            <a className="btn btn-small" href={thumbResult.url} data-testid="download-thumbnail">
+              {thumbResult.name} 내려받기
+            </a>
+          )}
+        </div>
+      </div>
 
       <h3>출력 기록</h3>
       {bundle.outputs.length === 0 && <p className="small muted">아직 만든 파일이 없습니다.</p>}

@@ -22,6 +22,7 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
   const [templateId, setTemplateId] = useState("living");
   const [channelPresetId, setChannelPresetId] = useState("naver_smartstore");
   const [brandKitId, setBrandKitId] = useState("");
+  const [reference, setReference] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +79,12 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
           method: "PATCH",
           body: JSON.stringify({ brandKitId }),
         });
+      }
+
+      if (reference) {
+        const themeForm = new FormData();
+        themeForm.append("reference", reference);
+        await apiFetch(`/api/projects/${data.project.id}/theme`, { method: "POST", body: themeForm });
       }
 
       // 판매자가 직접 적은 내용은 AI 보다 우선한다. (비어 있으면 AI가 채운다)
@@ -229,9 +236,23 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
               data-testid="channel-select"
             >
               <option value="naver_smartstore">네이버 스마트스토어 (848px)</option>
+              <option value="naver_smartstore_860">네이버 스마트스토어 (860px)</option>
               <option value="coupang">쿠팡 (780×5,000px)</option>
+              <option value="toss_shopping">토스쇼핑 (1080px)</option>
+              <option value="own_mall">자사몰·11번가 (1000px)</option>
               <option value="custom">사용자 지정</option>
             </select>
+          </label>
+
+          <label className="field">
+            <span>레퍼런스 색감 (선택)</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setReference(event.target.files?.[0] ?? null)}
+              data-testid="reference-select"
+            />
+            <span className="small muted">마음에 드는 상세페이지·브랜드 이미지를 올리면 색감을 뽑아 전체에 적용합니다.</span>
           </label>
 
           {brandKits.length > 0 && (

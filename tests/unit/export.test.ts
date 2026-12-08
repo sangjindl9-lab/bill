@@ -1,10 +1,13 @@
 import JSZip from "jszip";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { generateDraft } from "@/lib/draft";
 import { getTemplate } from "@/lib/domain/templates";
 import { exportProject } from "@/lib/services/exportService";
 import { approveFact, makeProject, testContext } from "./helpers";
 import { HttpError } from "@/lib/security/errors";
+import { createThumbnail } from "@/lib/services/assetService";
+import { storageKeys } from "@/lib/storage";
 
 async function buildProject(options: { rows?: number } = {}) {
   const { project, repos } = await makeProject({ photos: 2, title: "긴 표 테스트 텀블러" });
@@ -94,4 +97,34 @@ describe("출력 — 긴 표·분할·오프라인", () => {
     expect(images.length).toBe(2);
     expect(html).toContain("images/photo-");
   }, 120_000);
+
+  it("판매처 규격을 골라 쿠팡 780px·네이버 860px 폭으로 내보낸다", async () => {
+    const { project, repos, storage } = await buildProject({ rows: 2 });
+    const coupang = await exportProject(repos, project, { kind: "jpg", draft: true, channelPresetId: "coupang" }, storage);
+    const coupangMeta = await sharp(await storage.get(coupang.path)).metadata();
+    expect(coupangMeta.width).toBe(780);
+    expect(coupang.filename).toContain("coupang");
+
+    const naver = await exportProject(
+      repos,
+      project,
+      { kind: "jpg", draft: true, channelPresetId: "naver_smartstore_860" },
+      storage,
+    );
+    const naverMeta = await sharp(await storage.get(naver.path)).metadata();
+    expect(naverMeta.width).toBe(860);
+    expect(naver.filename).toContain("naver_smartstore_860");
+  }, 180_000);
+
+  it("1000×1000 대표 썸네일을 만들 수 있다", async () => {
+    const { project, repos, storage } = await buildProject({ rows: 2 });
+    const photo = await createThumbnail(repos, storage, project, { badge: "BEST", headline: "매일 쓰는 텀블러" });
+    expect(photo.width).toBe(1000);
+    expect(photo.height).toBe(1000);
+    const buffer = await storage.get(storageKeys.original(project.id, photo.id, "png"));
+    const meta = await sharp(buffer).metadata();
+    expect(meta.width).toBe(1000);
+    expect(meta.height).toBe(1000);
+    expect(meta.format).toBe("png");
+  }, 180_000);
 });

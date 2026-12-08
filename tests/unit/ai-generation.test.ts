@@ -248,7 +248,8 @@ describe("AI 블록 구성", () => {
     expect(html).toContain("ndp-hook");
     expect(html).toContain("ndp-gallery");
     expect(html).toContain("hook-detail");
-    expect(html).toContain("일부는 AI로 생성한 이미지");
+    expect(html).not.toContain("ndp-footer");
+    expect(html).not.toContain("누구나 상세 페이지로 제작");
     expect(html).not.toContain("ndp-point\"");
   });
 });

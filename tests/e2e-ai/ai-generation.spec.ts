@@ -65,7 +65,7 @@ test("사진 1장·텍스트 입력 없이 5단계가 모두 완료되고 AI 컷
   expect(html).toContain("ndp-page");
   expect(html).toContain(MOCK_ANALYSIS.productNameKo.length > 0 ? "가방" : "");
   expect(html).toContain("AI 착용");
-  expect(html).toContain("일부는 AI로 생성한 이미지");
+  expect(html).not.toContain("ndp-footer");
 
   // 검수를 막는 필수 사실(SKU·상품명·카테고리)은 자동으로 채워 둔다
   expect(bundle.review.blockingCount).toBe(0);
@@ -84,7 +84,10 @@ test("AI 화면에서 사진 1장만 올리면 자동 생성이 끝까지 진행
 
   const frame = page.frameLocator("[data-testid=preview-frame]");
   await expect(frame.getByText("AI 착용·사용컷").first()).toBeVisible({ timeout: 30_000 });
-  await expect(frame.getByText(MOCK_ANALYSIS.productNameKo).first()).toBeVisible({ timeout: 30_000 });
+  // 푸터를 없앴으므로 상품명은 문서 제목에서 확인한다.
+  const frameHandle = await page.getByTestId("preview-frame").elementHandle();
+  const previewFrame = await frameHandle?.contentFrame();
+  expect(await previewFrame?.title()).toContain(MOCK_ANALYSIS.productNameKo);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);

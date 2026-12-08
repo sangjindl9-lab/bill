@@ -243,46 +243,87 @@ export interface PublishHistory {
 
 /* ────────────────────────────── 3차: 요금제 ────────────────────────────── */
 
-export const PLAN_IDS = ["trial", "starter", "pro"] as const;
+export const PLAN_IDS = ["free", "starter", "pro", "agency"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 
 export interface PlanDefinition {
   id: PlanId;
   name: string;
+  tagline: string;
   monthlyProjects: number;
   priceKrw: number;
+  /** 월 포함 건수를 다 쓴 뒤 1건을 더 만들 때의 금액. null 이면 업그레이드만 안내한다. */
   overageKrw: number | null;
   trialDays: number | null;
+  recommended: boolean;
   features: string[];
 }
 
+/** 월 included 건수를 다 쓴 뒤 이어서 만드는 충전 상품 */
+export interface CreditPack {
+  id: string;
+  name: string;
+  count: number;
+  priceKrw: number;
+}
+
+export const CREDIT_PACKS: CreditPack[] = [
+  { id: "credit-1", name: "1건 충전", count: 1, priceKrw: 2_500 },
+  { id: "credit-10", name: "10건 묶음", count: 10, priceKrw: 19_000 },
+];
+
+/** 모든 플랜에 같이 적용되는 크레딧 규칙 — 카피 수정은 무료, AI 이미지·GIF 생성만 차감 */
+export const CREDIT_RULES = [
+  "카피 수정·텍스트 편집·내 사진 배치는 0크레딧(무료)",
+  "AI 착용·연출·디테일 컷과 움직이는 GIF를 새로 만들 때만 1건 = 1크레딧",
+  "크레딧을 다 써도 카피 수정·다시 내보내기는 계속 무료",
+  "남은 크레딧은 다음 달로 이월 (최대 1개월, 월 포함량의 100%까지)",
+];
+
 export const PLANS: PlanDefinition[] = [
   {
-    id: "trial",
+    id: "free",
     name: "무료 체험",
-    monthlyProjects: 5,
+    tagline: "먼저 1건 만들어 보기",
+    monthlyProjects: 1,
     priceKrw: 0,
     overageKrw: null,
-    trialDays: 14,
-    features: ["프로젝트 5건", "2·3차 기능 포함", "자동 초과 결제 없음"],
+    trialDays: null,
+    recommended: false,
+    features: ["AI 상세페이지 월 1건", "카피 수정·텍스트 편집 무료(0크레딧)", "JPG·PNG 내보내기", "카드 등록 없이 시작"],
   },
   {
     id: "starter",
     name: "스타터",
-    monthlyProjects: 30,
-    priceKrw: 9_900,
-    overageKrw: 500,
+    tagline: "처음 시작하는 셀러",
+    monthlyProjects: 10,
+    priceKrw: 19_900,
+    overageKrw: 2_500,
     trialDays: null,
-    features: ["월 30건 포함", "초과분은 건당 500원(사용자 확인 후)", "팀 3명"],
+    recommended: false,
+    features: ["AI 상세페이지 월 10건", "카피 수정·텍스트 편집 무료(0크레딧)", "고화질 JPG·PNG·분할 ZIP", "썸네일·상품정보고시 묶음"],
   },
   {
     id: "pro",
-    name: "프로",
-    monthlyProjects: 200,
-    priceKrw: 39_000,
-    overageKrw: 300,
+    name: "셀러 프로",
+    tagline: "매일 상품을 올리는 셀러",
+    monthlyProjects: 30,
+    priceKrw: 49_000,
+    overageKrw: 2_500,
     trialDays: null,
-    features: ["월 200건 포함", "초과분은 건당 300원(사용자 확인 후)", "웹훅·게시 이력"],
+    recommended: true,
+    features: ["AI 상세페이지 월 30건", "스타터의 모든 기능", "일괄 제작(CSV·XLSX)", "다국어(영·일) 번역", "브랜드 키트", "크레딧 이월"],
+  },
+  {
+    id: "agency",
+    name: "팀·대행",
+    tagline: "여러 브랜드를 맡는 팀·대행사",
+    monthlyProjects: 100,
+    priceKrw: 129_000,
+    overageKrw: 2_500,
+    trialDays: null,
+    recommended: false,
+    features: ["AI 상세페이지 월 100건", "프로의 모든 기능", "팀 협업 5인·권한·검수", "웹훅·연동", "우선 처리", "크레딧 이월"],
   },
 ];
 

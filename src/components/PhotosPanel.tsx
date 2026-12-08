@@ -83,6 +83,55 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
     }
   }
 
+  async function createMotionGif() {
+    if (!photo) return;
+    setBusy("gif");
+    try {
+      const response = await apiFetch<{ photo: { id: string; originalName: string }; frames: number; downloadUrl: string; bundle: ProjectBundle }>(
+        `/api/projects/${projectId}/motion`,
+        { method: "POST", body: JSON.stringify({ photoIds: [photo.id], mode: "zoom" }) },
+      );
+      onBundle(response.bundle);
+      setSelectedPhotoId(response.photo.id);
+      notify(`움직이는 GIF를 만들었습니다 (${response.frames}프레임 · AI 추가 비용 0원).`);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "GIF를 만들지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function uploadReference(file: File) {
+    setBusy("theme");
+    try {
+      const form = new FormData();
+      form.append("reference", file);
+      const response = await apiFetch<{ palette: { mood: string; primary: string; accent: string; background: string }; provider: string; bundle: ProjectBundle }>(
+        `/api/projects/${projectId}/theme`,
+        { method: "POST", body: form },
+      );
+      onBundle(response.bundle);
+      notify(`레퍼런스 색감을 적용했습니다 · ${response.palette.mood}`);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "레퍼런스 색감을 읽지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function clearTheme() {
+    setBusy("theme");
+    try {
+      const response = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/theme`, { method: "DELETE" });
+      onBundle(response.bundle);
+      notify("레퍼런스 색감을 해제하고 템플릿 색으로 돌렸습니다.");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "색감을 해제하지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function createStagedCut() {
     if (!photo) return;
     setBusy("staged");
@@ -185,6 +234,79 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
               }}
             />
           </label>
+        )}
+      </div>
+
+      <div className="stack card" style={{ padding: 14 }} data-testid="motion-section">
+        <strong>움직이는 GIF 연출컷</strong>
+        <p className="small muted" style={{ margin: 0 }}>
+          선택한 사진으로 천천히 줌인·패닝하는 GIF를 만듭니다. 이미 만든 사진을 쓰므로 <strong>AI 추가 비용 0원</strong>입니다.
+        </p>
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => void createMotionGif()}
+            disabled={busy !== null || !photo}
+            data-testid="make-gif"
+          >
+            {busy === "gif" ? "GIF 만드는 중…" : "선택한 사진으로 GIF 만들기"}
+          </button>
+          <span className="small muted">{photo ? photo.originalName : "사진을 선택하세요"}</span>
+        </div>
+        <div className="stack small" data-testid="gif-list">
+          {bundle.photos
+            .filter((item) => item.mime === "image/gif")
+            .map((item) => (
+              <div className="row between" key={item.id}>
+                <span>
+                  {item.originalName} · {item.width}×{item.height}
+                </span>
+                <a className="btn btn-small" href={`/api/projects/${projectId}/files/photos/${item.id}?download=1`} data-testid={`download-gif-${item.id}`}>
+                  GIF 내려받기
+                </a>
+              </div>
+            ))}
+          {bundle.photos.every((item) => item.mime !== "image/gif") && (
+            <span className="muted">아직 만든 GIF가 없습니다.</span>
+          )}
+        </div>
+      </div>
+
+      <div className="stack card" style={{ padding: 14 }} data-testid="theme-section">
+        <strong>레퍼런스 색감</strong>
+        <p className="small muted" style={{ margin: 0 }}>
+          마음에 드는 상세페이지·브랜드 이미지를 올리면 대표 색·포인트 색·배경 톤을 뽑아 페이지 전체에 적용합니다.
+        </p>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={busy !== null}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void uploadReference(file);
+            event.target.value = "";
+          }}
+          data-testid="reference-input"
+        />
+        {bundle.project.palette ? (
+          <div className="stack" data-testid="theme-swatches">
+            <div className="row">
+              {[bundle.project.palette.primary, bundle.project.palette.accent, bundle.project.palette.background, bundle.project.palette.text].map((color) => (
+                <span
+                  key={color}
+                  title={color}
+                  style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(0,0,0,0.12)", background: color }}
+                />
+              ))}
+              <span className="small">{bundle.project.palette.mood}</span>
+            </div>
+            <button type="button" className="btn btn-small" onClick={() => void clearTheme()} disabled={busy !== null} data-testid="clear-theme">
+              색감 해제
+            </button>
+          </div>
+        ) : (
+          <span className="small muted">아직 적용한 레퍼런스가 없습니다. 템플릿 기본 색을 씁니다.</span>
         )}
       </div>
 

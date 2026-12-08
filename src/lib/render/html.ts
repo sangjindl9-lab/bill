@@ -6,6 +6,7 @@ import {
   type BrandKit,
   type ChannelLike,
   type Fact,
+  type PaletteOverride,
   type Photo,
 } from "@/lib/domain/types";
 
@@ -22,6 +23,10 @@ export interface RenderInput {
   watermark: boolean;
   /** 이 블록들만 렌더링 (페이지 분할용) */
   onlyBlockIds?: string[];
+  /** 편집 화면 미리보기용. 블록·문구를 클릭하면 편집 패널로 연결하는 스크립트를 넣는다. 내보내기에는 쓰지 않는다. */
+  editorMode?: boolean;
+  /** 레퍼런스에서 추출한 색감. 없으면 템플릿 색을 쓴다. */
+  palette?: PaletteOverride | null;
 }
 
 export function escapeHtml(value: string): string {
@@ -51,9 +56,10 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .filter((block) => !input.onlyBlockIds || input.onlyBlockIds.includes(block.id));
 
   const title = `${input.productTitle} 상세페이지 | 누구나 상세 페이지`;
-  const primary = template.palette.primary;
-  const accent = template.palette.accent;
-  const ink = template.palette.text;
+  const palette = input.palette ?? template.palette;
+  const primary = palette.primary;
+  const accent = palette.accent;
+  const ink = palette.text;
 
   const css = `
     @page { margin: 0; }
@@ -72,10 +78,10 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .ndp-block h1, .ndp-block h2, .ndp-block h3, .ndp-block p { margin: 0; }
 
     /* 공통 타이포 */
-    .kicker { display: block; font-size: ${px(12)}px; letter-spacing: 0.28em; font-weight: 700; color: ${accent}; text-transform: uppercase; }
+    .kicker { display: block; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.28em; font-weight: 700; color: ${accent}; text-transform: uppercase; }
     .section-head { padding: 0 ${px(56)}px; margin-bottom: ${px(34)}px; }
-    .section-head h2 { margin-top: ${px(12)}px; font-size: ${px(34)}px; line-height: 1.32; letter-spacing: -0.03em; font-weight: 800; }
-    .section-head p { margin-top: ${px(12)}px; font-size: ${px(17)}px; line-height: 1.7; color: rgba(0,0,0,0.62); }
+    .section-head h2 { margin-top: ${px(12)}px; font-size: calc(${px(34)}px * var(--fs, 1)); line-height: 1.32; letter-spacing: -0.03em; font-weight: 800; }
+    .section-head p { margin-top: ${px(12)}px; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.7; color: rgba(0,0,0,0.62); }
 
     /* 1. 표지 */
     .ndp-hero { padding: 0; }
@@ -83,97 +89,97 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .hero-media img { display: block; width: 100%; height: auto; }
     .hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.72) 100%); }
     .hero-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: ${px(56)}px ${px(52)}px ${px(52)}px; color: #fff; }
-    .hero-copy .badge { display: inline-block; margin-bottom: ${px(18)}px; padding: ${px(8)}px ${px(16)}px; border: 1px solid rgba(255,255,255,0.7); border-radius: ${px(999)}px; font-size: ${px(13)}px; letter-spacing: 0.12em; font-weight: 600; }
-    .hero-copy h1 { font-size: ${px(46)}px; line-height: 1.24; letter-spacing: -0.035em; font-weight: 800; text-shadow: 0 2px 24px rgba(0,0,0,0.25); }
-    .hero-copy p { margin-top: ${px(16)}px; font-size: ${px(19)}px; line-height: 1.62; color: rgba(255,255,255,0.9); }
+    .hero-copy .badge { display: inline-block; margin-bottom: ${px(18)}px; padding: ${px(8)}px ${px(16)}px; border: 1px solid rgba(255,255,255,0.7); border-radius: ${px(999)}px; font-size: calc(${px(13)}px * var(--fs, 1)); letter-spacing: 0.12em; font-weight: 600; }
+    .hero-copy h1 { font-size: calc(${px(46)}px * var(--fs, 1)); line-height: 1.24; letter-spacing: -0.035em; font-weight: 800; text-shadow: 0 2px 24px rgba(0,0,0,0.25); }
+    .hero-copy p { margin-top: ${px(16)}px; font-size: calc(${px(19)}px * var(--fs, 1)); line-height: 1.62; color: rgba(255,255,255,0.9); }
     .hero-plain { padding: ${px(92)}px ${px(52)}px ${px(72)}px; background: ${primary}; color: #fff; }
-    .hero-plain h1 { font-size: ${px(42)}px; line-height: 1.28; letter-spacing: -0.03em; font-weight: 800; }
-    .hero-plain p { margin-top: ${px(18)}px; font-size: ${px(19)}px; line-height: 1.65; color: rgba(255,255,255,0.85); }
-    .hero-scroll { padding: ${px(22)}px 0; text-align: center; font-size: ${px(12)}px; letter-spacing: 0.3em; color: rgba(0,0,0,0.38); background: #ffffff; }
+    .hero-plain h1 { font-size: calc(${px(42)}px * var(--fs, 1)); line-height: 1.28; letter-spacing: -0.03em; font-weight: 800; }
+    .hero-plain p { margin-top: ${px(18)}px; font-size: calc(${px(19)}px * var(--fs, 1)); line-height: 1.65; color: rgba(255,255,255,0.85); }
+    .hero-scroll { padding: ${px(22)}px 0; text-align: center; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.3em; color: rgba(0,0,0,0.38); background: #ffffff; }
 
     /* 2. 후킹·공감 */
-    .ndp-hook { padding: ${px(84)}px ${px(56)}px; background: ${template.palette.background}; text-align: center; }
-    .ndp-hook .eyebrow { font-size: ${px(12)}px; letter-spacing: 0.34em; font-weight: 700; color: ${accent}; }
-    .ndp-hook h2 { margin: ${px(20)}px auto 0; max-width: ${px(640)}px; font-size: ${px(38)}px; line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; }
-    .ndp-hook .lead { margin: ${px(22)}px auto 0; max-width: ${px(620)}px; font-size: ${px(18)}px; line-height: 1.78; color: rgba(0,0,0,0.66); white-space: pre-line; }
+    .ndp-hook { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; text-align: center; }
+    .ndp-hook .eyebrow { font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.34em; font-weight: 700; color: ${accent}; }
+    .ndp-hook h2 { margin: ${px(20)}px auto 0; max-width: ${px(640)}px; font-size: calc(${px(38)}px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; }
+    .ndp-hook .lead { margin: ${px(22)}px auto 0; max-width: ${px(620)}px; font-size: calc(${px(18)}px * var(--fs, 1)); line-height: 1.78; color: rgba(0,0,0,0.66); white-space: pre-line; }
     .hook-list { list-style: none; margin: ${px(36)}px auto 0; padding: 0; max-width: ${px(600)}px; text-align: left; }
-    .hook-list li { display: flex; gap: ${px(14)}px; align-items: flex-start; padding: ${px(16)}px 0; border-top: 1px solid rgba(0,0,0,0.09); font-size: ${px(17)}px; line-height: 1.6; font-weight: 500; }
+    .hook-list li { display: flex; gap: ${px(14)}px; align-items: flex-start; padding: ${px(16)}px 0; border-top: 1px solid rgba(0,0,0,0.09); font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.6; font-weight: 500; }
     .hook-list li:last-child { border-bottom: 1px solid rgba(0,0,0,0.09); }
     .hook-list .dot { flex: 0 0 auto; width: ${px(7)}px; height: ${px(7)}px; margin-top: ${px(9)}px; border-radius: 50%; background: ${accent}; }
     .hook-detail { margin: ${px(44)}px auto 0; padding-top: ${px(34)}px; max-width: ${px(620)}px; border-top: 1px solid rgba(0,0,0,0.1); text-align: left; }
-    .hook-detail h3 { font-size: ${px(15)}px; font-weight: 700; letter-spacing: 0.06em; color: ${primary}; margin-bottom: ${px(14)}px; }
-    .hook-detail p { font-size: ${px(16)}px; line-height: 1.85; color: rgba(0,0,0,0.68); white-space: pre-line; }
+    .hook-detail h3 { font-size: calc(${px(15)}px * var(--fs, 1)); font-weight: 700; letter-spacing: 0.06em; color: ${primary}; margin-bottom: ${px(14)}px; }
+    .hook-detail p { font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.85; color: rgba(0,0,0,0.68); white-space: pre-line; }
 
     /* 3. 특장점 (사진 + 카피 교차) */
     .ndp-points { padding: ${px(84)}px 0 ${px(40)}px; background: #ffffff; }
     .point-row { display: flex; align-items: stretch; gap: 0; margin-bottom: ${px(56)}px; page-break-inside: avoid; break-inside: avoid; }
     .point-row.reverse { flex-direction: row-reverse; }
-    .point-row figure { flex: 0 0 52%; margin: 0; min-width: 0; background: ${template.palette.background}; }
+    .point-row figure { flex: 0 0 52%; margin: 0; min-width: 0; background: ${palette.background}; }
     .point-row figure img { display: block; width: 100%; height: 100%; object-fit: cover; aspect-ratio: 4 / 5; }
     .point-row .point-copy { flex: 1 1 48%; min-width: 0; padding: ${px(40)}px ${px(40)}px ${px(20)}px ${px(32)}px; display: flex; flex-direction: column; justify-content: center; }
     .point-row.reverse .point-copy { padding: ${px(40)}px ${px(32)}px ${px(20)}px ${px(40)}px; }
-    .point-copy .tag { font-size: ${px(11)}px; letter-spacing: 0.26em; font-weight: 700; color: ${accent}; }
-    .point-copy h3 { margin-top: ${px(14)}px; font-size: ${px(26)}px; line-height: 1.36; letter-spacing: -0.025em; font-weight: 800; }
-    .point-copy p { margin-top: ${px(14)}px; font-size: ${px(16)}px; line-height: 1.76; color: rgba(0,0,0,0.64); white-space: pre-line; }
+    .point-copy .tag { font-size: calc(${px(11)}px * var(--fs, 1)); letter-spacing: 0.26em; font-weight: 700; color: ${accent}; }
+    .point-copy h3 { margin-top: ${px(14)}px; font-size: calc(${px(26)}px * var(--fs, 1)); line-height: 1.36; letter-spacing: -0.025em; font-weight: 800; }
+    .point-copy p { margin-top: ${px(14)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; color: rgba(0,0,0,0.64); white-space: pre-line; }
     .point-text-only { padding: ${px(26)}px ${px(56)}px; border-top: 1px solid rgba(0,0,0,0.08); }
 
     /* 4. 화보 (착용·연출 컷) */
-    .ndp-gallery { padding: ${px(76)}px 0 ${px(60)}px; background: ${template.palette.background}; }
+    .ndp-gallery { padding: ${px(76)}px 0 ${px(60)}px; background: ${palette.background}; }
     .shot { margin: 0 0 ${px(18)}px; page-break-inside: avoid; break-inside: avoid; position: relative; }
     .shot img { display: block; width: 100%; height: auto; }
-    .shot figcaption { position: absolute; left: ${px(22)}px; bottom: ${px(22)}px; padding: ${px(7)}px ${px(14)}px; background: rgba(255,255,255,0.92); border-radius: ${px(999)}px; font-size: ${px(12)}px; font-weight: 600; letter-spacing: 0.04em; color: rgba(0,0,0,0.7); }
+    .shot figcaption { position: absolute; left: ${px(22)}px; bottom: ${px(22)}px; padding: ${px(7)}px ${px(14)}px; background: rgba(255,255,255,0.92); border-radius: ${px(999)}px; font-size: calc(${px(12)}px * var(--fs, 1)); font-weight: 600; letter-spacing: 0.04em; color: rgba(0,0,0,0.7); }
     .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: ${px(6)}px; }
     .shot-grid .shot { margin: 0; }
     .shot-grid .shot img { aspect-ratio: 1 / 1; object-fit: cover; }
-    .shot-grid .shot figcaption { left: ${px(12)}px; bottom: ${px(12)}px; font-size: ${px(11)}px; }
+    .shot-grid .shot figcaption { left: ${px(12)}px; bottom: ${px(12)}px; font-size: calc(${px(11)}px * var(--fs, 1)); }
 
     /* 5. 사용법 */
     .ndp-usage { padding: ${px(84)}px ${px(56)}px; background: #ffffff; }
     .step-list { list-style: none; margin: 0; padding: 0; }
     .step-list li { display: flex; gap: ${px(20)}px; padding: ${px(22)}px 0; border-top: 1px solid rgba(0,0,0,0.09); }
     .step-list li:last-child { border-bottom: 1px solid rgba(0,0,0,0.09); }
-    .step-list .num { flex: 0 0 auto; font-size: ${px(22)}px; font-weight: 800; color: ${accent}; letter-spacing: -0.02em; width: ${px(34)}px; }
-    .step-list .text { font-size: ${px(17)}px; line-height: 1.72; color: rgba(0,0,0,0.78); }
-    .styling-quote { margin-top: ${px(34)}px; padding: ${px(26)}px ${px(28)}px; border-left: ${px(4)}px solid ${accent}; background: ${template.palette.background}; font-size: ${px(16)}px; line-height: 1.78; color: rgba(0,0,0,0.7); }
+    .step-list .num { flex: 0 0 auto; font-size: calc(${px(22)}px * var(--fs, 1)); font-weight: 800; color: ${accent}; letter-spacing: -0.02em; width: ${px(34)}px; }
+    .step-list .text { font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.72; color: rgba(0,0,0,0.78); }
+    .styling-quote { margin-top: ${px(34)}px; padding: ${px(26)}px ${px(28)}px; border-left: ${px(4)}px solid ${accent}; background: ${palette.background}; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.78; color: rgba(0,0,0,0.7); }
 
     /* 6. 스펙 표 */
-    .ndp-spec { padding: ${px(84)}px ${px(56)}px; background: ${template.palette.background}; }
+    .ndp-spec { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
     .spec-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    .spec-table th, .spec-table td { padding: ${px(18)}px 0; border-bottom: 1px solid rgba(0,0,0,0.1); font-size: ${px(16)}px; line-height: 1.6; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    .spec-table th, .spec-table td { padding: ${px(18)}px 0; border-bottom: 1px solid rgba(0,0,0,0.1); font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.6; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     .spec-table th { width: 34%; padding-right: ${px(16)}px; font-weight: 600; color: rgba(0,0,0,0.52); }
     .spec-table td { color: rgba(0,0,0,0.86); font-weight: 500; }
 
     /* 7. 구성품·주의 */
     .ndp-components { padding: ${px(84)}px ${px(56)}px; background: #ffffff; }
     .check-list { list-style: none; margin: 0 0 ${px(30)}px; padding: 0; }
-    .check-list li { position: relative; padding: ${px(10)}px 0 ${px(10)}px ${px(30)}px; font-size: ${px(17)}px; line-height: 1.65; }
+    .check-list li { position: relative; padding: ${px(10)}px 0 ${px(10)}px ${px(30)}px; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.65; }
     .check-list li::before { content: ""; position: absolute; left: 0; top: ${px(18)}px; width: ${px(11)}px; height: ${px(6)}px; border-left: ${px(2)}px solid ${primary}; border-bottom: ${px(2)}px solid ${primary}; transform: rotate(-45deg); }
     .caution-box { padding: ${px(24)}px ${px(26)}px; background: #fff8ec; border: 1px solid #f0ddbd; border-radius: ${px(6)}px; }
-    .caution-box h3 { font-size: ${px(14)}px; letter-spacing: 0.14em; font-weight: 700; color: #9a6b22; margin-bottom: ${px(12)}px; }
-    .caution-box p { font-size: ${px(15)}px; line-height: 1.72; color: rgba(0,0,0,0.68); }
+    .caution-box h3 { font-size: calc(${px(14)}px * var(--fs, 1)); letter-spacing: 0.14em; font-weight: 700; color: #9a6b22; margin-bottom: ${px(12)}px; }
+    .caution-box p { font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.72; color: rgba(0,0,0,0.68); }
     .caution-box p + p { margin-top: ${px(8)}px; }
 
     /* 8. FAQ */
-    .ndp-faq { padding: ${px(84)}px ${px(56)}px; background: ${template.palette.background}; }
+    .ndp-faq { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
     .qa { padding: ${px(24)}px 0; border-top: 1px solid rgba(0,0,0,0.1); page-break-inside: avoid; break-inside: avoid; }
     .qa:last-of-type { border-bottom: 1px solid rgba(0,0,0,0.1); }
-    .qa .q { display: flex; gap: ${px(12)}px; font-size: ${px(18)}px; font-weight: 700; line-height: 1.55; letter-spacing: -0.01em; }
+    .qa .q { display: flex; gap: ${px(12)}px; font-size: calc(${px(18)}px * var(--fs, 1)); font-weight: 700; line-height: 1.55; letter-spacing: -0.01em; }
     .qa .q .mark { color: ${accent}; font-weight: 800; }
-    .qa .a { margin-top: ${px(10)}px; padding-left: ${px(30)}px; font-size: ${px(16)}px; line-height: 1.76; color: rgba(0,0,0,0.66); white-space: pre-line; }
+    .qa .a { margin-top: ${px(10)}px; padding-left: ${px(30)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; color: rgba(0,0,0,0.66); white-space: pre-line; }
     .notice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: ${px(12)}px; margin-top: ${px(30)}px; }
     .notice-card { padding: ${px(22)}px; border-radius: ${px(6)}px; background: #ffffff; border: 1px solid rgba(0,0,0,0.07); }
-    .notice-card strong { display: block; font-size: ${px(13)}px; letter-spacing: 0.1em; color: ${primary}; margin-bottom: ${px(10)}px; }
-    .notice-card p { font-size: ${px(14)}px; line-height: 1.68; color: rgba(0,0,0,0.62); }
+    .notice-card strong { display: block; font-size: calc(${px(13)}px * var(--fs, 1)); letter-spacing: 0.1em; color: ${primary}; margin-bottom: ${px(10)}px; }
+    .notice-card p { font-size: calc(${px(14)}px * var(--fs, 1)); line-height: 1.68; color: rgba(0,0,0,0.62); }
 
-    /* 푸터 */
-    .ndp-footer { padding: ${px(46)}px ${px(56)}px ${px(54)}px; background: ${primary}; color: rgba(255,255,255,0.86); text-align: center; }
-    .trust-row { display: flex; justify-content: center; gap: ${px(10)}px; margin-bottom: ${px(24)}px; flex-wrap: wrap; }
-    .trust-row span { padding: ${px(9)}px ${px(16)}px; border: 1px solid rgba(255,255,255,0.32); border-radius: ${px(999)}px; font-size: ${px(12)}px; letter-spacing: 0.06em; }
-    .ndp-footer .brand { font-size: ${px(18)}px; font-weight: 700; letter-spacing: 0.02em; color: #fff; }
-    .ndp-footer .small { margin-top: ${px(12)}px; font-size: ${px(12)}px; line-height: 1.7; color: rgba(255,255,255,0.6); }
+    /* 편집 화면에서만 쓰는 클릭 안내 (내보내기 HTML 에는 들어가지 않는다) */
+    .ndp-editor [data-block-id] { cursor: pointer; }
+    .ndp-editor [data-ndp-field] { cursor: text; }
+    .ndp-editor [data-block-id]:hover { outline: 2px dashed rgba(20, 130, 90, 0.45); outline-offset: -2px; }
+    .ndp-editor [data-ndp-field]:hover { outline: 2px solid #12a150; outline-offset: 2px; background: rgba(18, 161, 80, 0.06); }
+    .ndp-editor .ndp-selected { outline: 3px solid #12a150; outline-offset: -3px; }
 
-    .ndp-empty { padding: ${px(40)}px; text-align: center; font-size: ${px(15)}px; color: rgba(0,0,0,0.4); }
-    .ndp-draft-flag { position: absolute; z-index: 5; top: ${px(16)}px; left: ${px(16)}px; padding: ${px(7)}px ${px(14)}px; background: rgba(20,20,20,0.74); color: #fff; font-size: ${px(12)}px; letter-spacing: 0.08em; border-radius: ${px(4)}px; }
+    .ndp-empty { padding: ${px(40)}px; text-align: center; font-size: calc(${px(15)}px * var(--fs, 1)); color: rgba(0,0,0,0.4); }
+    .ndp-draft-flag { position: absolute; z-index: 5; top: ${px(16)}px; left: ${px(16)}px; padding: ${px(7)}px ${px(14)}px; background: rgba(20,20,20,0.74); color: #fff; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.08em; border-radius: ${px(4)}px; }
   `;
 
   const body = visibleBlocks.map((block) => renderBlock(block, input, px)).join("\n");
@@ -187,18 +193,122 @@ export function renderDetailPageHtml(input: RenderInput): string {
 <style>${css}</style>
 </head>
 <body>
-<div class="ndp-page" id="ndp-page">
+<div class="ndp-page${input.editorMode ? " ndp-editor" : ""}" id="ndp-page">
 ${input.watermark ? `<div class="ndp-draft-flag">초안 · 판매 전 검수</div>` : ""}
 ${body}
-<div class="ndp-footer">
-  <div class="trust-row"><span>안전 결제</span><span>교환·반품 안내</span><span>고객센터 운영</span></div>
-  <div class="brand">${escapeHtml(input.productTitle)}</div>
-  <div class="small">${escapeHtml(input.productTitle)} 상세페이지 · 누구나 상세 페이지로 제작<br />연출·착용 이미지 일부는 AI로 생성한 이미지이며, 실제 상품과 색·질감이 다르게 보일 수 있습니다.</div>
 </div>
-</div>
+${input.editorMode ? EDITOR_SCRIPT : ""}
 </body>
 </html>`;
 }
+
+/** 미리보기 안에서 문구를 클릭하면 편집기 패널의 해당 입력칸으로 연결한다. */
+const EDITOR_SCRIPT = `<script>
+(function () {
+  var tag = document.createElement('div');
+  tag.textContent = '클릭해서 수정';
+  tag.style.cssText = 'position:fixed;z-index:2147483647;padding:4px 10px;background:#12a150;color:#fff;font:600 12px/1.4 -apple-system,sans-serif;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .12s;white-space:nowrap;';
+  document.body.appendChild(tag);
+  var current = null;
+  function show(el) {
+    var rect = el.getBoundingClientRect();
+    tag.style.left = Math.max(6, Math.min(rect.left + 8, window.innerWidth - 96)) + 'px';
+    tag.style.top = Math.max(6, rect.top + 6) + 'px';
+    tag.style.opacity = '1';
+  }
+  document.addEventListener('mouseover', function (event) {
+    var field = event.target.closest('[data-ndp-field]');
+    var block = event.target.closest('[data-block-id]');
+    current = field || block;
+    if (current) show(current); else tag.style.opacity = '0';
+  });
+  document.addEventListener('scroll', function () { if (current) show(current); }, true);
+  document.addEventListener('mouseout', function (event) {
+    if (!current) return;
+    if (event.relatedTarget && current.contains(event.relatedTarget)) return;
+    current = null;
+    tag.style.opacity = '0';
+  });
+  document.addEventListener('click', function (event) {
+    if (document.querySelector('[data-ndp-inline="1"]')) return;
+    var target = event.target.closest('[data-ndp-field],[data-block-id]');
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var block = target.closest('[data-block-id]');
+    var field = target.closest('[data-ndp-field]');
+    try {
+      parent.postMessage({
+        source: 'ndp-preview',
+        type: 'select-block',
+        blockId: block ? block.getAttribute('data-block-id') : null,
+        field: field ? field.getAttribute('data-ndp-field') : null
+      }, '*');
+    } catch (error) {}
+  }, true);
+  window.addEventListener('message', function (event) {
+    var data = event.data || {};
+    if (data.type !== 'ndp:highlight') return;
+    var previous = document.querySelector('.ndp-selected');
+    if (previous) previous.classList.remove('ndp-selected');
+    if (!data.blockId) return;
+    var next = document.querySelector('[data-block-id="' + data.blockId + '"]');
+    if (next) next.classList.add('ndp-selected');
+  });
+
+  /* 더블클릭하면 그 자리에서 바로 고친다. 저장은 포커스가 빠지거나 Ctrl+Enter 일 때 한 번만 보낸다. */
+  var editing = null;
+  function finishEditing(save) {
+    if (!editing) return;
+    var target = editing;
+    editing = null;
+    target.removeAttribute('data-ndp-inline');
+    target.removeAttribute('contenteditable');
+    target.style.outline = '';
+    target.style.background = '';
+    var value = target.innerText.replace(/\u00a0/g, ' ');
+    if (!save) return;
+    try {
+      parent.postMessage({
+        source: 'ndp-preview',
+        type: 'inline-edit',
+        blockId: target.getAttribute('data-block-id'),
+        field: target.getAttribute('data-ndp-field'),
+        value: value
+      }, '*');
+    } catch (error) {}
+  }
+  document.addEventListener('dblclick', function (event) {
+    var field = event.target.closest('[data-ndp-field]');
+    if (!field) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (editing && editing !== field) finishEditing(true);
+    editing = field;
+    var block = field.closest('[data-block-id]');
+    if (block) field.setAttribute('data-block-id', block.getAttribute('data-block-id'));
+    field.setAttribute('data-ndp-inline', '1');
+    field.setAttribute('contenteditable', 'true');
+    field.style.outline = '2px solid #12a150';
+    field.style.background = 'rgba(18,161,80,0.08)';
+    field.focus();
+    var range = document.createRange();
+    range.selectNodeContents(field);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    tag.style.opacity = '0';
+  }, true);
+  document.addEventListener('blur', function (event) {
+    if (event.target && event.target.getAttribute && event.target.getAttribute('data-ndp-inline') === '1') finishEditing(true);
+  }, true);
+  document.addEventListener('keydown', function (event) {
+    if (!editing) return;
+    if (event.key === 'Escape') { event.preventDefault(); finishEditing(false); }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); finishEditing(true); }
+  }, true);
+})();
+</script>`;
 
 function imageTag(src: string | null, alt: string, className = ""): string {
   if (!src) return `<div class="ndp-empty">사진 준비 중</div>`;
@@ -216,9 +326,10 @@ function blockShell(
   const textColor = color(style.textColor, "#222222");
   const padding = Math.max(0, Math.min(160, style.paddingY));
   const align = style.align === "center" ? "center" : "left";
+  const fontScale = Math.min(1.5, Math.max(0.7, Number(style.fontScale ?? 1) || 1));
   // 표지(hero)는 사진을 화면 폭에 꽉 채우므로 위아래 여백을 두지 않는다.
   const paddingStyle = extraClass === "ndp-hero" ? "padding-top:0;padding-bottom:0;" : `padding-top:${px(padding)}px;padding-bottom:${px(padding)}px;`;
-  return `<section class="ndp-block ${extraClass}" data-block-id="${escapeHtml(block.id)}" data-block-type="${block.type}" style="background:${background};color:${textColor};${paddingStyle}text-align:${align}">
+  return `<section class="ndp-block ${extraClass}" data-block-id="${escapeHtml(block.id)}" data-block-type="${block.type}" style="background:${background};color:${textColor};--fs:${fontScale};${paddingStyle}text-align:${align}">
 ${inner}
 </section>`;
 }
@@ -229,14 +340,15 @@ function photoSrc(input: RenderInput, photoId: string | null | undefined): strin
 }
 
 function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) => number): string {
+  const f = (name: string) => (input.editorMode ? ` data-ndp-field="${escapeHtml(name)}"` : "");
   switch (block.type) {
     case "hero": {
       const image = photoSrc(input, block.data.imagePhotoId);
       if (!image) {
         const inner = `<div class="hero-plain">
-          ${block.data.badge ? `<span class="kicker" style="color:${input.template.palette.accent}">${escapeHtml(block.data.badge)}</span>` : ""}
-          <h1>${escapeHtml(block.data.heading)}</h1>
-          ${block.data.subheading ? `<p>${escapeHtml(block.data.subheading)}</p>` : ""}
+          ${block.data.badge ? `<span class="kicker" style="color:${input.palette?.accent ?? input.template.palette.accent}"${f("badge")}>${escapeHtml(block.data.badge)}</span>` : ""}
+          <h1${f("heading")}>${escapeHtml(block.data.heading)}</h1>
+          ${block.data.subheading ? `<p${f("subheading")}>${escapeHtml(block.data.subheading)}</p>` : ""}
         </div>`;
         return blockShell(block, inner, "ndp-hero", px);
       }
@@ -244,9 +356,9 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
         ${imageTag(image, block.data.heading)}
         <div class="hero-shade"></div>
         <div class="hero-copy">
-          ${block.data.badge ? `<span class="badge">${escapeHtml(block.data.badge)}</span>` : ""}
-          <h1>${escapeHtml(block.data.heading)}</h1>
-          ${block.data.subheading ? `<p>${escapeHtml(block.data.subheading)}</p>` : ""}
+          ${block.data.badge ? `<span class="badge"${f("badge")}>${escapeHtml(block.data.badge)}</span>` : ""}
+          <h1${f("heading")}>${escapeHtml(block.data.heading)}</h1>
+          ${block.data.subheading ? `<p${f("subheading")}>${escapeHtml(block.data.subheading)}</p>` : ""}
         </div>
       </div>
       <div class="hero-scroll">SCROLL</div>`;
@@ -255,15 +367,15 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
     case "hook": {
       const bullets = block.data.bullets.length
         ? `<ul class="hook-list">${block.data.bullets
-            .map((item) => `<li><span class="dot"></span><span>${escapeHtml(item)}</span></li>`)
+            .map((item, index) => `<li><span class="dot"></span><span${f(`bullets.${index}`)}>${escapeHtml(item)}</span></li>`)
             .join("")}</ul>`
         : "";
       const detail = block.data.detailBody
-        ? `<div class="hook-detail"><h3>${escapeHtml(block.data.detailTitle || "상세 설명")}</h3><p>${escapeHtml(block.data.detailBody)}</p></div>`
+        ? `<div class="hook-detail"><h3${f("detailTitle")}>${escapeHtml(block.data.detailTitle || "상세 설명")}</h3><p${f("detailBody")}>${escapeHtml(block.data.detailBody)}</p></div>`
         : "";
-      const inner = `<div class="eyebrow">${escapeHtml(block.data.eyebrow || "WHY THIS")}</div>
-        <h2>${escapeHtml(block.data.title)}</h2>
-        ${block.data.body ? `<p class="lead">${escapeHtml(block.data.body)}</p>` : ""}
+      const inner = `<div class="eyebrow"${f("eyebrow")}>${escapeHtml(block.data.eyebrow || "WHY THIS")}</div>
+        <h2${f("title")}>${escapeHtml(block.data.title)}</h2>
+        ${block.data.body ? `<p class="lead"${f("body")}>${escapeHtml(block.data.body)}</p>` : ""}
         ${bullets}${detail}`;
       return blockShell(block, inner, "ndp-hook", px);
     }
@@ -272,14 +384,14 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
       if (items.length === 0) {
         return blockShell(block, `<div class="section-head"><span class="kicker">POINT</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">특장점을 입력해 주세요</div>`, "ndp-points", px);
       }
-      const head = `<div class="section-head"><span class="kicker">POINT</span><h2>${escapeHtml(block.data.title)}</h2></div>`;
+      const head = `<div class="section-head"><span class="kicker">POINT</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>`;
       const rows = items
         .map((item, index) => {
           const image = photoSrc(input, item.photoId);
           const copy = `<div class="point-copy">
-            ${item.tag ? `<span class="tag">${escapeHtml(item.tag)}</span>` : `<span class="tag">POINT 0${index + 1}</span>`}
-            <h3>${escapeHtml(item.title)}</h3>
-            ${item.body ? `<p>${escapeHtml(item.body)}</p>` : ""}
+            ${item.tag ? `<span class="tag"${f(`items.${index}.tag`)}>${escapeHtml(item.tag)}</span>` : `<span class="tag"${f(`items.${index}.tag`)}>POINT 0${index + 1}</span>`}
+            <h3${f(`items.${index}.title`)}>${escapeHtml(item.title)}</h3>
+            ${item.body ? `<p${f(`items.${index}.body`)}>${escapeHtml(item.body)}</p>` : ""}
           </div>`;
           if (!image) return `<div class="point-text-only">${copy}</div>`;
           return `<div class="point-row ${index % 2 === 1 ? "reverse" : ""}"><figure>${imageTag(image, item.title)}</figure>${copy}</div>`;
@@ -291,12 +403,12 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
       if (block.data.items.length === 0) {
         return blockShell(block, `<div class="section-head"><span class="kicker">LOOKBOOK</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">사진을 추가해 주세요</div>`, "ndp-gallery", px);
       }
-      const head = `<div class="section-head"><span class="kicker">LOOKBOOK</span><h2>${escapeHtml(block.data.title)}</h2></div>`;
+      const head = `<div class="section-head"><span class="kicker">LOOKBOOK</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>`;
       const figures = block.data.items.map((item, index) => {
         const image = photoSrc(input, item.photoId);
         const shot = `<figure class="shot">
           ${imageTag(image, item.caption || "상품 사진")}
-          ${item.caption ? `<figcaption>${escapeHtml(item.caption)}</figcaption>` : ""}
+          ${item.caption ? `<figcaption${f(`items.${index}.caption`)}>${escapeHtml(item.caption)}</figcaption>` : ""}
         </figure>`;
         if (index < 2) return shot;
         return shot;
@@ -312,41 +424,41 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
         return blockShell(block, `<div class="section-head"><span class="kicker">HOW TO</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">사용법을 입력해 주세요</div>`, "ndp-usage", px);
       }
       const list = `<ol class="step-list">${steps
-        .map((step, index) => `<li><span class="num">${String(index + 1).padStart(2, "0")}</span><span class="text">${escapeHtml(step)}</span></li>`)
+        .map((step, index) => `<li><span class="num">${String(index + 1).padStart(2, "0")}</span><span class="text"${f(`steps.${index}`)}>${escapeHtml(step)}</span></li>`)
         .join("")}</ol>`;
-      const note = block.data.note ? `<div class="styling-quote">${escapeHtml(block.data.note)}</div>` : "";
-      return blockShell(block, `<div class="section-head"><span class="kicker">HOW TO</span><h2>${escapeHtml(block.data.title)}</h2></div>${list}${note}`, "ndp-usage", px);
+      const note = block.data.note ? `<div class="styling-quote"${f("note")}>${escapeHtml(block.data.note)}</div>` : "";
+      return blockShell(block, `<div class="section-head"><span class="kicker">HOW TO</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${list}${note}`, "ndp-usage", px);
     }
     case "spec": {
       if (block.data.rows.length === 0) {
         return blockShell(block, `<div class="section-head"><span class="kicker">DETAIL</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">상품 정보를 입력해 주세요</div>`, "ndp-spec", px);
       }
       const rows = `<table class="spec-table"><tbody>${block.data.rows
-        .map((row) => `<tr><th scope="row">${escapeHtml(row.label)}</th><td>${escapeHtml(row.value)}</td></tr>`)
+        .map((row, index) => `<tr><th scope="row"${f(`rows.${index}.label`)}>${escapeHtml(row.label)}</th><td${f(`rows.${index}.value`)}>${escapeHtml(row.value)}</td></tr>`)
         .join("")}</tbody></table>`;
-      return blockShell(block, `<div class="section-head"><span class="kicker">DETAIL</span><h2>${escapeHtml(block.data.title)}</h2></div>${rows}`, "ndp-spec", px);
+      return blockShell(block, `<div class="section-head"><span class="kicker">DETAIL</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${rows}`, "ndp-spec", px);
     }
     case "components": {
       const list = block.data.items.length
-        ? `<ul class="check-list">${block.data.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+        ? `<ul class="check-list">${block.data.items.map((item, index) => `<li${f(`items.${index}`)}>${escapeHtml(item)}</li>`).join("")}</ul>`
         : "";
       const cautions = block.data.cautions.length
-        ? `<div class="caution-box"><h3>CHECK POINT</h3>${block.data.cautions.map((item) => `<p>${escapeHtml(item)}</p>`).join("")}</div>`
+        ? `<div class="caution-box"><h3>CHECK POINT</h3>${block.data.cautions.map((item, index) => `<p${f(`cautions.${index}`)}>${escapeHtml(item)}</p>`).join("")}</div>`
         : "";
       const empty = !list && !cautions ? `<div class="ndp-empty">구성품·주의사항을 입력해 주세요</div>` : "";
-      return blockShell(block, `<div class="section-head"><span class="kicker">WHAT'S IN</span><h2>${escapeHtml(block.data.title)}</h2></div>${list}${cautions}${empty}`, "ndp-components", px);
+      return blockShell(block, `<div class="section-head"><span class="kicker">WHAT'S IN</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${list}${cautions}${empty}`, "ndp-components", px);
     }
     case "faq": {
       const qa = block.data.items
         .map(
-          (item) => `<div class="qa"><div class="q"><span class="mark">Q.</span><span>${escapeHtml(item.q)}</span></div><div class="a">${escapeHtml(item.a)}</div></div>`,
+          (item, index) => `<div class="qa"><div class="q"><span class="mark">Q.</span><span${f(`items.${index}.q`)}>${escapeHtml(item.q)}</span></div><div class="a"${f(`items.${index}.a`)}>${escapeHtml(item.a)}</div></div>`,
         )
         .join("");
       const notices = [
-        block.data.shipping ? `<div class="notice-card"><strong>배송 안내</strong><p>${escapeHtml(block.data.shipping)}</p></div>` : "",
-        block.data.exchange ? `<div class="notice-card"><strong>교환·반품 안내</strong><p>${escapeHtml(block.data.exchange)}</p></div>` : "",
+        block.data.shipping ? `<div class="notice-card"><strong>배송 안내</strong><p${f("shipping")}>${escapeHtml(block.data.shipping)}</p></div>` : "",
+        block.data.exchange ? `<div class="notice-card"><strong>교환·반품 안내</strong><p${f("exchange")}>${escapeHtml(block.data.exchange)}</p></div>` : "",
       ].join("");
-      const inner = `<div class="section-head"><span class="kicker">Q&amp;A</span><h2>${escapeHtml(block.data.title)}</h2></div>${qa}${notices ? `<div class="notice-grid">${notices}</div>` : ""}`;
+      const inner = `<div class="section-head"><span class="kicker">Q&amp;A</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${qa}${notices ? `<div class="notice-grid">${notices}</div>` : ""}`;
       return blockShell(block, inner, "ndp-faq", px);
     }
     default:

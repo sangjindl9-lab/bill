@@ -158,14 +158,15 @@ describe("3차 — 알림·사용량", () => {
       downloadedAt: null,
     });
     const overview = planOverview(repos, ownerKey);
-    expect(overview.currentPlan.id).toBe("trial");
+    expect(overview.currentPlan.id).toBe("free");
     expect(overview.usage.projects).toBe(1);
-    expect(overview.usage.limit).toBe(5);
+    expect(overview.usage.limit).toBe(1);
     expect(overview.billing.enabled).toBe(false);
     repos.settings.set(`plan:${ownerKey}`, "starter");
     const starter = planOverview(repos, ownerKey);
     expect(starter.currentPlan.id).toBe("starter");
-    expect(starter.usage.limit).toBe(30);
-    expect(starter.billing.overagePolicy).toContain("자동 결제하지 않고");
+    expect(starter.usage.limit).toBe(10);
+    expect(starter.billing.overagePolicy).toContain("자동 결제하지 않습니다");
+    expect(starter.creditPacks.map((pack) => pack.priceKrw)).toEqual([2_500, 19_000]);
   });
 });

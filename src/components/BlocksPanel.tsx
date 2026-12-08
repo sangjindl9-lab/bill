@@ -176,10 +176,10 @@ export default function BlocksPanel(props: Props) {
   }
 
   const heroData = data as { heading?: string; subheading?: string; badge?: string; imagePhotoId?: string | null };
-  const hookData = data as { eyebrow?: string; title?: string; body?: string; bullets?: string[] };
+  const hookData = data as { eyebrow?: string; title?: string; body?: string; bullets?: string[]; detailTitle?: string; detailBody?: string };
   const pointsData = data as { title?: string; items?: { title: string; body: string; photoId?: string | null; tag?: string }[] };
   const galleryData = data as { title?: string; items?: { photoId: string | null; caption: string }[] };
-  const usageData = data as { title?: string; steps?: string[] };
+  const usageData = data as { title?: string; steps?: string[]; note?: string };
   const specData = data as { title?: string; rows?: { label: string; value: string }[]; showOptions?: boolean };
   const componentsData = data as { title?: string; items?: string[]; cautions?: string[] };
   const faqData = data as {
@@ -233,19 +233,20 @@ export default function BlocksPanel(props: Props) {
         {block.type === "hero" && (
           <>
             <Field label="제목">
-              <input type="text" value={heroData.heading ?? ""} onChange={(event) => set({ heading: event.target.value })} data-testid="hero-heading" />
+              <input type="text" value={heroData.heading ?? ""} onChange={(event) => set({ heading: event.target.value })} data-testid="hero-heading" data-ndp-field="heading" />
             </Field>
             <Field label="부제">
-              <input type="text" value={heroData.subheading ?? ""} onChange={(event) => set({ subheading: event.target.value })} />
+              <input type="text" value={heroData.subheading ?? ""} onChange={(event) => set({ subheading: event.target.value })} data-ndp-field="subheading" />
             </Field>
             <Field label="배지 문구">
-              <input type="text" value={heroData.badge ?? ""} onChange={(event) => set({ badge: event.target.value })} />
+              <input type="text" value={heroData.badge ?? ""} onChange={(event) => set({ badge: event.target.value })} data-ndp-field="badge" />
             </Field>
             <Field label="대표 사진">
               <select
                 value={heroData.imagePhotoId ?? ""}
                 onChange={(event) => set({ imagePhotoId: event.target.value || null })}
                 data-testid="hero-photo"
+                data-ndp-field="imagePhotoId"
               >
                 <option value="">선택 안 함</option>
                 {photos.map((photo) => (
@@ -261,19 +262,26 @@ export default function BlocksPanel(props: Props) {
         {block.type === "hook" && (
           <>
             <Field label="영문 라벨">
-              <input type="text" value={hookData.eyebrow ?? ""} onChange={(event) => set({ eyebrow: event.target.value })} />
+              <input type="text" value={hookData.eyebrow ?? ""} onChange={(event) => set({ eyebrow: event.target.value })} data-ndp-field="eyebrow" />
             </Field>
             <Field label="제목">
-              <input type="text" value={hookData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-testid="hook-title" />
+              <input type="text" value={hookData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-testid="hook-title" data-ndp-field="title" />
             </Field>
-            <Field label="본문">
-              <textarea value={hookData.body ?? ""} onChange={(event) => set({ body: event.target.value })} />
+            <Field label="본문 (첫 문단)">
+              <textarea value={hookData.body ?? ""} onChange={(event) => set({ body: event.target.value })} data-ndp-field="body" />
             </Field>
             <Field label="공감 포인트 (줄바꿈으로 구분)">
               <textarea
                 value={(hookData.bullets ?? []).join("\n")}
                 onChange={(event) => set({ bullets: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="bullets"
               />
+            </Field>
+            <Field label="상세 설명 제목">
+              <input type="text" value={hookData.detailTitle ?? ""} onChange={(event) => set({ detailTitle: event.target.value })} data-ndp-field="detailTitle" />
+            </Field>
+            <Field label="상세 설명 본문">
+              <textarea value={hookData.detailBody ?? ""} onChange={(event) => set({ detailBody: event.target.value })} data-ndp-field="detailBody" />
             </Field>
           </>
         )}
@@ -281,10 +289,41 @@ export default function BlocksPanel(props: Props) {
         {block.type === "points" && (
           <>
             <Field label="제목">
-              <input type="text" value={pointsData.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
+              <input type="text" value={pointsData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
             </Field>
             {(pointsData.items ?? []).map((item, index) => (
               <div className="item-card" key={index}>
+                <div className="row between">
+                  <span className="small muted">POINT {index + 1}</span>
+                  <span className="row" style={{ gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={index === 0}
+                      onClick={() => {
+                        const items = [...(pointsData.items ?? [])];
+                        [items[index - 1], items[index]] = [items[index], items[index - 1]];
+                        set({ items });
+                      }}
+                      aria-label="포인트 위로"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={index === (pointsData.items ?? []).length - 1}
+                      onClick={() => {
+                        const items = [...(pointsData.items ?? [])];
+                        [items[index + 1], items[index]] = [items[index], items[index + 1]];
+                        set({ items });
+                      }}
+                      aria-label="포인트 아래로"
+                    >
+                      ↓
+                    </button>
+                  </span>
+                </div>
                 <input
                   type="text"
                   value={item.title}
@@ -294,6 +333,7 @@ export default function BlocksPanel(props: Props) {
                     set({ items });
                   }}
                   placeholder="포인트 제목"
+                  data-ndp-field={`items.${index}.title`}
                 />
                 <textarea
                   value={item.body}
@@ -303,6 +343,18 @@ export default function BlocksPanel(props: Props) {
                     set({ items });
                   }}
                   placeholder="설명"
+                  data-ndp-field={`items.${index}.body`}
+                />
+                <input
+                  type="text"
+                  value={item.tag ?? ""}
+                  onChange={(event) => {
+                    const items = [...(pointsData.items ?? [])];
+                    items[index] = { ...item, tag: event.target.value };
+                    set({ items });
+                  }}
+                  placeholder="라벨 (예: POINT 01)"
+                  data-ndp-field={`items.${index}.tag`}
                 />
                 <select
                   value={item.photoId ?? ""}
@@ -342,10 +394,41 @@ export default function BlocksPanel(props: Props) {
         {block.type === "gallery" && (
           <>
             <Field label="제목">
-              <input type="text" value={galleryData.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
+              <input type="text" value={galleryData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
             </Field>
             {(galleryData.items ?? []).map((item, index) => (
               <div className="item-card" key={index}>
+                <div className="row between">
+                  <span className="small muted">사진 {index + 1}</span>
+                  <span className="row" style={{ gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={index === 0}
+                      onClick={() => {
+                        const items = [...(galleryData.items ?? [])];
+                        [items[index - 1], items[index]] = [items[index], items[index - 1]];
+                        set({ items });
+                      }}
+                      aria-label="사진 위로"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={index === (galleryData.items ?? []).length - 1}
+                      onClick={() => {
+                        const items = [...(galleryData.items ?? [])];
+                        [items[index + 1], items[index]] = [items[index], items[index + 1]];
+                        set({ items });
+                      }}
+                      aria-label="사진 아래로"
+                    >
+                      ↓
+                    </button>
+                  </span>
+                </div>
                 <select
                   value={item.photoId ?? ""}
                   onChange={(event) => {
@@ -370,6 +453,7 @@ export default function BlocksPanel(props: Props) {
                     set({ items });
                   }}
                   placeholder="사진 설명"
+                  data-ndp-field={`items.${index}.caption`}
                 />
                 <button
                   type="button"
@@ -393,7 +477,7 @@ export default function BlocksPanel(props: Props) {
         {block.type === "usage" && (
           <>
             <Field label="제목">
-              <input type="text" value={usageData.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
+              <input type="text" value={usageData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
             </Field>
             {(usageData.steps ?? []).map((step, index) => (
               <div className="row" key={index}>
@@ -407,6 +491,7 @@ export default function BlocksPanel(props: Props) {
                     set({ steps });
                   }}
                   style={{ flex: 1 }}
+                  data-ndp-field={`steps.${index}`}
                 />
                 <button
                   type="button"
@@ -420,13 +505,16 @@ export default function BlocksPanel(props: Props) {
             <button type="button" className="btn btn-small" onClick={() => set({ steps: [...(usageData.steps ?? []), ""] })}>
               단계 추가
             </button>
+            <Field label="강조 문구 (선택)">
+              <textarea value={usageData.note ?? ""} onChange={(event) => set({ note: event.target.value })} data-ndp-field="note" />
+            </Field>
           </>
         )}
 
         {block.type === "spec" && (
           <>
             <Field label="제목">
-              <input type="text" value={specData.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
+              <input type="text" value={specData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
             </Field>
             {(specData.rows ?? []).map((row, index) => (
               <div className="row" key={index}>
@@ -440,6 +528,7 @@ export default function BlocksPanel(props: Props) {
                   }}
                   placeholder="항목"
                   style={{ flex: 1 }}
+                  data-ndp-field={`rows.${index}.label`}
                 />
                 <input
                   type="text"
@@ -452,6 +541,7 @@ export default function BlocksPanel(props: Props) {
                   placeholder="값"
                   style={{ flex: 2 }}
                   data-testid={`spec-value-${index}`}
+                  data-ndp-field={`rows.${index}.value`}
                 />
                 <button
                   type="button"
@@ -476,18 +566,20 @@ export default function BlocksPanel(props: Props) {
         {block.type === "components" && (
           <>
             <Field label="제목">
-              <input type="text" value={componentsData.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
+              <input type="text" value={componentsData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
             </Field>
             <Field label="구성품 (줄바꿈으로 구분)">
               <textarea
                 value={(componentsData.items ?? []).join("\n")}
                 onChange={(event) => set({ items: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="items"
               />
             </Field>
             <Field label="주의사항 (줄바꿈으로 구분)">
               <textarea
                 value={(componentsData.cautions ?? []).join("\n")}
                 onChange={(event) => set({ cautions: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="cautions"
               />
             </Field>
           </>
@@ -496,7 +588,7 @@ export default function BlocksPanel(props: Props) {
         {block.type === "faq" && (
           <>
             <Field label="제목">
-              <input type="text" value={faqData.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
+              <input type="text" value={faqData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
             </Field>
             {(faqData.items ?? []).map((item, index) => (
               <div className="item-card" key={index}>
@@ -509,6 +601,7 @@ export default function BlocksPanel(props: Props) {
                     set({ items });
                   }}
                   placeholder="질문"
+                  data-ndp-field={`items.${index}.q`}
                 />
                 <textarea
                   value={item.a}
@@ -518,6 +611,7 @@ export default function BlocksPanel(props: Props) {
                     set({ items });
                   }}
                   placeholder="답변"
+                  data-ndp-field={`items.${index}.a`}
                 />
                 <button
                   type="button"
@@ -536,10 +630,10 @@ export default function BlocksPanel(props: Props) {
               문답 추가
             </button>
             <Field label="배송 안내">
-              <textarea value={faqData.shipping ?? ""} onChange={(event) => set({ shipping: event.target.value })} />
+              <textarea value={faqData.shipping ?? ""} onChange={(event) => set({ shipping: event.target.value })} data-ndp-field="shipping" />
             </Field>
             <Field label="교환·반품 안내">
-              <textarea value={faqData.exchange ?? ""} onChange={(event) => set({ exchange: event.target.value })} />
+              <textarea value={faqData.exchange ?? ""} onChange={(event) => set({ exchange: event.target.value })} data-ndp-field="exchange" />
             </Field>
           </>
         )}
@@ -573,6 +667,17 @@ export default function BlocksPanel(props: Props) {
               max={160}
               value={block.style.paddingY}
               onChange={(event) => onStyleChange({ paddingY: Number(event.target.value) || 0 })}
+            />
+          </Field>
+          <Field label={`글자 크기 ${Number(block.style.fontScale ?? 1).toFixed(2)}×`}>
+            <input
+              type="range"
+              min={0.7}
+              max={1.5}
+              step={0.05}
+              value={Number(block.style.fontScale ?? 1)}
+              onChange={(event) => onStyleChange({ fontScale: Number(event.target.value) })}
+              data-testid="font-scale"
             />
           </Field>
           <Field label="정렬">

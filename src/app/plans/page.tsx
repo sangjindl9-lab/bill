@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/client/api";
-import type { PlanDefinition } from "@/lib/domain/phase23";
+import type { CreditPack, PlanDefinition } from "@/lib/domain/phase23";
 
 interface PlanResponse {
   plans: PlanDefinition[];
+  creditPacks: CreditPack[];
+  creditRules: string[];
   currentPlan: PlanDefinition;
   usage: {
     month: string;
@@ -18,6 +20,16 @@ interface PlanResponse {
     aiSpentKrw: number;
   };
   billing: { enabled: boolean; message: string; overagePolicy: string };
+}
+
+function won(value: number): string {
+  return `${value.toLocaleString("ko-KR")}원`;
+}
+
+/** 월 요금을 포함 건수로 나눈 건당 단가 (원 단위 반올림) */
+function unitPrice(plan: PlanDefinition): number | null {
+  if (plan.priceKrw === 0 || plan.monthlyProjects === 0) return null;
+  return Math.round(plan.priceKrw / plan.monthlyProjects);
 }
 
 export default function PlansPage() {
@@ -34,8 +46,11 @@ export default function PlansPage() {
     <div className="stack" data-testid="plans-page">
       <div className="page-head">
         <div>
-          <h1>요금제 · 사용량</h1>
-          <p className="muted">월 포함 건수와 이번 달 사용량을 비교합니다. 결제(PG)는 연동하지 않았고 자동 초과 결제도 없습니다.</p>
+          <h1>요금제</h1>
+          <p className="muted">
+            상품 사진 1~2장으로 AI 상세페이지를 만드는 기준입니다. 모든 금액은 부가세 포함이고, 언제든 해지할 수 있습니다.
+            자동 결제는 없습니다.
+          </p>
         </div>
       </div>
 
@@ -52,41 +67,103 @@ export default function PlansPage() {
               <span style={{ width: `${data.usage.percent}%` }} />
             </div>
             <p className="small" data-testid="usage-summary">
-              프로젝트 <strong>{data.usage.projects}</strong> / {data.usage.limit}건 · 남은 {data.usage.remaining}건 · 출력물 {data.usage.outputs}개 ·
-              일괄 완료 {data.usage.batchRows}행 · AI 사용 {data.usage.aiSpentKrw.toLocaleString("ko-KR")}원
+              프로젝트 <strong>{data.usage.projects}</strong> / {data.usage.limit}건 · 남은 {data.usage.remaining}건 · 출력물{" "}
+              {data.usage.outputs}개 · 일괄 완료 {data.usage.batchRows}행
             </p>
             <p className="small muted">{data.billing.message}</p>
             <p className="small muted">{data.billing.overagePolicy}</p>
           </section>
 
-          <section className="card stack">
-            <h2 style={{ margin: 0 }}>플랜 비교</h2>
-            <div className="export-grid">
-              {data.plans.map((plan) => (
-                <div className={`export-option ${plan.id === data.currentPlan.id ? "active" : ""}`} key={plan.id} data-testid={`plan-${plan.id}`}>
-                  <div>
-                    <strong>
-                      {plan.name} {plan.id === data.currentPlan.id && <span className="chip chip-approved">현재</span>}
-                    </strong>
-                    <div className="small muted">
-                      월 {plan.monthlyProjects}건 · {plan.priceKrw === 0 ? "무료" : `${plan.priceKrw.toLocaleString("ko-KR")}원/월`}
-                      {plan.overageKrw ? ` · 초과 ${plan.overageKrw.toLocaleString("ko-KR")}원/건(사용자 확인 후)` : ""}
+          <section className="stack">
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>플랜 비교</h2>
+              <span className="small muted">월 기준 · 부가세 포함</span>
+            </div>
+            <div className="plan-grid">
+              {data.plans.map((plan) => {
+                const unit = unitPrice(plan);
+                const current = plan.id === data.currentPlan.id;
+                return (
+                  <article
+                    className={`card stack plan-card ${plan.recommended ? "plan-card-featured" : ""} ${current ? "plan-card-current" : ""}`}
+                    key={plan.id}
+                    data-testid={`plan-${plan.id}`}
+                  >
+                    <div className="row between">
+                      <strong className="plan-name">{plan.name}</strong>
+                      <span className="row" style={{ gap: 4 }}>
+                        {plan.recommended && <span className="chip chip-approved">추천</span>}
+                        {current && <span className="chip chip-draft">현재</span>}
+                      </span>
                     </div>
-                    <ul className="small muted">
+                    <div className="plan-price" data-testid={`plan-price-${plan.id}`}>
+                      {plan.priceKrw === 0 ? "0원" : won(plan.priceKrw)}
+                      <span className="plan-price-unit">/월</span>
+                    </div>
+                    <p className="small muted" style={{ margin: 0 }}>{plan.tagline}</p>
+                    <p className="plan-meta" data-testid={`plan-meta-${plan.id}`}>
+                      AI 상세페이지 <strong>월 {plan.monthlyProjects}건</strong>
+                      {unit ? ` · 건당 약 ${won(unit)}` : " · 체험용"}
+                    </p>
+                    <ul className="plan-features small">
                       {plan.features.map((feature) => (
                         <li key={feature}>{feature}</li>
                       ))}
                     </ul>
+                    <button
+                      type="button"
+                      className={`btn ${plan.recommended ? "btn-primary" : ""}`}
+                      disabled
+                      title="결제 연동 전입니다"
+                    >
+                      {current ? "사용 중" : "결제 연동 전"}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="card stack" data-testid="credit-policy">
+            <h2 style={{ margin: 0 }}>크레딧 정책</h2>
+            <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+              {data.creditRules.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+            <p className="small muted" style={{ margin: 0 }}>
+              AI 이미지·GIF 생성에만 크레딧을 쓰고, 문구를 고치거나 내보내는 일은 몇 번을 해도 차감되지 않습니다.
+            </p>
+          </section>
+
+          <section className="card stack">
+            <h2 style={{ margin: 0 }}>추가 충전</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              월 포함 건수를 다 쓴 뒤에도 이어서 만들 수 있습니다. 자동으로 결제되지 않고, 필요할 때 직접 충전합니다.
+            </p>
+            <div className="plan-grid">
+              {data.creditPacks.map((pack) => (
+                <div className="export-option" key={pack.id} data-testid={`credit-${pack.count}`}>
+                  <div>
+                    <strong>{pack.name}</strong>
+                    <div className="small muted">
+                      {won(pack.priceKrw)} · 건당 약 {won(Math.round(pack.priceKrw / pack.count))}
+                    </div>
                   </div>
-                  <button type="button" className="btn btn-small" disabled title="결제 연동 전입니다">
-                    {plan.id === data.currentPlan.id ? "사용 중" : "결제 연동 전"}
-                  </button>
+                  <span className="chip chip-draft">결제 연동 전</span>
                 </div>
               ))}
             </div>
-            <div className="notice notice-warn small">
-              실제 PG 결제·구독 활성화는 하지 않았습니다. {data.currentPlan.trialDays ? `무료 체험 ${data.currentPlan.trialDays}일 기준입니다.` : ""}
-            </div>
+          </section>
+
+          <section className="card stack small muted">
+            <h3 style={{ margin: 0 }}>알아 두세요</h3>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <li>건수는 AI 상세페이지를 새로 만든 기준입니다. 텍스트·이미지 수정과 다시 내보내기는 횟수에 포함되지 않습니다.</li>
+              <li>무료 체험은 1건이며 카드 등록 없이 시작합니다.</li>
+              <li>중간에 플랜을 바꿔도 남은 기간은 일할 계산 없이 다음 결제일부터 새 플랜이 적용됩니다.</li>
+              <li>실제 PG 결제·구독 활성화는 아직 연결하지 않았습니다.</li>
+            </ul>
           </section>
         </>
       )}

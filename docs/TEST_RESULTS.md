@@ -51,6 +51,9 @@
 | 게시 체크리스트·샌드박스 게시·웹훅 실제 전송·복원 | `tests/unit/team-publish.test.ts`, `verify8` |
 | 라이브 게시 차단(자격증명 없음, 미검증 안내) | `tests/unit/team-publish.test.ts` |
 | 요금제 사용량·PG 비활성 | `tests/unit/team-publish.test.ts`, `verify8` |
+| 요금제 4단계 가격·원가/PG 마진·충전 단가 | `tests/unit/plans.test.ts` |
+| 푸터 없음·클릭 편집·AI 채팅·되돌리기·인라인 편집 | `tests/unit/render.test.ts`, `verify9` |
+| 움직이는 GIF·레퍼런스 색감·1000×1000 썸네일·780/860px 내보내기 | `tests/unit/studio.test.ts`, `tests/unit/export.test.ts`, `verify9` |
 
 ## 미검증 (실행하지 않음)
 
