@@ -25,7 +25,9 @@ export async function PATCH(
     const patch: Parameters<typeof store.blocks.update>[2] = {};
 
     if (body.data !== undefined) {
-      const validated = validateBlockData(block.type, body.data);
+      // 일부 키만 보내도 저장되도록 기존 값 위에 덮어써서 검사한다.
+      const merged = { ...(block.data as Record<string, unknown>), ...(body.data as Record<string, unknown>) };
+      const validated = validateBlockData(block.type, merged);
       if (!validated.ok) throw badRequest(`블록 내용이 형식에 맞지 않습니다. ${validated.message}`);
       patch.data = validated.data;
     }

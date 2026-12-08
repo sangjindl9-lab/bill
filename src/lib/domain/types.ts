@@ -176,25 +176,29 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   faq: "FAQ·배송/교환",
 };
 
+/**
+ * 블록 data 스키마는 누락 키를 기본값으로 채운다.
+ * (AI·샘플 생성에서 값이 undefined 로 저장되면 이후 수동 편집 저장이 400 으로 막히던 문제 방지)
+ */
 const heroDataSchema = z.object({
-  heading: z.string().max(160),
-  subheading: z.string().max(400),
-  imagePhotoId: z.string().nullable(),
-  badge: z.string().max(40),
+  heading: z.string().max(160).default(""),
+  subheading: z.string().max(400).default(""),
+  imagePhotoId: z.string().nullable().default(null),
+  badge: z.string().max(40).default(""),
 });
 
 const hookDataSchema = z.object({
-  eyebrow: z.string().max(40),
-  title: z.string().max(120),
-  body: z.string().max(600),
-  bullets: z.array(z.string().max(120)).max(5),
+  eyebrow: z.string().max(40).default(""),
+  title: z.string().max(120).default(""),
+  body: z.string().max(600).default(""),
+  bullets: z.array(z.string().max(120)).max(5).default([]),
   /** 상세 설명 (AI가 쓴 본문) */
   detailTitle: z.string().max(60).optional(),
   detailBody: z.string().max(1200).optional(),
 });
 
 const pointsDataSchema = z.object({
-  title: z.string().max(80),
+  title: z.string().max(80).default(""),
   items: z
     .array(
       z.object({
@@ -206,54 +210,58 @@ const pointsDataSchema = z.object({
         tag: z.string().max(20).optional(),
       }),
     )
-    .max(8),
+    .max(8)
+    .default([]),
 });
 
 const galleryDataSchema = z.object({
-  title: z.string().max(80),
+  title: z.string().max(80).default(""),
   items: z
     .array(
       z.object({
-        photoId: z.string().nullable(),
-        caption: z.string().max(200),
+        photoId: z.string().nullable().default(null),
+        caption: z.string().max(200).default(""),
       }),
     )
-    .max(8),
+    .max(8)
+    .default([]),
 });
 
 const usageDataSchema = z.object({
-  title: z.string().max(80),
-  steps: z.array(z.string().max(300)).max(10),
+  title: z.string().max(80).default(""),
+  steps: z.array(z.string().max(300)).max(10).default([]),
   /** 사용법 아래에 덧붙이는 스타일링·활용 안내 */
   note: z.string().max(600).optional(),
 });
 
 const specDataSchema = z.object({
-  title: z.string().max(80),
+  title: z.string().max(80).default(""),
   rows: z
     .array(
       z.object({
-        label: z.string().max(60),
-        value: z.string().max(200),
+        label: z.string().max(60).default(""),
+        value: z.string().max(200).default(""),
       }),
     )
-    .max(40),
-  showOptions: z.boolean(),
+    .max(40)
+    .default([]),
+  showOptions: z.boolean().default(true),
 });
 
 const componentsDataSchema = z.object({
-  title: z.string().max(80),
-  items: z.array(z.string().max(200)).max(20),
-  cautions: z.array(z.string().max(300)).max(20),
+  title: z.string().max(80).default(""),
+  items: z.array(z.string().max(200)).max(20).default([]),
+  cautions: z.array(z.string().max(300)).max(20).default([]),
 });
 
 const faqDataSchema = z.object({
-  title: z.string().max(80),
+  title: z.string().max(80).default(""),
   items: z
-    .array(z.object({ q: z.string().max(200), a: z.string().max(600) }))
-    .max(15),
-  shipping: z.string().max(600),
-  exchange: z.string().max(600),
+    .array(z.object({ q: z.string().max(200).default(""), a: z.string().max(600).default("") }))
+    .max(15)
+    .default([]),
+  shipping: z.string().max(600).default(""),
+  exchange: z.string().max(600).default(""),
 });
 
 export const BLOCK_DATA_SCHEMAS = {

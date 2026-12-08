@@ -382,8 +382,8 @@ export function buildBlocksFromCopy(
         push("hero", (block) => {
           const data = block.data as Extract<AnyBlock, { type: "hero" }>["data"];
           data.heading = copy.hero.headline || analysis.productNameKo;
-          data.subheading = copy.hero.subheading;
-          data.badge = copy.hero.badge;
+          data.subheading = copy.hero.subheading ?? "";
+          data.badge = copy.hero.badge ?? "";
           data.imagePhotoId = heroPhoto?.id ?? null;
           block.factRefs = approved.filter((fact) => fact.kind === "name" || fact.kind === "brand").map((fact) => fact.id);
         });

@@ -9,7 +9,7 @@ import {
   type CommandPlan,
 } from "@/lib/ai/commandPlan";
 import { runCommand, undoCommand } from "@/lib/ai/commandEditor";
-import { createBlock, emptyDataFor } from "@/lib/domain/blocks";
+import { createBlock, emptyDataFor, validateBlockData } from "@/lib/domain/blocks";
 import { getTemplate } from "@/lib/domain/templates";
 import type { AnyBlock, AnyBlock as Block } from "@/lib/domain/types";
 import { makeProject } from "./helpers";
@@ -62,6 +62,19 @@ function contextOf(blocks: AnyBlock[], palette = null as null | Record<string, s
     template: getTemplate("living"),
   };
 }
+
+describe("블록 data 검증", () => {
+  test("일부 키만 보내도 기본값으로 채워 저장된다 (수동 편집 저장 400 방지)", () => {
+    const result = validateBlockData("hero", { heading: "제목만 있는 표지" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data).toMatchObject({ heading: "제목만 있는 표지", subheading: "", badge: "", imagePhotoId: null });
+    }
+    const faq = validateBlockData("faq", { title: "FAQ" });
+    expect(faq.ok).toBe(true);
+    if (faq.ok) expect(faq.data).toMatchObject({ title: "FAQ", items: [], shipping: "", exchange: "" });
+  });
+});
 
 describe("색상 이름·HEX 정규화", () => {
   test("한글 색 이름과 HEX 를 모두 받아들인다", () => {
