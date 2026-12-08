@@ -554,16 +554,27 @@ label.checkbox {
   display: flex;
   flex: 1 1 78px;
   min-width: 0;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  padding: 7px 6px;
+  padding: 6px 4px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: inherit;
-  font-size: 14px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
+}
+
+.side-item-main > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-item-main .chip {
+  flex: 0 0 auto;
+  overflow: visible;
 }
 
 .side-item-main:hover {
