@@ -17,6 +17,8 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("");
   const [templateId, setTemplateId] = useState("living");
   const [channelPresetId, setChannelPresetId] = useState("naver_smartstore");
   const [brandKitId, setBrandKitId] = useState("");
@@ -78,7 +80,22 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
         });
       }
 
-      router.push(`/projects/${data.project.id}`);
+      // 판매자가 직접 적은 내용은 AI 보다 우선한다. (비어 있으면 AI가 채운다)
+      const sellerFacts: { kind: string; label: string; value: string }[] = [];
+      if (description.trim()) sellerFacts.push({ kind: "description", label: "상세 설명", value: description.trim() });
+      if (price.trim()) sellerFacts.push({ kind: "price", label: "판매가", value: price.trim() });
+      for (const fact of sellerFacts) {
+        const created = await apiFetch<{ fact: { id: string } }>(`/api/projects/${data.project.id}/facts`, {
+          method: "POST",
+          body: JSON.stringify({ ...fact, source: "seller_input" }),
+        });
+        await apiFetch(`/api/projects/${data.project.id}/facts/${created.fact.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ value: fact.value, approve: true }),
+        });
+      }
+
+      router.push(`/projects/${data.project.id}?auto=1`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "프로젝트를 만들지 못했습니다.");
       setBusy(false);
@@ -90,7 +107,7 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
       <div className="page-head">
         <div>
           <h1>새 상품</h1>
-          <p className="muted">사진을 올리면 상품 원본 카드와 상세페이지 초안을 만들 수 있습니다.</p>
+          <p className="muted">사진 1장만 올리면 AI가 모델 착용컷·연출컷·디테일컷과 판매 문구까지 만들어 드려요.</p>
         </div>
         <a className="btn" href="/">
           목록으로
@@ -154,7 +171,8 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
           )}
 
           <div className="notice notice-info small">
-            업로드만으로는 유료 호출이 일어나지 않습니다. 초안은 편집기에서 범위와 비용을 확인한 뒤 실행합니다.
+            사진을 올리면 AI가 상품을 읽고 착용·연출·디테일 컷 3장과 세일즈 카피를 만들어 상세페이지를 완성합니다.
+            만들어진 페이지는 편집·검수 후 JPG/PNG·HTML로 내려받을 수 있어요.
           </div>
         </div>
 
@@ -162,13 +180,35 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
           <h2>2. 기본 정보</h2>
 
           <label className="field">
-            <span>상품명 (선택)</span>
+            <span>상품명 (선택 · 비우면 AI가 사진을 보고 정합니다)</span>
             <input
               type="text"
               value={title}
               placeholder="예: 스테인리스 텀블러 500ml"
               onChange={(event) => setTitle(event.target.value)}
               data-testid="product-title"
+            />
+          </label>
+
+          <label className="field">
+            <span>상세 설명 (선택 · 직접 쓰면 AI가 이 내용을 우선 반영)</span>
+            <textarea
+              value={description}
+              placeholder="예: 가벼운 캔버스 소재, 노트북이 들어가는 넉넉한 수납, 매일 들기 좋은 데일리백"
+              onChange={(event) => setDescription(event.target.value)}
+              data-testid="product-description"
+              rows={3}
+            />
+          </label>
+
+          <label className="field">
+            <span>판매가 (선택)</span>
+            <input
+              type="text"
+              value={price}
+              placeholder="예: 39,000원"
+              onChange={(event) => setPrice(event.target.value)}
+              data-testid="product-price"
             />
           </label>
 
@@ -215,7 +255,7 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
           )}
 
           <button type="button" className="btn btn-primary" onClick={submit} disabled={busy} data-testid="submit-project">
-            {busy ? "올리는 중…" : "프로젝트 만들기"}
+            {busy ? "올리는 중…" : "AI 상세페이지 만들기"}
           </button>
         </div>
       </div>

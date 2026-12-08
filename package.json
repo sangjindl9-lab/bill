@@ -19,7 +19,9 @@
     "test:unit": "vitest run tests/unit",
     "pretest:e2e": "npm run build",
     "test:e2e": "playwright test",
-    "verify": "npm run typecheck && npm run test && npm run test:e2e"
+    "test:e2e:ai": "playwright test -c playwright.ai.config.ts",
+    "verify": "npm run typecheck && npm run test && npm run test:e2e",
+    "verify:ai": "npm run typecheck && npm run test && npm run test:e2e:ai"
   },
   "dependencies": {
     "better-sqlite3": "^12.4.1",

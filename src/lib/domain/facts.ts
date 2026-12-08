@@ -26,6 +26,8 @@ export const FACT_DEFINITIONS: FactDefinition[] = [
   { kind: "origin", label: "원산지", required: false, hint: "확인된 원산지" },
   { kind: "certification", label: "인증", required: false, hint: "확인된 인증만" },
   { kind: "caution", label: "주의사항", required: false, hint: "사용 시 주의" },
+  { kind: "description", label: "상세 설명", required: false, hint: "판매자가 직접 쓴 상품 설명 (AI가 이 내용을 우선 반영)" },
+  { kind: "price", label: "판매가", required: false, hint: "판매자가 입력한 가격" },
 ];
 
 export function definitionFor(kind: FactKind): FactDefinition | undefined {

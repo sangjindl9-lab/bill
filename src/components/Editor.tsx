@@ -18,10 +18,12 @@ import ExportPanel from "./ExportPanel";
 import BlocksPanel from "./BlocksPanel";
 import LocalePanel from "./LocalePanel";
 import PublishPanel from "./PublishPanel";
+import GeneratePanel from "./GeneratePanel";
 
-type Tab = "photos" | "facts" | "blocks" | "review" | "locale" | "publish" | "export";
+type Tab = "generate" | "photos" | "facts" | "blocks" | "review" | "locale" | "publish" | "export";
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: "generate", label: "AI 생성" },
   { id: "photos", label: "사진" },
   { id: "facts", label: "사실 카드" },
   { id: "blocks", label: "블록 편집" },
@@ -46,7 +48,8 @@ export interface ToastState {
 export default function Editor({ projectId }: { projectId: string }) {
   const [bundle, setBundle] = useState<ProjectBundle | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("blocks");
+  const [tab, setTab] = useState<Tab>("generate");
+  const [autoGenerate, setAutoGenerate] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [blockDraft, setBlockDraft] = useState<Record<string, unknown> | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
@@ -97,6 +100,12 @@ export default function Editor({ projectId }: { projectId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("auto") === "1") {
+      setAutoGenerate(true);
+    }
+  }, []);
 
   useEffect(() => {
     apiFetch<{ actor: { role: string; name: string; owner: boolean } }>("/api/team")
@@ -517,7 +526,17 @@ export default function Editor({ projectId }: { projectId: string }) {
                         data-testid={`photo-thumb-${photo.id}`}
                       />
                       <div className="thumb-body">
-                        <span>{photo.role === "hero" ? "대표컷" : photo.role}</span>
+                        <span>
+                          {photo.roleSource === "ai"
+                            ? photo.aiCutKind === "detail"
+                              ? "AI 디테일"
+                              : photo.aiCutKind === "usage"
+                                ? "AI 연출"
+                                : "AI 착용"
+                            : photo.role === "hero"
+                              ? "대표컷"
+                              : photo.role}
+                        </span>
                       </div>
                     </div>
                   ))}
@@ -605,6 +624,17 @@ export default function Editor({ projectId }: { projectId: string }) {
                 ))}
               </div>
               <div className="panel-body">
+                {tab === "generate" && (
+                  <GeneratePanel
+                    projectId={projectId}
+                    bundle={bundle}
+                    busy={busy}
+                    setBusy={setBusy}
+                    onBundle={applyBundle}
+                    notify={notify}
+                    autoStart={autoGenerate}
+                  />
+                )}
                 {tab === "photos" && (
                   <PhotosPanel
                     projectId={projectId}

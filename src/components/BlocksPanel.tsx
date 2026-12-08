@@ -176,7 +176,8 @@ export default function BlocksPanel(props: Props) {
   }
 
   const heroData = data as { heading?: string; subheading?: string; badge?: string; imagePhotoId?: string | null };
-  const pointsData = data as { title?: string; items?: { title: string; body: string }[] };
+  const hookData = data as { eyebrow?: string; title?: string; body?: string; bullets?: string[] };
+  const pointsData = data as { title?: string; items?: { title: string; body: string; photoId?: string | null; tag?: string }[] };
   const galleryData = data as { title?: string; items?: { photoId: string | null; caption: string }[] };
   const usageData = data as { title?: string; steps?: string[] };
   const specData = data as { title?: string; rows?: { label: string; value: string }[]; showOptions?: boolean };
@@ -257,6 +258,26 @@ export default function BlocksPanel(props: Props) {
           </>
         )}
 
+        {block.type === "hook" && (
+          <>
+            <Field label="영문 라벨">
+              <input type="text" value={hookData.eyebrow ?? ""} onChange={(event) => set({ eyebrow: event.target.value })} />
+            </Field>
+            <Field label="제목">
+              <input type="text" value={hookData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-testid="hook-title" />
+            </Field>
+            <Field label="본문">
+              <textarea value={hookData.body ?? ""} onChange={(event) => set({ body: event.target.value })} />
+            </Field>
+            <Field label="공감 포인트 (줄바꿈으로 구분)">
+              <textarea
+                value={(hookData.bullets ?? []).join("\n")}
+                onChange={(event) => set({ bullets: event.target.value.split("\n").filter((line) => line.trim()) })}
+              />
+            </Field>
+          </>
+        )}
+
         {block.type === "points" && (
           <>
             <Field label="제목">
@@ -283,6 +304,22 @@ export default function BlocksPanel(props: Props) {
                   }}
                   placeholder="설명"
                 />
+                <select
+                  value={item.photoId ?? ""}
+                  onChange={(event) => {
+                    const items = [...(pointsData.items ?? [])];
+                    items[index] = { ...item, photoId: event.target.value || null };
+                    set({ items });
+                  }}
+                  aria-label="포인트 사진"
+                >
+                  <option value="">사진 없이 글자만</option>
+                  {photos.map((photo) => (
+                    <option value={photo.id} key={photo.id}>
+                      {photo.originalName}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className="btn btn-small btn-danger"

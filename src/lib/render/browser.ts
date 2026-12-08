@@ -61,14 +61,48 @@ async function withPage<T>(
 /** 페이지 전체를 세로로 길게 캡처한다. */
 export async function renderFullPagePng(html: string, width: number): Promise<Buffer> {
   return withPage(html, width, async (page) => {
-    const buffer = await page.screenshot({ fullPage: true, type: "png" });
-    return Buffer.from(buffer);
+    try {
+      const buffer = await page.screenshot({
+        fullPage: true,
+        type: "png",
+        timeout: 120_000,
+        animations: "disabled",
+      });
+      return Buffer.from(buffer);
+    } catch {
+      // 일부 Chromium 빌드는 아주 긴 페이지의 fullPage 캡처에 실패한다.
+      // 이때는 화면을 나눠 찍어 이어 붙인다(같은 결과).
+      return captureByScroll(page, width);
+    }
   });
+}
+
+async function captureByScroll(page: import("playwright-core").Page, width: number): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  const viewport = page.viewportSize() ?? { width, height: 1200 };
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  const step = Math.max(400, viewport.height);
+  const slices: { top: number; buffer: Buffer }[] = [];
+  for (let top = 0; top < total; top += step) {
+    const y = Math.min(top, Math.max(0, total - step));
+    await page.evaluate((value) => window.scrollTo(0, value), y);
+    await page.waitForTimeout(120);
+    const buffer = await page.screenshot({ type: "png", timeout: 120_000 });
+    slices.push({ top: y, buffer: Buffer.from(buffer) });
+    if (y + step >= total) break;
+  }
+  if (slices.length === 0) throw new Error("페이지를 캡처하지 못했습니다.");
+  const composites = slices.map((slice) => ({ input: slice.buffer, top: slice.top, left: 0 }));
+  return sharp({ create: { width: viewport.width, height: total, channels: 3, background: "#ffffff" } })
+    .composite(composites)
+    .png()
+    .toBuffer();
 }
 
 /** 각 블록의 실제 렌더링 높이(px)를 잰다. 페이지 분할은 이 값으로만 결정한다. */
 export async function measureBlocks(html: string, width: number): Promise<BlockHeight[]> {
   return withPage(html, width, async (page) => {
+    await page.waitForTimeout(80);
     const result = await page.evaluate(() => {
       const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-block-id]"));
       return nodes.map((node) => {

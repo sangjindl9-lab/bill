@@ -16,6 +16,8 @@ export const FACT_KINDS = [
   "origin",
   "certification",
   "caution",
+  "description",
+  "price",
 ] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
 
@@ -105,11 +107,23 @@ export interface Photo {
   height: number;
   bytes: number;
   role: PhotoRole;
-  roleSource: "suggested" | "user";
+  roleSource: "suggested" | "user" | "ai";
   warnings: PhotoWarning[];
   orderIndex: number;
   createdAt: string;
+  /** AI 가 만든 컷일 때 생성 제공자 (예: openai_gpt-image-2) */
+  provider?: string | null;
+  /** AI 컷의 원본 상품 사진 */
+  sourcePhotoId?: string | null;
+  /** AI 컷 종류: hero(착용·사용) | usage(상황 연출) | detail(디테일) */
+  aiCutKind?: string | null;
 }
+
+export const AI_CUT_LABEL: Record<string, string> = {
+  hero: "AI 착용·사용컷",
+  usage: "AI 상황 연출컷",
+  detail: "AI 디테일컷",
+};
 
 export type DerivativeKind =
   | "crop"
@@ -139,6 +153,7 @@ export interface PhotoDerivative {
 
 export const BLOCK_TYPES = [
   "hero", // 대표 이미지
+  "hook", // 후킹·공감 (고객 고민 자극)
   "points", // 구매 포인트
   "gallery", // 사진·확대 컷
   "usage", // 사용법
@@ -150,6 +165,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
 
 export const BLOCK_LABEL: Record<BlockType, string> = {
   hero: "대표 이미지",
+  hook: "후킹·공감",
   points: "구매 포인트",
   gallery: "사진·확대 컷",
   usage: "사용법",
@@ -165,10 +181,29 @@ const heroDataSchema = z.object({
   badge: z.string().max(40),
 });
 
+const hookDataSchema = z.object({
+  eyebrow: z.string().max(40),
+  title: z.string().max(120),
+  body: z.string().max(600),
+  bullets: z.array(z.string().max(120)).max(5),
+  /** 상세 설명 (AI가 쓴 본문) */
+  detailTitle: z.string().max(60).optional(),
+  detailBody: z.string().max(1200).optional(),
+});
+
 const pointsDataSchema = z.object({
   title: z.string().max(80),
   items: z
-    .array(z.object({ title: z.string().max(80), body: z.string().max(400) }))
+    .array(
+      z.object({
+        title: z.string().max(80),
+        body: z.string().max(400),
+        /** 특장점과 함께 보여 줄 사진 (없으면 글자만) */
+        photoId: z.string().nullable().optional(),
+        /** 특장점 분류 라벨 (예: MATERIAL) */
+        tag: z.string().max(20).optional(),
+      }),
+    )
     .max(8),
 });
 
@@ -187,6 +222,8 @@ const galleryDataSchema = z.object({
 const usageDataSchema = z.object({
   title: z.string().max(80),
   steps: z.array(z.string().max(300)).max(10),
+  /** 사용법 아래에 덧붙이는 스타일링·활용 안내 */
+  note: z.string().max(600).optional(),
 });
 
 const specDataSchema = z.object({
@@ -219,6 +256,7 @@ const faqDataSchema = z.object({
 
 export const BLOCK_DATA_SCHEMAS = {
   hero: heroDataSchema,
+  hook: hookDataSchema,
   points: pointsDataSchema,
   gallery: galleryDataSchema,
   usage: usageDataSchema,
@@ -229,6 +267,7 @@ export const BLOCK_DATA_SCHEMAS = {
 
 export type BlockData = {
   hero: z.infer<typeof heroDataSchema>;
+  hook: z.infer<typeof hookDataSchema>;
   points: z.infer<typeof pointsDataSchema>;
   gallery: z.infer<typeof galleryDataSchema>;
   usage: z.infer<typeof usageDataSchema>;
@@ -293,6 +332,10 @@ export interface Project {
   updatedAt: string;
   approvedAt: string | null;
   downloadedAt: string | null;
+  /** AI 사진 분석 결과(JSON) — 없으면 아직 분석 전 */
+  aiAnalysis?: string | null;
+  /** AI 생성 단계별 진행 상태(JSON) */
+  aiGeneration?: string | null;
 }
 
 export interface Version {

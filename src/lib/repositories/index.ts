@@ -39,7 +39,7 @@ export interface ProjectRepository {
   update(
     id: string,
     patch: Partial<
-      Pick<Project, "title" | "status" | "channelPresetId" | "brandKitId" | "dismissedIssues">
+      Pick<Project, "title" | "status" | "channelPresetId" | "brandKitId" | "dismissedIssues" | "aiAnalysis" | "aiGeneration">
     > & { approvedAt?: string | null; downloadedAt?: string | null },
   ): void;
   remove(id: string): void;
@@ -99,7 +99,7 @@ export interface AiRunRecord {
   id: string;
   projectId: string;
   idempotencyKey: string;
-  kind: "draft" | "block_edit" | "image_bg" | "translate";
+  kind: "draft" | "block_edit" | "image_bg" | "translate" | "analyze" | "copy" | "ai_image";
   provider: string;
   model: string | null;
   status: "pending" | "succeeded" | "failed" | "budget_exceeded" | "unknown_outcome";
@@ -292,6 +292,8 @@ export class SqliteRepositories implements Repositories {
         dismissedIssues: "dismissed_issues",
         approvedAt: "approved_at",
         downloadedAt: "downloaded_at",
+        aiAnalysis: "ai_analysis",
+        aiGeneration: "ai_generation",
       };
       for (const [key, column] of Object.entries(map)) {
         if (!(key in patch)) continue;
@@ -312,10 +314,16 @@ export class SqliteRepositories implements Repositories {
     insert: (photo) => {
       this.db
         .prepare(
-          `INSERT INTO photos (id, project_id, original_name, mime, width, height, bytes, role, role_source, warnings, order_index, created_at)
-           VALUES (@id, @projectId, @originalName, @mime, @width, @height, @bytes, @role, @roleSource, @warnings, @orderIndex, @createdAt)`,
+          `INSERT INTO photos (id, project_id, original_name, mime, width, height, bytes, role, role_source, warnings, order_index, created_at, provider, source_photo_id, ai_cut_kind)
+           VALUES (@id, @projectId, @originalName, @mime, @width, @height, @bytes, @role, @roleSource, @warnings, @orderIndex, @createdAt, @provider, @sourcePhotoId, @aiCutKind)`,
         )
-        .run({ ...photo, warnings: JSON.stringify(photo.warnings) });
+        .run({
+          ...photo,
+          warnings: JSON.stringify(photo.warnings),
+          provider: photo.provider ?? "",
+          sourcePhotoId: photo.sourcePhotoId ?? null,
+          aiCutKind: photo.aiCutKind ?? null,
+        });
     },
     list: (projectId) =>
       (this.db
@@ -1063,6 +1071,8 @@ function mapProject(row: Row): Project {
     updatedAt: String(row.updated_at),
     approvedAt: (row.approved_at as string | null) ?? null,
     downloadedAt: (row.downloaded_at as string | null) ?? null,
+    aiAnalysis: (row.ai_analysis as string | null) ?? null,
+    aiGeneration: (row.ai_generation as string | null) ?? null,
   };
 }
 
@@ -1080,6 +1090,9 @@ function mapPhoto(row: Row): Photo {
     warnings: JSON.parse(String(row.warnings ?? "[]")) as Photo["warnings"],
     orderIndex: Number(row.order_index),
     createdAt: String(row.created_at),
+    provider: (row.provider as string | null) ?? null,
+    sourcePhotoId: (row.source_photo_id as string | null) ?? null,
+    aiCutKind: (row.ai_cut_kind as string | null) ?? null,
   };
 }
 

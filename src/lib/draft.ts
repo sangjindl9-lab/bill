@@ -93,7 +93,18 @@ export function generateDraft(context: DraftContext, scope?: DraftScope): AnyBlo
     });
   }
 
-  // 2. 구매 포인트 — 승인된 사실만
+  // 2. 후킹·공감 — 확인된 정보가 없으면 비워 둔다
+  if (pushByName("hook")) {
+    push("hook", [], (block) => {
+      const data = block.data as Extract<AnyBlock, { type: "hook" }>["data"];
+      data.eyebrow = "WHY THIS";
+      data.title = context.template.labels.hook;
+      data.body = "";
+      data.bullets = [];
+    });
+  }
+
+  // 3. 구매 포인트 — 승인된 사실만
   if (pushByName("points")) {
     push("points", approved.filter((fact) => POINT_KINDS.includes(fact.kind)).map((fact) => fact.id), (block) => {
       const data = block.data as Extract<AnyBlock, { type: "points" }>["data"];

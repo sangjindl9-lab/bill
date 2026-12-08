@@ -5,6 +5,11 @@ function resolveFromCwd(value: string | undefined, fallback: string): string {
   return path.isAbsolute(target) ? target : path.resolve(process.cwd(), target);
 }
 
+function mode<T extends string>(value: string | undefined, allowed: readonly T[], fallback: T): T {
+  const normalized = value?.trim().toLowerCase();
+  return (allowed as readonly string[]).includes(normalized ?? "") ? (normalized as T) : fallback;
+}
+
 const dataDir = resolveFromCwd(process.env.NDP_DATA_DIR, "./data");
 
 export const APP_NAME = "누구나 상세 페이지";
@@ -18,11 +23,37 @@ export const config = {
   storageDir: resolveFromCwd(process.env.NDP_STORAGE_DIR, path.join(dataDir, `${APP_SLUG}-storage`)),
   maxUploadBytes: Number(process.env.NDP_MAX_UPLOAD_MB || 15) * 1024 * 1024,
   aiMode: process.env.NDP_AI_MODE === "enabled" ? ("enabled" as const) : ("disabled" as const),
+  /** 테스트용 고정 응답(외부 호출·비용 없음). 운영에서는 절대 켜지 않는다. */
+  aiMock: process.env.NDP_AI_MOCK === "1",
   monthlyBudgetKrw: Number(process.env.NDP_AI_MONTHLY_BUDGET_KRW ?? 0),
   aiModel: process.env.NDP_AI_MODEL || "claude-sonnet-4-5",
   anthropicKey: process.env.ANTHROPIC_API_KEY || "",
-  /** 연출 컷 외부 이미지 생성 어댑터 (기본 로컬, 유료 외부 호출 OFF) */
+
+  /** ── 카피·사진 분석(Vision) 제공자 체인: Gemini → OpenAI ── */
+  geminiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "",
+  openaiKey: process.env.OPENAI_API_KEY || "",
+  geminiTextModel: process.env.NDP_GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite",
+  geminiImageModel: process.env.NDP_GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image",
+  openaiTextModel: process.env.NDP_OPENAI_TEXT_MODEL || "gpt-4o-mini",
+  openaiImageModel: process.env.NDP_OPENAI_IMAGE_MODEL || "gpt-image-2",
+  /** auto: Gemini 먼저 시도하고 실패하면 OpenAI 로 넘어간다. */
+  aiProviderOrder: mode(process.env.NDP_AI_PROVIDER_ORDER, ["auto", "gemini", "openai"] as const, "auto"),
+  imageQuality: mode(process.env.NDP_IMAGE_QUALITY, ["low", "medium", "high"] as const, "medium"),
+  /** 건당 예상 비용(원) — 예산 예약·표시에만 쓴다. */
+  imageCostKrw: Number(process.env.NDP_IMAGE_COST_KRW ?? 250),
+  copyCostKrw: Number(process.env.NDP_COPY_COST_KRW ?? 30),
+  analysisCostKrw: Number(process.env.NDP_ANALYSIS_COST_KRW ?? 20),
+  /** 생성 이미지 최대 변(px) */
+  generatedImageWidth: Number(process.env.NDP_GENERATED_IMAGE_WIDTH ?? 1200),
+
+  /** 이전 세션 호환: 연출 컷 어댑터(local | external | openai | gemini) */
   imageProviderMode: process.env.NDP_IMAGE_PROVIDER === "external" ? ("external" as const) : ("local" as const),
+  /** 새 AI 착용컷 제공자 선택: auto | gemini | openai | local (기본 auto) */
+  lifestyleProvider: mode(
+    process.env.NDP_IMAGE_PROVIDER,
+    ["auto", "gemini", "openai", "local", "external"] as const,
+    "auto",
+  ),
   imageProviderEndpoint: process.env.NDP_IMAGE_ENDPOINT || "",
   imageProviderKey: process.env.NDP_IMAGE_API_KEY || "",
   imageProviderCostKrw: Number(process.env.NDP_IMAGE_COST_KRW ?? 120),
@@ -33,5 +64,32 @@ export const config = {
 };
 
 export function hasAnthropicKey(): boolean {
-  return config.anthropicKey.trim().length > 0;
+  return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+}
+
+export function hasGeminiKey(): boolean {
+  return config.geminiKey.trim().length > 0;
+}
+
+export function hasOpenaiKey(): boolean {
+  return config.openaiKey.trim().length > 0;
+}
+
+/** 카피·분석(Vision)을 실제 외부 모델로 돌릴 수 있는지 */
+export function hasVisionProvider(): boolean {
+  if (config.aiMode !== "enabled") return false;
+  if (config.aiMock) return true;
+  if (config.aiProviderOrder === "gemini") return hasGeminiKey();
+  if (config.aiProviderOrder === "openai") return hasOpenaiKey();
+  return hasGeminiKey() || hasOpenaiKey();
+}
+
+/** 착용·연출·디테일 컷을 실제 생성할 수 있는지 */
+export function hasImageProvider(): boolean {
+  if (config.aiMode !== "enabled") return false;
+  if (config.aiMock) return true;
+  if (config.lifestyleProvider === "local") return false;
+  if (config.lifestyleProvider === "gemini") return hasGeminiKey();
+  if (config.lifestyleProvider === "openai") return hasOpenaiKey();
+  return hasGeminiKey() || hasOpenaiKey();
 }

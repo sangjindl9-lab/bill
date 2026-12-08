@@ -22,6 +22,8 @@ export function emptyDataFor(type: BlockType): AnyBlock["data"] {
   switch (type) {
     case "hero":
       return { heading: "상품명 미확인", subheading: "", imagePhotoId: null, badge: "" };
+    case "hook":
+      return { eyebrow: "WHY THIS", title: "이런 순간에 필요했어요", body: "", bullets: [] };
     case "points":
       return { title: "이런 점이 좋아요", items: [] };
     case "gallery":
@@ -100,6 +102,8 @@ export function blockSummary(block: AnyBlock): string {
   switch (block.type) {
     case "hero":
       return block.data.heading;
+    case "hook":
+      return `${block.data.title} · ${block.data.bullets.length}개`;
     case "points":
       return `${block.data.title} · ${block.data.items.length}개`;
     case "gallery":

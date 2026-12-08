@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BudgetService } from "@/lib/ai/budget";
 import { getProvider, type AiProvider, type BlockEditProposal, type DraftInput } from "@/lib/ai/provider";
+import { generationAvailability } from "@/lib/services/generationService";
 import { config } from "@/lib/config";
 import { getTemplate } from "@/lib/domain/templates";
 import type { AnyBlock, BrandKit, Fact, Photo, Project } from "@/lib/domain/types";
@@ -240,6 +241,8 @@ export function aiSettings(repos: Repositories) {
     remainingKrw: budget.remainingKrw(),
     priceNote: "비용은 토큰 사용량 기준 추정치이며 실제 청구액과 다를 수 있습니다.",
     providers: provider instanceof Object ? [provider.id] : [],
+    /** 새 생성 흐름(사진 분석·카피·착용컷) 사용 가능 여부 */
+    generation: generationAvailability(),
   };
 }
 

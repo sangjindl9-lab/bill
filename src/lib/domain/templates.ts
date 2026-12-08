@@ -14,6 +14,7 @@ export interface Template {
   fontFamily: string;
   blockOrder: BlockType[];
   labels: {
+    hook: string;
     points: string;
     gallery: string;
     usage: string;
@@ -38,10 +39,11 @@ export const TEMPLATES: Template[] = [
       text: "#22201c",
     },
     fontFamily: "'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif",
-    blockOrder: ["hero", "points", "gallery", "usage", "spec", "components", "faq"],
+    blockOrder: ["hero", "hook", "points", "gallery", "usage", "spec", "components", "faq"],
     labels: {
+      hook: "이런 순간에 필요했어요",
       points: "이런 점이 좋아요",
-      gallery: "자세히 보기",
+      gallery: "실제 사용 모습",
       usage: "사용 방법",
       spec: "상품 정보",
       components: "구성품과 주의사항",
@@ -60,10 +62,11 @@ export const TEMPLATES: Template[] = [
       text: "#1b1b1b",
     },
     fontFamily: "'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif",
-    blockOrder: ["hero", "gallery", "points", "spec", "usage", "components", "faq"],
+    blockOrder: ["hero", "hook", "gallery", "points", "spec", "usage", "components", "faq"],
     labels: {
+      hook: "매일 손이 가는 이유",
       points: "소재와 디테일",
-      gallery: "디테일 컷",
+      gallery: "착용·연출 컷",
       usage: "착용·보관 안내",
       spec: "상품 정보",
       components: "구성품과 주의사항",
@@ -82,8 +85,9 @@ export const TEMPLATES: Template[] = [
       text: "#101828",
     },
     fontFamily: "'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif",
-    blockOrder: ["hero", "points", "spec", "gallery", "usage", "components", "faq"],
+    blockOrder: ["hero", "hook", "points", "spec", "gallery", "usage", "components", "faq"],
     labels: {
+      hook: "이런 순간에 필요했어요",
       points: "핵심 포인트",
       gallery: "제품 컷",
       usage: "연결·사용 방법",

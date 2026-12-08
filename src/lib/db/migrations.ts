@@ -317,6 +317,19 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_publish_history_project ON publish_history(project_id, created_at DESC);
     `,
   },
+  {
+    id: "003_ai_generation",
+    sql: `
+      -- AI 상세페이지 생성: 사진 분석 결과와 단계별 진행 상태를 프로젝트에 남긴다.
+      ALTER TABLE projects ADD COLUMN ai_analysis TEXT;
+      ALTER TABLE projects ADD COLUMN ai_generation TEXT;
+
+      -- AI 가 만든 착용·연출·디테일 컷은 원본 사진과 구분해 표시한다.
+      ALTER TABLE photos ADD COLUMN provider TEXT NOT NULL DEFAULT '';
+      ALTER TABLE photos ADD COLUMN source_photo_id TEXT;
+      ALTER TABLE photos ADD COLUMN ai_cut_kind TEXT;
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

@@ -67,8 +67,27 @@ npm run dev                     # http://127.0.0.1:3100
 | `npm run typecheck` | TypeScript 검사 |
 | `npm test` | 단위 테스트(vitest) |
 | `npm run test:e2e` | 빌드 후 Playwright E2E(데스크톱·모바일) |
+| `npm run test:e2e:ai` | AI 생성 흐름 E2E — 외부 호출 없는 고정 응답(`NDP_AI_MOCK=1`) |
 | `npm run db:init` / `db:reset -- --yes` | 스키마 생성 / 로컬 데이터 초기화 |
 | `npm run samples` / `seed:sample` | 샘플 이미지 생성 / CLI 샘플 시드 |
+
+## 2-1. AI 상세페이지 생성 (사진 1장 → 완성 페이지)
+
+사진을 1장만 올리고 **AI 상세페이지 만들기**를 누르면 아래 5단계가 순서대로 실행됩니다. 텍스트를 하나도 입력하지 않아도 됩니다.
+
+| 단계 | 내용 | 제공자 |
+| --- | --- | --- |
+| 1. 사진 분석 | 제품 종류·색·겸보기 소재·디테일·타깃 고객·사용 장면 | Gemini → OpenAI (Vision) |
+| 2. 세일즈 카피 | 히어로 헤드라인·후킹·상세 설명·USP 3~4개·사용/스타일링·스펙·FAQ | Gemini → OpenAI |
+| 3. 메인 착용·사용 연출컷 | 원본 제품을 유지한 모델 화보 컷 | Gemini 이미지 → OpenAI `images/edits` |
+| 4. 상황별 활용컷 | 다른 장면의 사용 모습 | 동일 |
+| 5. 디테일 클로즈업컷 | 소재·마감 근접 촬영 | 동일 |
+
+- 입력이 있으면 우선합니다. 상품명·상세 설명·판매가를 직접 적으면 그 내용이 AI 카피보다 우선하고, 비어 있는 항목만 AI가 채웁니다.
+- 상품명을 적지 않으면 사진 분석 결과로 상품명을 정합니다(파일명이 제목이 되지 않습니다).
+- 이미지 생성은 **업로드한 사진을 입력으로 넣는 편집 방식**이라 제품 형태·색이 유지됩니다. 의류·가방이면 모델 착용·소지 컷, 생활용품이면 손 사용·공간 배치 컷으로 프롬프트가 자동으로 바뀝니다.
+- 판매자가 입력하지 않은 수치·인증·최상급 표현은 만들지 않으며, 생성된 카피도 한 번 더 정리해 검수 규칙과 충돌하지 않게 합니다.
+- 각 단계는 개별 재실행이 가능하고, 진행 상태·실패 사유·실제 사용된 제공자가 화면에 표시됩니다.
 
 ## 3. 환경변수
 
@@ -79,12 +98,22 @@ npm run dev                     # http://127.0.0.1:3100
 | `NDP_STORAGE_DIR` | `./data/nuguna-detail-page-storage` | 원본·파생본·출력물·일괄 사진 |
 | `PORT` | `3100` | HTTP 포트 |
 | `NDP_AI_MODE` | `disabled` | `enabled` + 키가 있어야 실제 외부 호출 |
-| `ANTHROPIC_API_KEY` | (없음) | 서버에서만 사용, 화면·로그·ZIP에 남기지 않음 |
+| `GEMINI_API_KEY` | (없음) | 1순위 제공자(Vision·카피·이미지). 서버에서만 사용 |
+| `OPENAI_API_KEY` | (없음) | 2순위 폴백(Vision·카피·이미지 편집). 서버에서만 사용 |
+| `NDP_AI_PROVIDER_ORDER` | `auto` | `auto`(Gemini→OpenAI) · `gemini` · `openai` |
+| `NDP_GEMINI_TEXT_MODEL` | `gemini-3.5-flash-lite` | 사진 분석·카피 모델 |
+| `NDP_GEMINI_IMAGE_MODEL` | `gemini-2.5-flash-image` | 착용·연출컷 모델(무료 한도 없으면 자동 폴백) |
+| `NDP_OPENAI_TEXT_MODEL` | `gpt-4o-mini` | 폴백 분석·카피 모델 |
+| `NDP_OPENAI_IMAGE_MODEL` | `gpt-image-2` | 폴백 이미지 편집 모델(`/v1/images/edits`) |
+| `NDP_IMAGE_QUALITY` | `medium` | `low` · `medium` · `high` |
+| `NDP_IMAGE_COST_KRW` | `250` | AI 컷 1장당 예상 비용(예산 예약용) |
+| `NDP_AI_MOCK` | (빈 값) | **테스트 전용**. 1이면 외부 호출 없이 고정 결과 |
+| `ANTHROPIC_API_KEY` | (없음) | (이전) 블록 AI 수정용 |
 | `NDP_AI_MODEL` | `claude-sonnet-4-5` | 사용할 모델명 |
 | `NDP_AI_MONTHLY_BUDGET_KRW` | `0` | 월 최대 예산(원). 0이면 유료 호출 불가 |
 | `NDP_MAX_UPLOAD_MB` | `15` | 사진 한 장 최대 용량 |
 | `NDP_CHROMIUM_PATH` | 자동 탐색 | 출력 렌더링용 Chromium |
-| `NDP_IMAGE_PROVIDER` | `local` | `local`(Sharp) / `external`(유료·미검증) |
+| `NDP_IMAGE_PROVIDER` | `auto` | `auto`(Gemini→OpenAI) · `gemini` · `openai` · `local`(Sharp) |
 | `NDP_IMAGE_COST_KRW` | `120` | 외부 이미지 생성 건당 예상 비용 |
 | `NDP_TRANSLATE_PROVIDER` | `local` | `local`(사전) / `external`(유료·미검증) |
 | `NDP_WEBHOOK_ALLOW_LOOPBACK` | (빈 값) | **테스트 전용**. 1이면 127.0.0.1 수신 허용 |
@@ -111,8 +140,9 @@ src/
     plans/                요금제·사용량
     notifications/        인앱 알림
     render/ services/ security/ storage/ repositories/
-tests/unit/               vitest (73개)
+tests/unit/               vitest (86개)
 tests/e2e/                Playwright (18개, 데스크톱 + 390px)
+tests/e2e-ai/             AI 생성 E2E (2개, 고정 응답 · 외부 호출 없음)
 docs/                     ROADMAP · TEST_RESULTS · DATA_RETENTION · CHANNEL_PRESETS
 ```
 

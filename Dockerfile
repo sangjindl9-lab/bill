@@ -26,8 +26,11 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# 렌더링용 Chromium + 실행에 필요한 시스템 라이브러리 설치
+# 렌더링용 Chromium + 실행에 필요한 시스템 라이브러리·한글 폰트 설치
+# (한글 폰트가 없으면 출력 JPG 의 한글이 네모로 깨진다)
 RUN npx playwright install --with-deps chromium \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-cjk-extra \
     && rm -rf /var/lib/apt/lists/*
 
 # Railway 볼륨 마운트 지점 (없어도 기동 가능하도록 미리 생성)
