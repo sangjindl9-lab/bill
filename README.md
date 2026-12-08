@@ -5,7 +5,7 @@
 - **1·2·3차 구현 완료** · 2026-12-07
 - 저장소: https://github.com/sangjindl9-lab/bill
 - 작업 브랜치: `feat/pickle-nuguna-detail-v1`
-- 검증: TypeScript 0오류 · 단위 테스트 **73개** · E2E **18개**(데스크톱 + 모바일 390px) · 프로덕션 빌드 통과
+- 검증: TypeScript 0오류 · 단위 테스트 **97개** · E2E **23개**(데스크톱 + 모바일 390px) · AI E2E 2개 · 프로덕션 빌드 통과
 
 > **미검증 범위(정직 표기)**: 실제 Claude API, 외부 유료 이미지 생성/번역 API, 네이버 커머스·쿠팡 윙 라이브 API, 실제 PG 결제는 **호출·활성화하지 않았습니다.** 어댑터·설정 화면·비용 계산·예산 연동·샌드박스 흐름까지만 구현·검증했습니다. 공개 배포(Railway 등)도 하지 않았습니다.
 
@@ -147,7 +147,7 @@ src/
     notifications/        인앱 알림
     render/ services/ security/ storage/ repositories/
 tests/unit/               vitest (86개)
-tests/e2e/                Playwright (18개, 데스크톱 + 390px)
+tests/e2e/                Playwright (23개, 데스크톱 + 390px)
 tests/e2e-ai/             AI 생성 E2E (2개, 고정 응답 · 외부 호출 없음)
 docs/                     ROADMAP · TEST_RESULTS · DATA_RETENTION · CHANNEL_PRESETS
 ```
