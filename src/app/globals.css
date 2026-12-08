@@ -539,7 +539,93 @@ label.checkbox {
 }
 
 .side-item.hidden-block {
-  opacity: 0.5;
+  opacity: 0.55;
+}
+
+/* 블록 카드: 왼쪽은 선택 영역, 오른쪽은 순서·숨김·복제·삭제 도구 */
+.side-item {
+  flex-wrap: wrap;
+  padding: 3px 6px 3px 2px;
+  gap: 2px;
+  cursor: default;
+}
+
+.side-item-main {
+  display: flex;
+  flex: 1 1 110px;
+  min-width: 0;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-item-main:hover {
+  background: #f6f4ef;
+}
+
+.side-item-main[aria-current="true"],
+.side-item:has(.side-item-main[aria-current="true"]) {
+  background: var(--primary-weak);
+  border-color: #c9dccd;
+  text-align: left;
+}
+
+.side-item-tools {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #5a554b;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: #f1efe9;
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.icon-btn-danger {
+  color: var(--danger);
+  border-color: #e8c9c4;
+}
+
+/* 에디터 상단 빠른 동선: AI 명령 / 직접 편집 */
+.editor-quick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+
+.editor-quick .small.muted {
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .preview-shell {

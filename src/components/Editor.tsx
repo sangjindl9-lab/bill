@@ -29,7 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "photos", label: "사진" },
   { id: "facts", label: "사실 카드" },
   { id: "blocks", label: "블록 편집" },
-  { id: "chat", label: "AI 수정" },
+  { id: "chat", label: "AI 명령" },
   { id: "review", label: "검수" },
   { id: "locale", label: "다국어" },
   { id: "publish", label: "게시" },
@@ -322,9 +322,11 @@ export default function Editor({ projectId }: { projectId: string }) {
     await saveBlockData(entry.blockId, entry.after);
   }
 
-  async function blockAction(action: "up" | "down" | "duplicate" | "hide" | "delete") {
-    if (!selectedBlock || !bundle) return;
-    const index = bundle.blocks.findIndex((block) => block.id === selectedBlock.id);
+  async function blockAction(action: "up" | "down" | "duplicate" | "hide" | "delete", targetId?: string) {
+    const target = targetId ? bundle?.blocks.find((block) => block.id === targetId) ?? null : selectedBlock;
+    if (!target || !bundle) return;
+    if (targetId && targetId !== selectedBlockId) setSelectedBlockId(targetId);
+    const index = bundle.blocks.findIndex((block) => block.id === target.id);
     try {
       if (action === "up" || action === "down") {
         const swapWith = action === "up" ? index - 1 : index + 1;
@@ -339,38 +341,38 @@ export default function Editor({ projectId }: { projectId: string }) {
       } else if (action === "duplicate") {
         const created = await apiFetch<{ block: AnyBlock; bundle: ProjectBundle }>(
           `/api/projects/${projectId}/blocks`,
-          { method: "POST", body: JSON.stringify({ type: selectedBlock.type, afterBlockId: selectedBlock.id }) },
+          { method: "POST", body: JSON.stringify({ type: target.type, afterBlockId: target.id }) },
         );
         await apiFetch(`/api/projects/${projectId}/blocks/${created.block.id}`, {
           method: "PATCH",
-          body: JSON.stringify({ data: selectedBlock.data }),
+          body: JSON.stringify({ data: target.data, style: target.style }),
         });
         const refreshed = await apiFetch<ProjectBundle>(`/api/projects/${projectId}`);
         applyBundle(refreshed);
         setSelectedBlockId(created.block.id);
       } else if (action === "hide") {
         const next = await apiFetch<{ bundle: ProjectBundle }>(
-          `/api/projects/${projectId}/blocks/${selectedBlock.id}`,
-          { method: "PATCH", body: JSON.stringify({ visible: !selectedBlock.visible }) },
+          `/api/projects/${projectId}/blocks/${target.id}`,
+          { method: "PATCH", body: JSON.stringify({ visible: !target.visible }) },
         );
         applyBundle(next.bundle);
       } else {
-        const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}/blocks/${selectedBlock.id}`, {
+        const next = await apiFetch<ProjectBundle>(`/api/projects/${projectId}/blocks/${target.id}`, {
           method: "DELETE",
         });
         applyBundle(next);
-        setSelectedBlockId(next.blocks[0]?.id ?? null);
+        if (target.id === selectedBlockId) setSelectedBlockId(next.blocks[0]?.id ?? null);
       }
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "블록 작업을 처리하지 못했습니다.", true);
     }
   }
 
-  async function addBlock(type: BlockType) {
+  async function addBlock(type: BlockType, afterBlockId?: string) {
     try {
       const created = await apiFetch<{ block: AnyBlock; bundle: ProjectBundle }>(
         `/api/projects/${projectId}/blocks`,
-        { method: "POST", body: JSON.stringify({ type }) },
+        { method: "POST", body: JSON.stringify({ type, ...(afterBlockId ? { afterBlockId } : {}) }) },
       );
       applyBundle(created.bundle);
       setSelectedBlockId(created.block.id);
@@ -602,9 +604,29 @@ export default function Editor({ projectId }: { projectId: string }) {
             </div>
           </div>
 
-          <p className="small muted" data-testid="edit-hint" style={{ margin: "2px 0 8px" }}>
-            미리보기에서 고칠 문구를 클릭하면 오른쪽 <strong>블록 편집</strong>의 해당 입력칸으로 바로 이동합니다.
-          </p>
+          <div className="editor-quick" data-testid="editor-quick-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-small"
+              onClick={() => setTab("chat")}
+              data-testid="quick-ai-command"
+              title="말로 문구·색상·배치를 한 번에 바꿉니다"
+            >
+              AI에게 명령하기
+            </button>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={openTextEditor}
+              data-testid="quick-manual-edit"
+              title="클릭만으로 문구·순서·숨김을 고칩니다"
+            >
+              직접 편집 (텍스트·배치)
+            </button>
+            <span className="small muted" data-testid="edit-hint">
+              미리보기에서 문구를 클릭하면 오른쪽 편집칸으로 이동하고, 더블클릭하면 그 자리에서 고칩니다.
+            </span>
+          </div>
 
           <div className="editor-grid">
             <aside className="panel side-panel">
@@ -637,22 +659,81 @@ export default function Editor({ projectId }: { projectId: string }) {
 
                 <div className="side-list" data-testid="block-list">
                   {bundle.blocks.map((block, index) => (
-                    <button
+                    <div
                       key={block.id}
-                      type="button"
                       className={`side-item ${block.visible ? "" : "hidden-block"}`}
-                      aria-current={block.id === selectedBlockId}
-                      onClick={() => {
-                        setSelectedBlockId(block.id);
-                        setTab("blocks");
-                      }}
-                      data-testid={`block-item-${block.type}`}
+                      data-testid={`block-row-${block.type}`}
                     >
-                      <span className="idx">{index + 1}</span>
-                      <span>{BLOCK_LABEL[block.type]}</span>
-                      {block.recheck && <span className="chip chip-warn">재검수</span>}
-                      {!block.visible && <span className="small muted">숨김</span>}
-                    </button>
+                      <button
+                        type="button"
+                        className="side-item-main"
+                        aria-current={block.id === selectedBlockId}
+                        onClick={() => {
+                          setSelectedBlockId(block.id);
+                          setTab("blocks");
+                        }}
+                        data-testid={`block-item-${block.type}`}
+                      >
+                        <span className="idx">{index + 1}</span>
+                        <span>{BLOCK_LABEL[block.type]}</span>
+                        {block.recheck && <span className="chip chip-warn">재검수</span>}
+                        {!block.visible && <span className="small muted">숨김</span>}
+                      </button>
+                      <span className="side-item-tools">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => void blockAction("up", block.id)}
+                          disabled={index === 0}
+                          aria-label={`${BLOCK_LABEL[block.type]} 위로`}
+                          title="위로"
+                          data-testid={`block-up-${block.type}`}
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => void blockAction("down", block.id)}
+                          disabled={index === bundle.blocks.length - 1}
+                          aria-label={`${BLOCK_LABEL[block.type]} 아래로`}
+                          title="아래로"
+                          data-testid={`block-down-${block.type}`}
+                        >
+                          ▼
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => void blockAction("hide", block.id)}
+                          aria-label={`${BLOCK_LABEL[block.type]} ${block.visible ? "숨기기" : "보이기"}`}
+                          title={block.visible ? "숨기기" : "보이기"}
+                          data-testid={`block-eye-${block.type}`}
+                        >
+                          {block.visible ? "◉" : "○"}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => void blockAction("duplicate", block.id)}
+                          aria-label={`${BLOCK_LABEL[block.type]} 복제`}
+                          title="복제"
+                          data-testid={`block-copy-${block.type}`}
+                        >
+                          ⧉
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-danger"
+                          onClick={() => void blockAction("delete", block.id)}
+                          aria-label={`${BLOCK_LABEL[block.type]} 삭제`}
+                          title="삭제"
+                          data-testid={`block-del-${block.type}`}
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    </div>
                   ))}
                 </div>
 
@@ -751,7 +832,8 @@ export default function Editor({ projectId }: { projectId: string }) {
                     onChange={updateBlockData}
                     onStyleChange={updateBlockStyle}
                     onAction={blockAction}
-                    onAddBlock={addBlock}
+                    onAddBlock={(type) => void addBlock(type, selectedBlockId ?? undefined)}
+                    onBundle={applyBundle}
                     onRunDraft={runDraft}
                     onRunAi={runBlockAi}
                     busy={busy}

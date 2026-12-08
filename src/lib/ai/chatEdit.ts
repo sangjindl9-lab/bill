@@ -111,7 +111,7 @@ function mapItem(values: unknown, instruction: string): unknown {
   return values;
 }
 
-function localEdit(block: AnyBlock, instruction: string): Record<string, unknown> {
+export function localEdit(block: AnyBlock, instruction: string): Record<string, unknown> {
   const keys = COPY_KEYS[block.type] ?? [];
   const data = JSON.parse(JSON.stringify(block.data)) as Record<string, unknown>;
   for (const key of keys) {
@@ -236,7 +236,7 @@ export async function runChatEdit(
 }
 
 /** 원래 키 구조를 유지하고, 문자열 값만 받아들인다. */
-function sanitize(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, unknown> {
+export function sanitize(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = JSON.parse(JSON.stringify(before));
   for (const [key, value] of Object.entries(after)) {
     if (!(key in result)) continue;

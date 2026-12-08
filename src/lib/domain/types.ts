@@ -286,7 +286,11 @@ export const blockStyleSchema = z.object({
   /** 글자 크기 배율 (1 = 기본). 0.7~1.5 */
   fontScale: z.number().min(0.7).max(1.5).optional(),
   paddingY: z.number().min(0).max(160),
-  align: z.enum(["left", "center"]),
+  align: z.enum(["left", "center", "right"]),
+  /** 대표 이미지 배치 — cover: 화면 폭에 꽉 차게(기본), card: 여백을 둔 카드형 */
+  imageLayout: z.enum(["cover", "card"]).optional(),
+  /** 사진 모서리 둥글기(px) */
+  imageRadius: z.number().min(0).max(48).optional(),
 });
 export type BlockStyle = z.infer<typeof blockStyleSchema>;
 

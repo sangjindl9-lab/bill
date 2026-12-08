@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/client/api";
 import {
   BLOCK_LABEL,
+  BLOCK_TYPES,
   type AnyBlock,
   type BlockType,
   type ProjectBundle,
@@ -16,7 +17,8 @@ interface Props {
   draft: Record<string, unknown> | null;
   onChange: (data: Record<string, unknown>) => void;
   onStyleChange: (style: Record<string, unknown>) => void;
-  onAction: (action: "up" | "down" | "duplicate" | "hide" | "delete") => void;
+  onAction: (action: "up" | "down" | "duplicate" | "hide" | "delete", blockId?: string) => void;
+  onBundle: (bundle: ProjectBundle) => void;
   onAddBlock: (type: BlockType) => void;
   onRunDraft: (options: { maxCostKrw: number; includeFactCandidates: boolean; photoIds: string[] }) => void;
   onRunAi: (instruction: string) => void;
@@ -59,7 +61,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function BlocksPanel(props: Props) {
-  const { bundle, block, draft, onChange, onStyleChange, busy, proposal } = props;
+  const { bundle, block, draft, onChange, onStyleChange, busy, proposal, projectId } = props;
   const [draftOpen, setDraftOpen] = useState(false);
   const [photoIds, setPhotoIds] = useState<string[]>(bundle.photos.map((photo) => photo.id));
   const [includeCandidates, setIncludeCandidates] = useState(false);
@@ -67,6 +69,40 @@ export default function BlocksPanel(props: Props) {
   const [confirmed, setConfirmed] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [settings, setSettings] = useState<AiSettings | null>(null);
+  const [paletteBusy, setPaletteBusy] = useState(false);
+
+  const palette = bundle.project.palette ?? null;
+
+  async function savePalette(patch: Record<string, string>) {
+    setPaletteBusy(true);
+    try {
+      const response = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/theme`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      props.onBundle(response.bundle);
+      props.notify("전체 색감을 적용했습니다.");
+    } catch (error) {
+      props.notify(error instanceof Error ? error.message : "색감을 저장하지 못했습니다.", true);
+    } finally {
+      setPaletteBusy(false);
+    }
+  }
+
+  async function resetPalette() {
+    setPaletteBusy(true);
+    try {
+      const response = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/theme`, {
+        method: "DELETE",
+      });
+      props.onBundle(response.bundle);
+      props.notify("색감을 템플릿 기본값으로 되돌렸습니다.");
+    } catch (error) {
+      props.notify(error instanceof Error ? error.message : "색감을 되돌리지 못했습니다.", true);
+    } finally {
+      setPaletteBusy(false);
+    }
+  }
 
   useEffect(() => {
     apiFetch<AiSettings>("/api/settings/ai")
@@ -203,14 +239,14 @@ export default function BlocksPanel(props: Props) {
         </div>
       </div>
 
-      <div className="row">
-        <button type="button" className="btn btn-small" onClick={() => props.onAction("up")}>
+      <div className="row" style={{ flexWrap: "wrap", gap: 4 }}>
+        <button type="button" className="btn btn-small" onClick={() => props.onAction("up")} data-testid="move-block-up">
           위로
         </button>
-        <button type="button" className="btn btn-small" onClick={() => props.onAction("down")}>
+        <button type="button" className="btn btn-small" onClick={() => props.onAction("down")} data-testid="move-block-down">
           아래로
         </button>
-        <button type="button" className="btn btn-small" onClick={() => props.onAction("duplicate")}>
+        <button type="button" className="btn btn-small" onClick={() => props.onAction("duplicate")} data-testid="duplicate-block">
           복제
         </button>
         <button type="button" className="btn btn-small" onClick={() => props.onAction("hide")} data-testid="toggle-visible">
@@ -220,6 +256,25 @@ export default function BlocksPanel(props: Props) {
           삭제
         </button>
       </div>
+
+      <label className="field">
+        <span>이 블록 뒤에 새 블록 추가</span>
+        <select
+          defaultValue=""
+          onChange={(event) => {
+            if (event.target.value) props.onAddBlock(event.target.value as BlockType);
+            event.target.value = "";
+          }}
+          data-testid="insert-block-after"
+        >
+          <option value="">블록 종류 선택…</option>
+          {BLOCK_TYPES.map((type) => (
+            <option value={type} key={type}>
+              {BLOCK_LABEL[type]}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {block.recheck && (
         <div className="notice notice-warn small" data-testid="block-recheck-banner">
@@ -641,7 +696,7 @@ export default function BlocksPanel(props: Props) {
 
       <details>
         <summary className="small muted" style={{ cursor: "pointer" }}>
-          스타일
+          스타일·배치 (이 블록)
         </summary>
         <div className="stack" style={{ marginTop: 10 }}>
           <div className="row">
@@ -650,6 +705,7 @@ export default function BlocksPanel(props: Props) {
                 type="color"
                 value={String(block.style.backgroundColor)}
                 onChange={(event) => onStyleChange({ backgroundColor: event.target.value })}
+                data-testid="style-bg"
               />
             </Field>
             <Field label="글자색">
@@ -657,18 +713,58 @@ export default function BlocksPanel(props: Props) {
                 type="color"
                 value={String(block.style.textColor)}
                 onChange={(event) => onStyleChange({ textColor: event.target.value })}
+                data-testid="style-text"
+              />
+            </Field>
+            <Field label="포인트색">
+              <input
+                type="color"
+                value={String(block.style.accentColor)}
+                onChange={(event) => onStyleChange({ accentColor: event.target.value })}
               />
             </Field>
           </div>
-          <Field label="여백 (px)">
-            <input
-              type="number"
-              min={0}
-              max={160}
-              value={block.style.paddingY}
-              onChange={(event) => onStyleChange({ paddingY: Number(event.target.value) || 0 })}
-            />
+
+          <Field label="정렬">
+            <div className="row" style={{ gap: 4 }}>
+              {([
+                ["left", "왼쪽"],
+                ["center", "가운데"],
+                ["right", "오른쪽"],
+              ] as const).map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={`btn btn-small ${block.style.align === value ? "btn-primary" : ""}`}
+                  onClick={() => onStyleChange({ align: value })}
+                  data-testid={`style-align-${value}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </Field>
+
+          <Field label="여백">
+            <div className="row" style={{ gap: 4 }}>
+              {([
+                [24, "좁게"],
+                [48, "보통"],
+                [80, "넓게"],
+              ] as const).map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={`btn btn-small ${Number(block.style.paddingY) === value ? "btn-primary" : ""}`}
+                  onClick={() => onStyleChange({ paddingY: value })}
+                  data-testid={`style-padding-${value}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Field>
+
           <Field label={`글자 크기 ${Number(block.style.fontScale ?? 1).toFixed(2)}×`}>
             <input
               type="range"
@@ -679,16 +775,124 @@ export default function BlocksPanel(props: Props) {
               onChange={(event) => onStyleChange({ fontScale: Number(event.target.value) })}
               data-testid="font-scale"
             />
+            <div className="row" style={{ gap: 4 }}>
+              {([
+                [0.9, "작게"],
+                [1, "기본"],
+                [1.15, "크게"],
+                [1.3, "아주 크게"],
+              ] as const).map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={`btn btn-small ${Math.abs(Number(block.style.fontScale ?? 1) - value) < 0.001 ? "btn-primary" : ""}`}
+                  onClick={() => onStyleChange({ fontScale: value })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </Field>
-          <Field label="정렬">
-            <select
-              value={block.style.align}
-              onChange={(event) => onStyleChange({ align: event.target.value })}
+
+          {block.type === "hero" && (
+            <Field label="사진 배치">
+              <div className="row" style={{ gap: 4 }}>
+                <button
+                  type="button"
+                  className={`btn btn-small ${(block.style.imageLayout ?? "cover") === "cover" ? "btn-primary" : ""}`}
+                  onClick={() => onStyleChange({ imageLayout: "cover" })}
+                  data-testid="style-image-cover"
+                >
+                  전체폭
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-small ${block.style.imageLayout === "card" ? "btn-primary" : ""}`}
+                  onClick={() => onStyleChange({ imageLayout: "card" })}
+                  data-testid="style-image-card"
+                >
+                  카드형
+                </button>
+              </div>
+              <span className="small muted">사진 둥글기</span>
+              <input
+                type="range"
+                min={0}
+                max={48}
+                step={2}
+                value={Number(block.style.imageRadius ?? 0)}
+                onChange={(event) => onStyleChange({ imageRadius: Number(event.target.value) })}
+                data-testid="style-image-radius"
+              />
+            </Field>
+          )}
+        </div>
+      </details>
+
+      <details>
+        <summary className="small muted" style={{ cursor: "pointer" }}>
+          전체 색감 (AI 없이 직접)
+        </summary>
+        <div className="stack" style={{ marginTop: 10 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            상세페이지 전체 팔레트를 바꿉니다. 프리셋을 누르면 바로 적용됩니다.
+          </p>
+          <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+            {[
+              { label: "다크 네이비 + 골드", patch: { primary: "#1B2A4A", accent: "#C8A165", background: "#0F1420", text: "#F3F1EA" } },
+              { label: "따뜻한 아이보리", patch: { primary: "#6B5842", accent: "#B08654", background: "#F6F1E7", text: "#2A241C" } },
+              { label: "깔끔한 화이트", patch: { primary: "#1F1F1F", accent: "#C0392B", background: "#FFFFFF", text: "#161616" } },
+              { label: "민트 + 그레이", patch: { primary: "#1F5B4E", accent: "#7FD1B9", background: "#F2F8F5", text: "#1C2B26" } },
+            ].map((preset) => (
+              <button
+                type="button"
+                key={preset.label}
+                className="chip chip-draft"
+                onClick={() => void savePalette(preset.patch)}
+                disabled={paletteBusy}
+                data-testid={`palette-preset-${preset.label}`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            {([
+              ["primary", "메인"],
+              ["accent", "포인트"],
+              ["background", "배경"],
+              ["text", "글자"],
+            ] as const).map(([key, label]) => (
+              <Field label={label} key={key}>
+                <input
+                  type="color"
+                  value={palette ? palette[key] : "#ffffff"}
+                  onChange={(event) =>
+                    void savePalette({
+                      primary: palette?.primary ?? "#1f4d3f",
+                      accent: palette?.accent ?? "#c8a165",
+                      background: palette?.background ?? "#fbf9f4",
+                      text: palette?.text ?? "#22201c",
+                      [key]: event.target.value,
+                    })
+                  }
+                  disabled={paletteBusy}
+                  data-testid={`palette-${key}`}
+                />
+              </Field>
+            ))}
+          </div>
+          {palette && (
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => void resetPalette()}
+              disabled={paletteBusy}
+              data-testid="palette-reset"
             >
-              <option value="left">왼쪽</option>
-              <option value="center">가운데</option>
-            </select>
-          </Field>
+              템플릿 기본 색으로
+            </button>
+          )}
         </div>
       </details>
 

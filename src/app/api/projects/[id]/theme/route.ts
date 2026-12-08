@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
-import { fail, ok } from "@/lib/api";
+import { z } from "zod";
+import { fail, ok, readJson } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { readOwner } from "@/lib/security/session";
 import { badRequest } from "@/lib/security/errors";
@@ -12,6 +13,37 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_BYTES = 15 * 1024 * 1024;
+
+const paletteSchema = z.object({
+  primary: z.string().min(4).max(9),
+  accent: z.string().min(4).max(9),
+  background: z.string().min(4).max(9),
+  text: z.string().min(4).max(9),
+  mood: z.string().max(40).optional(),
+});
+
+/** AI 없이 직접 고른 색감을 적용한다(사진·블록 스타일에 함께 반영). */
+export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await ctx.params;
+    const store = repos();
+    const owner = readOwner(request);
+    const project = getProjectOrThrow(store, id, owner);
+    const body = await readJson(request, paletteSchema);
+    const hex = (value: string) => (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value) ? value.toUpperCase() : null);
+    const primary = hex(body.primary);
+    const accent = hex(body.accent);
+    const background = hex(body.background);
+    const text = hex(body.text);
+    if (!primary || !accent || !background || !text) {
+      throw badRequest("색은 #RRGGBB 형식으로 입력해 주세요.");
+    }
+    applyPalette(store, project, { primary, accent, background, text, mood: body.mood ?? "직접 지정" });
+    return ok({ bundle: loadBundle(store, getProjectOrThrow(store, id, owner)) });
+  } catch (error) {
+    return fail(error);
+  }
+}
 
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {

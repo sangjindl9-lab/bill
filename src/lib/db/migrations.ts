@@ -337,6 +337,24 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE projects ADD COLUMN palette_json TEXT;
     `,
   },
+  {
+    id: "005_ai_command",
+    sql: `
+      -- 통합 AI 명령(문구·색상·스타일·배치) 실행 기록과 되돌리기 스냅샷
+      CREATE TABLE IF NOT EXISTS ai_command_runs (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        instruction TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT,
+        summary TEXT NOT NULL DEFAULT '[]',
+        snapshot TEXT NOT NULL,
+        undone INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_ai_command_runs_project ON ai_command_runs(project_id, created_at DESC);
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

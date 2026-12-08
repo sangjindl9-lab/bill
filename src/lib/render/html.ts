@@ -42,6 +42,23 @@ function color(value: string | undefined, fallback: string): string {
   return value && /^#[0-9a-fA-F]{3,8}$/.test(value) ? value : fallback;
 }
 
+function hexTriplet(value: string): string {
+  const hex = value.replace("#", "");
+  const full = hex.length === 3 ? hex.split("").map((char) => char + char).join("") : hex.slice(0, 6);
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return "0,0,0";
+  return [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16)).join(",");
+}
+
+/** 어두운 팔레트인지 — 글자·구분선 색을 밝게 뒤집는 데 쓴다. */
+function darkPalette(hex: string): boolean {
+  const [r, g, b] = hexTriplet(hex).split(",").map(Number);
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b) < 0.45;
+}
+
 /** 상세페이지는 채널 폭에 맞춰 그대로 그린다. 848px 기준으로 만든 값을 비율로 맞춘다. */
 function scaler(width: number) {
   const factor = width / 848;
@@ -60,6 +77,10 @@ export function renderDetailPageHtml(input: RenderInput): string {
   const primary = palette.primary;
   const accent = palette.accent;
   const ink = palette.text;
+  const inkRgb = hexTriplet(ink);
+  /** 본문 보조 글자·구분선 — 팔레트 글자색을 투명도만 바꿔 쓴다(다크 테마에서도 읽힌다). */
+  const soft = (alpha: number) => `rgba(${inkRgb}, ${alpha})`;
+  const dark = darkPalette(palette.background);
 
   const css = `
     @page { margin: 0; }
@@ -81,7 +102,7 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .kicker { display: block; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.28em; font-weight: 700; color: ${accent}; text-transform: uppercase; }
     .section-head { padding: 0 ${px(56)}px; margin-bottom: ${px(34)}px; }
     .section-head h2 { margin-top: ${px(12)}px; font-size: calc(${px(34)}px * var(--fs, 1)); line-height: 1.32; letter-spacing: -0.03em; font-weight: 800; }
-    .section-head p { margin-top: ${px(12)}px; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.7; color: rgba(0,0,0,0.62); }
+    .section-head p { margin-top: ${px(12)}px; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.7; color: ${soft(0.62)}; }
 
     /* 1. 표지 */
     .ndp-hero { padding: 0; }
@@ -95,20 +116,20 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .hero-plain { padding: ${px(92)}px ${px(52)}px ${px(72)}px; background: ${primary}; color: #fff; }
     .hero-plain h1 { font-size: calc(${px(42)}px * var(--fs, 1)); line-height: 1.28; letter-spacing: -0.03em; font-weight: 800; }
     .hero-plain p { margin-top: ${px(18)}px; font-size: calc(${px(19)}px * var(--fs, 1)); line-height: 1.65; color: rgba(255,255,255,0.85); }
-    .hero-scroll { padding: ${px(22)}px 0; text-align: center; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.3em; color: rgba(0,0,0,0.38); background: #ffffff; }
+    .hero-scroll { padding: ${px(22)}px 0; text-align: center; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.3em; color: ${soft(0.38)}; background: #ffffff; }
 
     /* 2. 후킹·공감 */
     .ndp-hook { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; text-align: center; }
     .ndp-hook .eyebrow { font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.34em; font-weight: 700; color: ${accent}; }
     .ndp-hook h2 { margin: ${px(20)}px auto 0; max-width: ${px(640)}px; font-size: calc(${px(38)}px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; }
-    .ndp-hook .lead { margin: ${px(22)}px auto 0; max-width: ${px(620)}px; font-size: calc(${px(18)}px * var(--fs, 1)); line-height: 1.78; color: rgba(0,0,0,0.66); white-space: pre-line; }
+    .ndp-hook .lead { margin: ${px(22)}px auto 0; max-width: ${px(620)}px; font-size: calc(${px(18)}px * var(--fs, 1)); line-height: 1.78; color: ${soft(0.66)}; white-space: pre-line; }
     .hook-list { list-style: none; margin: ${px(36)}px auto 0; padding: 0; max-width: ${px(600)}px; text-align: left; }
-    .hook-list li { display: flex; gap: ${px(14)}px; align-items: flex-start; padding: ${px(16)}px 0; border-top: 1px solid rgba(0,0,0,0.09); font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.6; font-weight: 500; }
-    .hook-list li:last-child { border-bottom: 1px solid rgba(0,0,0,0.09); }
+    .hook-list li { display: flex; gap: ${px(14)}px; align-items: flex-start; padding: ${px(16)}px 0; border-top: 1px solid ${soft(0.09)}; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.6; font-weight: 500; }
+    .hook-list li:last-child { border-bottom: 1px solid ${soft(0.09)}; }
     .hook-list .dot { flex: 0 0 auto; width: ${px(7)}px; height: ${px(7)}px; margin-top: ${px(9)}px; border-radius: 50%; background: ${accent}; }
-    .hook-detail { margin: ${px(44)}px auto 0; padding-top: ${px(34)}px; max-width: ${px(620)}px; border-top: 1px solid rgba(0,0,0,0.1); text-align: left; }
+    .hook-detail { margin: ${px(44)}px auto 0; padding-top: ${px(34)}px; max-width: ${px(620)}px; border-top: 1px solid ${soft(0.1)}; text-align: left; }
     .hook-detail h3 { font-size: calc(${px(15)}px * var(--fs, 1)); font-weight: 700; letter-spacing: 0.06em; color: ${primary}; margin-bottom: ${px(14)}px; }
-    .hook-detail p { font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.85; color: rgba(0,0,0,0.68); white-space: pre-line; }
+    .hook-detail p { font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.85; color: ${soft(0.68)}; white-space: pre-line; }
 
     /* 3. 특장점 (사진 + 카피 교차) */
     .ndp-points { padding: ${px(84)}px 0 ${px(40)}px; background: #ffffff; }
@@ -120,8 +141,8 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .point-row.reverse .point-copy { padding: ${px(40)}px ${px(32)}px ${px(20)}px ${px(40)}px; }
     .point-copy .tag { font-size: calc(${px(11)}px * var(--fs, 1)); letter-spacing: 0.26em; font-weight: 700; color: ${accent}; }
     .point-copy h3 { margin-top: ${px(14)}px; font-size: calc(${px(26)}px * var(--fs, 1)); line-height: 1.36; letter-spacing: -0.025em; font-weight: 800; }
-    .point-copy p { margin-top: ${px(14)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; color: rgba(0,0,0,0.64); white-space: pre-line; }
-    .point-text-only { padding: ${px(26)}px ${px(56)}px; border-top: 1px solid rgba(0,0,0,0.08); }
+    .point-copy p { margin-top: ${px(14)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; color: ${soft(0.64)}; white-space: pre-line; }
+    .point-text-only { padding: ${px(26)}px ${px(56)}px; border-top: 1px solid ${soft(0.08)}; }
 
     /* 4. 화보 (착용·연출 컷) */
     .ndp-gallery { padding: ${px(76)}px 0 ${px(60)}px; background: ${palette.background}; }
@@ -136,18 +157,18 @@ export function renderDetailPageHtml(input: RenderInput): string {
     /* 5. 사용법 */
     .ndp-usage { padding: ${px(84)}px ${px(56)}px; background: #ffffff; }
     .step-list { list-style: none; margin: 0; padding: 0; }
-    .step-list li { display: flex; gap: ${px(20)}px; padding: ${px(22)}px 0; border-top: 1px solid rgba(0,0,0,0.09); }
-    .step-list li:last-child { border-bottom: 1px solid rgba(0,0,0,0.09); }
+    .step-list li { display: flex; gap: ${px(20)}px; padding: ${px(22)}px 0; border-top: 1px solid ${soft(0.09)}; }
+    .step-list li:last-child { border-bottom: 1px solid ${soft(0.09)}; }
     .step-list .num { flex: 0 0 auto; font-size: calc(${px(22)}px * var(--fs, 1)); font-weight: 800; color: ${accent}; letter-spacing: -0.02em; width: ${px(34)}px; }
-    .step-list .text { font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.72; color: rgba(0,0,0,0.78); }
-    .styling-quote { margin-top: ${px(34)}px; padding: ${px(26)}px ${px(28)}px; border-left: ${px(4)}px solid ${accent}; background: ${palette.background}; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.78; color: rgba(0,0,0,0.7); }
+    .step-list .text { font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.72; color: ${soft(0.78)}; }
+    .styling-quote { margin-top: ${px(34)}px; padding: ${px(26)}px ${px(28)}px; border-left: ${px(4)}px solid ${accent}; background: ${palette.background}; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.78; color: ${soft(0.7)}; }
 
     /* 6. 스펙 표 */
     .ndp-spec { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
     .spec-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    .spec-table th, .spec-table td { padding: ${px(18)}px 0; border-bottom: 1px solid rgba(0,0,0,0.1); font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.6; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-    .spec-table th { width: 34%; padding-right: ${px(16)}px; font-weight: 600; color: rgba(0,0,0,0.52); }
-    .spec-table td { color: rgba(0,0,0,0.86); font-weight: 500; }
+    .spec-table th, .spec-table td { padding: ${px(18)}px 0; border-bottom: 1px solid ${soft(0.1)}; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.6; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    .spec-table th { width: 34%; padding-right: ${px(16)}px; font-weight: 600; color: ${soft(0.52)}; }
+    .spec-table td { color: ${soft(0.86)}; font-weight: 500; }
 
     /* 7. 구성품·주의 */
     .ndp-components { padding: ${px(84)}px ${px(56)}px; background: #ffffff; }
@@ -156,20 +177,20 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .check-list li::before { content: ""; position: absolute; left: 0; top: ${px(18)}px; width: ${px(11)}px; height: ${px(6)}px; border-left: ${px(2)}px solid ${primary}; border-bottom: ${px(2)}px solid ${primary}; transform: rotate(-45deg); }
     .caution-box { padding: ${px(24)}px ${px(26)}px; background: #fff8ec; border: 1px solid #f0ddbd; border-radius: ${px(6)}px; }
     .caution-box h3 { font-size: calc(${px(14)}px * var(--fs, 1)); letter-spacing: 0.14em; font-weight: 700; color: #9a6b22; margin-bottom: ${px(12)}px; }
-    .caution-box p { font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.72; color: rgba(0,0,0,0.68); }
+    .caution-box p { font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.72; color: ${soft(0.68)}; }
     .caution-box p + p { margin-top: ${px(8)}px; }
 
     /* 8. FAQ */
     .ndp-faq { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
-    .qa { padding: ${px(24)}px 0; border-top: 1px solid rgba(0,0,0,0.1); page-break-inside: avoid; break-inside: avoid; }
-    .qa:last-of-type { border-bottom: 1px solid rgba(0,0,0,0.1); }
+    .qa { padding: ${px(24)}px 0; border-top: 1px solid ${soft(0.1)}; page-break-inside: avoid; break-inside: avoid; }
+    .qa:last-of-type { border-bottom: 1px solid ${soft(0.1)}; }
     .qa .q { display: flex; gap: ${px(12)}px; font-size: calc(${px(18)}px * var(--fs, 1)); font-weight: 700; line-height: 1.55; letter-spacing: -0.01em; }
     .qa .q .mark { color: ${accent}; font-weight: 800; }
-    .qa .a { margin-top: ${px(10)}px; padding-left: ${px(30)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; color: rgba(0,0,0,0.66); white-space: pre-line; }
+    .qa .a { margin-top: ${px(10)}px; padding-left: ${px(30)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; color: ${soft(0.66)}; white-space: pre-line; }
     .notice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: ${px(12)}px; margin-top: ${px(30)}px; }
-    .notice-card { padding: ${px(22)}px; border-radius: ${px(6)}px; background: #ffffff; border: 1px solid rgba(0,0,0,0.07); }
+    .notice-card { padding: ${px(22)}px; border-radius: ${px(6)}px; background: #ffffff; border: 1px solid ${soft(0.07)}; }
     .notice-card strong { display: block; font-size: calc(${px(13)}px * var(--fs, 1)); letter-spacing: 0.1em; color: ${primary}; margin-bottom: ${px(10)}px; }
-    .notice-card p { font-size: calc(${px(14)}px * var(--fs, 1)); line-height: 1.68; color: rgba(0,0,0,0.62); }
+    .notice-card p { font-size: calc(${px(14)}px * var(--fs, 1)); line-height: 1.68; color: ${soft(0.62)}; }
 
     /* 편집 화면에서만 쓰는 클릭 안내 (내보내기 HTML 에는 들어가지 않는다) */
     .ndp-editor [data-block-id] { cursor: pointer; }
@@ -178,7 +199,20 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .ndp-editor [data-ndp-field]:hover { outline: 2px solid #12a150; outline-offset: 2px; background: rgba(18, 161, 80, 0.06); }
     .ndp-editor .ndp-selected { outline: 3px solid #12a150; outline-offset: -3px; }
 
-    .ndp-empty { padding: ${px(40)}px; text-align: center; font-size: calc(${px(15)}px * var(--fs, 1)); color: rgba(0,0,0,0.4); }
+    /* 대표 이미지 카드형 배치 (표지 스타일에서 고른다) */
+    .hero-card-media { margin: 0 ${px(40)}px; overflow: hidden; background: ${soft(0.05)}; }
+    .hero-card-media img { display: block; width: 100%; height: auto; }
+    .hero-card-copy { padding: ${px(34)}px ${px(52)}px 0; }
+    .hero-card-copy .badge { display: inline-block; margin-bottom: ${px(14)}px; padding: ${px(7)}px ${px(14)}px; border: 1px solid ${soft(0.3)}; border-radius: ${px(999)}px; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.12em; font-weight: 600; color: ${accent}; }
+    .hero-card-copy h1 { font-size: calc(${px(40)}px * var(--fs, 1)); line-height: 1.26; letter-spacing: -0.03em; font-weight: 800; }
+    .hero-card-copy p { margin-top: ${px(14)}px; font-size: calc(${px(18)}px * var(--fs, 1)); line-height: 1.66; color: ${soft(0.7)}; }
+
+    /* 어두운 팔레트 보정 — 흰 카드를 어두운 톤에 맞춘다 */
+    .ndp-dark .hero-scroll { background: transparent; color: ${soft(0.4)}; }
+    .ndp-dark .notice-card { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14); }
+    .ndp-dark .caution-box { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.18); }
+
+    .ndp-empty { padding: ${px(40)}px; text-align: center; font-size: calc(${px(15)}px * var(--fs, 1)); color: ${soft(0.4)}; }
     .ndp-draft-flag { position: absolute; z-index: 5; top: ${px(16)}px; left: ${px(16)}px; padding: ${px(7)}px ${px(14)}px; background: rgba(20,20,20,0.74); color: #fff; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.08em; border-radius: ${px(4)}px; }
   `;
 
@@ -193,7 +227,7 @@ export function renderDetailPageHtml(input: RenderInput): string {
 <style>${css}</style>
 </head>
 <body>
-<div class="ndp-page${input.editorMode ? " ndp-editor" : ""}" id="ndp-page">
+<div class="ndp-page${dark ? " ndp-dark" : ""}${input.editorMode ? " ndp-editor" : ""}" id="ndp-page">
 ${input.watermark ? `<div class="ndp-draft-flag">초안 · 판매 전 검수</div>` : ""}
 ${body}
 </div>
@@ -325,10 +359,11 @@ function blockShell(
   const background = color(style.backgroundColor, "#ffffff");
   const textColor = color(style.textColor, "#222222");
   const padding = Math.max(0, Math.min(160, style.paddingY));
-  const align = style.align === "center" ? "center" : "left";
+  const align = style.align === "center" ? "center" : style.align === "right" ? "right" : "left";
   const fontScale = Math.min(1.5, Math.max(0.7, Number(style.fontScale ?? 1) || 1));
-  // 표지(hero)는 사진을 화면 폭에 꽉 채우므로 위아래 여백을 두지 않는다.
-  const paddingStyle = extraClass === "ndp-hero" ? "padding-top:0;padding-bottom:0;" : `padding-top:${px(padding)}px;padding-bottom:${px(padding)}px;`;
+  // 표지(hero)는 사진을 화면 폭에 꽉 채우므로 위아래 여백을 두지 않는다. 카드형은 여백을 둔다.
+  const heroFull = extraClass.includes("ndp-hero") && !extraClass.includes("ndp-hero-card");
+  const paddingStyle = heroFull ? "padding-top:0;padding-bottom:0;" : `padding-top:${px(padding)}px;padding-bottom:${px(padding)}px;`;
   return `<section class="ndp-block ${extraClass}" data-block-id="${escapeHtml(block.id)}" data-block-type="${block.type}" style="background:${background};color:${textColor};--fs:${fontScale};${paddingStyle}text-align:${align}">
 ${inner}
 </section>`;
@@ -344,6 +379,7 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
   switch (block.type) {
     case "hero": {
       const image = photoSrc(input, block.data.imagePhotoId);
+      const radius = Math.max(0, Math.min(48, Number(block.style.imageRadius ?? 0) || 0));
       if (!image) {
         const inner = `<div class="hero-plain">
           ${block.data.badge ? `<span class="kicker" style="color:${input.palette?.accent ?? input.template.palette.accent}"${f("badge")}>${escapeHtml(block.data.badge)}</span>` : ""}
@@ -352,8 +388,19 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
         </div>`;
         return blockShell(block, inner, "ndp-hero", px);
       }
+      if (block.style.imageLayout === "card") {
+        const inner = `<div class="hero-card">
+          <figure class="hero-card-media" style="border-radius:${px(radius)}px">${imageTag(image, block.data.heading)}</figure>
+          <div class="hero-card-copy">
+            ${block.data.badge ? `<span class="badge"${f("badge")}>${escapeHtml(block.data.badge)}</span>` : ""}
+            <h1${f("heading")}>${escapeHtml(block.data.heading)}</h1>
+            ${block.data.subheading ? `<p${f("subheading")}>${escapeHtml(block.data.subheading)}</p>` : ""}
+          </div>
+        </div>`;
+        return blockShell(block, inner, "ndp-hero ndp-hero-card", px);
+      }
       const inner = `<div class="hero-media">
-        ${imageTag(image, block.data.heading)}
+        <div style="border-radius:${px(radius)}px;overflow:hidden">${imageTag(image, block.data.heading)}</div>
         <div class="hero-shade"></div>
         <div class="hero-copy">
           ${block.data.badge ? `<span class="badge"${f("badge")}>${escapeHtml(block.data.badge)}</span>` : ""}

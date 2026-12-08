@@ -7,6 +7,7 @@ import type {
   Photo,
   PhotoDerivative,
   PhotoRole,
+  PaletteOverride,
   Project,
   ProjectSnapshot,
   ProjectStatus,
@@ -86,6 +87,32 @@ export interface VersionRepository {
   insert(version: Version): void;
   list(projectId: string): Version[];
   get(projectId: string, id: string): Version | null;
+}
+
+export interface AiCommandSnapshot {
+  palette: PaletteOverride | null;
+  blocks: AnyBlock[];
+}
+
+export interface AiCommandRun {
+  id: string;
+  projectId: string;
+  instruction: string;
+  provider: string;
+  model: string | null;
+  /** 변경 요약(JSON 문자열) */
+  summary: string;
+  snapshot: AiCommandSnapshot;
+  undone: boolean;
+  createdAt: string;
+}
+
+export interface AiCommandRepository {
+  insert(run: AiCommandRun): void;
+  list(projectId: string, limit?: number): AiCommandRun[];
+  get(projectId: string, id: string): AiCommandRun | null;
+  markUndone(projectId: string, id: string): void;
+  latestUndoable(projectId: string): AiCommandRun | null;
 }
 
 export interface AiRunRepository {
@@ -229,6 +256,7 @@ export interface Repositories {
   facts: FactRepository;
   blocks: BlockRepository;
   versions: VersionRepository;
+  aiCommands: AiCommandRepository;
   aiRuns: AiRunRepository;
   budget: BudgetRepository;
   outputs: OutputRepository;
@@ -505,6 +533,43 @@ export class SqliteRepositories implements Repositories {
         .prepare("SELECT * FROM versions WHERE project_id = ? AND id = ?")
         .get(projectId, id) as Row | undefined;
       return row ? mapVersion(row) : null;
+    },
+  };
+
+  aiCommands: AiCommandRepository = {
+    insert: (run) => {
+      this.db
+        .prepare(
+          `INSERT INTO ai_command_runs (id, project_id, instruction, provider, model, summary, snapshot, undone, created_at)
+           VALUES (@id, @projectId, @instruction, @provider, @model, @summary, @snapshot, @undone, @createdAt)`,
+        )
+        .run({
+          ...run,
+          summary: typeof run.summary === "string" ? run.summary : JSON.stringify(run.summary),
+          snapshot: JSON.stringify(run.snapshot),
+          undone: run.undone ? 1 : 0,
+        });
+    },
+    list: (projectId, limit = 20) =>
+      (this.db
+        .prepare("SELECT * FROM ai_command_runs WHERE project_id = ? ORDER BY created_at DESC LIMIT ?")
+        .all(projectId, limit) as Row[]).map(mapAiCommandRun),
+    get: (projectId, id) => {
+      const row = this.db
+        .prepare("SELECT * FROM ai_command_runs WHERE project_id = ? AND id = ?")
+        .get(projectId, id) as Row | undefined;
+      return row ? mapAiCommandRun(row) : null;
+    },
+    markUndone: (projectId, id) => {
+      this.db
+        .prepare("UPDATE ai_command_runs SET undone = 1 WHERE project_id = ? AND id = ?")
+        .run(projectId, id);
+    },
+    latestUndoable: (projectId) => {
+      const row = this.db
+        .prepare("SELECT * FROM ai_command_runs WHERE project_id = ? AND undone = 0 ORDER BY created_at DESC LIMIT 1")
+        .get(projectId) as Row | undefined;
+      return row ? mapAiCommandRun(row) : null;
     },
   };
 
@@ -1311,6 +1376,20 @@ function mapVersion(row: Row): Version {
     projectId: String(row.project_id),
     name: String(row.name),
     snapshot: JSON.parse(String(row.snapshot)) as ProjectSnapshot,
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapAiCommandRun(row: Row): AiCommandRun {
+  return {
+    id: String(row.id),
+    projectId: String(row.project_id),
+    instruction: String(row.instruction),
+    provider: String(row.provider),
+    model: (row.model as string | null) ?? null,
+    summary: String(row.summary ?? "[]"),
+    snapshot: JSON.parse(String(row.snapshot)) as AiCommandSnapshot,
+    undone: Number(row.undone ?? 0) === 1,
     createdAt: String(row.created_at),
   };
 }
