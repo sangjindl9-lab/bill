@@ -78,3 +78,46 @@
 | E2E 21건 중 서버 환경 제약으로 실패 | 5건 — ① 테스트가 `download` 파일명만 확인(실제 파일명·크기는 정상) ② `verify4` 침입자 컨텍스트가 `127.0.0.1:3100` 하드코딩 ③ `verify8` 웹훅이 로컬 수신 서버 필요(운영은 `ssrf_blocked` 로 차단 — 의도된 동작) |
 
 - 위 5건은 모두 검증 도구 쪽 제약이며, ②③ 은 각각 curl·설정 확인으로 실서버 동작을 따로 확인했습니다.
+
+## 13. AI 착용컷·고전환 개편 검증 — 2026-12-09
+
+### 실행 환경
+- Node.js 24.22.3, Chromium headless shell 140(playwright 1.55), Linux x86_64
+- 단위·기존 E2E: `NDP_AI_MODE=disabled` (외부 호출 0)
+- AI E2E: `NDP_AI_MODE=enabled` + `NDP_AI_MOCK=1` (고정 응답, 외부 호출·비용 0)
+
+### 결과 요약
+
+| 구분 | 결과 |
+| --- | --- |
+| TypeScript `tsc --noEmit` | 통과 (오류 0) |
+| 단위 테스트 | **86/86 통과** (기존 73 + AI 13) |
+| 기존 E2E | **18/18 통과** |
+| AI 생성 E2E (`npm run test:e2e:ai`) | **2/2 통과** — 사진 1장·텍스트 0으로 5단계 완료, AI 컷 3장, 검수 차단 0 |
+| 프로덕션 빌드 | 통과 |
+
+### 새 검증 항목
+| 항목 | 테스트 |
+| --- | --- |
+| 카피 정리(근거 없는 수치·최상급·자리표시 제거, 승인 수치 보존) | `tests/unit/ai-generation.test.ts` |
+| 착용/생활용품 프롬프트 분기, 원본 유지 지시, 디테일 컷 조건 | `tests/unit/ai-generation.test.ts` |
+| Gemini→OpenAI 폴백·실패 사유 기록·키 미노출 | `tests/unit/ai-generation.test.ts` |
+| 카피→블록 조립(히어로·후크·특장점·화보·스펙·FAQ, 가격 표기, AI 컷 연결) | `tests/unit/ai-generation.test.ts` |
+| 860px 세로형 렌더러 마크업·AI 이미지 고지 | `tests/unit/ai-generation.test.ts` |
+
+### 14. 실서버 재검증 — 2026-12-09
+
+- 주소: https://nuguna-detail-page-production.up.railway.app (로그인 없음)
+- 배포: 커밋 `b24deff` (`feat/pickle-nuguna-detail-v1`), `railway up`, 볼륨 `/data` 유지
+- 환경변수: `NDP_AI_MODE=enabled`, `NDP_IMAGE_PROVIDER=auto`, `NDP_AI_PROVIDER_ORDER=auto`, `NDP_AI_MONTHLY_BUDGET_KRW=50000`, `OPENAI_API_KEY`·`GEMINI_API_KEY`(서버에만 저장)
+
+| 항목 | 결과 |
+| --- | --- |
+| 사진 1장만 업로드(상품명·설명·가격 미입력) → 자동 생성 | **5/5 완료, 120초** |
+| 사용 제공자 | 분석 `gemini-3.5-flash-lite`(6.2초) · 카피 `gpt-4o-mini`(24.5초) · 컷 3장 `gpt-image-2`(25.9/27.5/32.2초) |
+| AI 컷 3장(착용·상황·디테일) 생성·페이지 반영 | 통과 (원본 사진 유지) |
+| 세로형 상세페이지 렌더(높이 9,733px, 848px) | 통과 · 한글 폰트 정상 |
+| 내보내기 JPG 1건 | 통과 (1,009,881B) |
+| 콘솔 오류 | 0건 |
+| 모바일 390px 가로 넘침 | 0px |
+| Gemini 이미지 모델 | 무료 티어 한도 0(HTTP 429) → OpenAI 자동 폴백 (설계대로) |

@@ -464,7 +464,7 @@ export function buildBlocksFromCopy(
           const seen = new Set<string>();
           data.cautions = merged
             .filter((item) => {
-              const key = item.replace(/[\s\p{P}]/gu, "").slice(0, 12);
+              const key = item.replace(/[\s\p{P}]/gu, "").slice(0, 8);
               if (!key || seen.has(key)) return false;
               seen.add(key);
               return true;
