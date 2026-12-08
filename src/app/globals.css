@@ -552,7 +552,7 @@ label.checkbox {
 
 .side-item-main {
   display: flex;
-  flex: 1 1 110px;
+  flex: 1 1 78px;
   min-width: 0;
   gap: 8px;
   align-items: center;
@@ -580,22 +580,22 @@ label.checkbox {
 .side-item-tools {
   display: flex;
   flex: 0 0 auto;
-  gap: 2px;
+  gap: 1px;
   margin-left: auto;
 }
 
 .icon-btn {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 5px;
   background: #fff;
   color: #5a554b;
-  font-size: 11px;
+  font-size: 9.5px;
   line-height: 1;
   cursor: pointer;
 }

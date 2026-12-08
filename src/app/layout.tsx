@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="app-main">{children}</main>
         <footer className="app-footer">
-          누구나 상세 페이지 · 1·2·3차 구현 완료 · 승인된 사실만으로 상세페이지를 만듭니다. 외부 유료 API·라이브 쇼핑몰·PG 결제는
+          누구나 상세 페이지 · 1·2·3차 + 통합 AI 명령 · 승인된 사실만으로 상세페이지를 만듭니다. 외부 유료 API·라이브 쇼핑몰·PG 결제는
           미검증입니다.
         </footer>
       </body>

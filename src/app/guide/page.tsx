@@ -2,7 +2,7 @@ export default function GuidePage() {
   return (
     <div className="stack" style={{ maxWidth: 900 }} data-testid="guide-page">
       <h1>사용 설명서</h1>
-      <p className="muted">누구나 상세 페이지 · 1·2·3차 구현 완료</p>
+      <p className="muted">누구나 상세 페이지 · 1·2·3차 + 통합 AI 명령</p>
 
       <section className="card stack">
         <h2>1. 전체 순서</h2>
