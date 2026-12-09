@@ -214,9 +214,22 @@ export function renderDetailPageHtml(input: RenderInput): string {
 
     .ndp-empty { padding: ${px(40)}px; text-align: center; font-size: calc(${px(15)}px * var(--fs, 1)); color: ${soft(0.4)}; }
     .ndp-draft-flag { position: absolute; z-index: 5; top: ${px(16)}px; left: ${px(16)}px; padding: ${px(7)}px ${px(14)}px; background: rgba(20,20,20,0.74); color: #fff; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.08em; border-radius: ${px(4)}px; }
+
+    /* 편집 화면 전용 — 아직 블록이 없을 때 흰 화면 대신 보여 주는 안내 시트 */
+    .ndp-placeholder { min-height: ${px(980)}px; background: ${palette.background}; display: flex; flex-direction: column; }
+    .ndp-placeholder .ph-media { margin: 0; background: ${primary}; }
+    .ndp-placeholder .ph-media img { display: block; width: 100%; max-height: ${px(520)}px; object-fit: cover; }
+    .ndp-placeholder .ph-media .ndp-empty { padding: ${px(64)}px ${px(40)}px; color: rgba(255,255,255,0.82); background: ${primary}; }
+    .ndp-placeholder .ph-copy { flex: 1; padding: ${px(54)}px ${px(52)}px ${px(60)}px; text-align: center; }
+    .ndp-placeholder .ph-copy h1 { margin: ${px(14)}px 0 0; font-size: calc(${px(40)}px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; color: ${ink}; }
+    .ndp-placeholder .ph-copy p { margin: ${px(16)}px auto 0; max-width: ${px(620)}px; font-size: calc(${px(19)}px * var(--fs, 1)); line-height: 1.8; color: ${soft(0.62)}; }
+    .ndp-placeholder .ph-hint { display: inline-block; margin-top: ${px(30)}px; padding: ${px(14)}px ${px(22)}px; border: 1px dashed ${soft(0.24)}; border-radius: ${px(12)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.7; color: ${soft(0.72)}; background: #ffffff; }
   `;
 
-  const body = visibleBlocks.map((block) => renderBlock(block, input, px)).join("\n");
+  const placeholder = Boolean(input.editorMode) && visibleBlocks.length === 0 && !input.onlyBlockIds;
+  const body = placeholder
+    ? renderPreviewPlaceholder(input, px, input.blocks.length > 0)
+    : visibleBlocks.map((block) => renderBlock(block, input, px)).join("\n");
 
   return `<!doctype html>
 <html lang="ko">
@@ -234,6 +247,28 @@ ${body}
 ${input.editorMode ? EDITOR_SCRIPT : ""}
 </body>
 </html>`;
+}
+
+/**
+ * 아직 블록이 없는 프로젝트의 미리보기.
+ * 흰 화면 대신 상품 사진과 제목, 다음에 할 일을 보여 준다. 내보내기(editorMode=false)에는 쓰지 않는다.
+ */
+function renderPreviewPlaceholder(
+  input: RenderInput,
+  px: (value: number) => number,
+  hiddenOnly: boolean,
+): string {
+  const photo = input.photos.find((item) => item.role === "hero") ?? input.photos[0] ?? null;
+  const src = photo ? input.imageSrc(photo.id) : null;
+  return `<section class="ndp-placeholder" data-testid="preview-empty">
+${src ? `<figure class="ph-media">${imageTag(src, input.productTitle, "")}</figure>` : ""}
+<div class="ph-copy">
+<span class="kicker">PREVIEW</span>
+<h1>${escapeHtml(input.productTitle)}</h1>
+<p>${hiddenOnly ? "지금은 모든 블록이 숨김 상태입니다. ‘직접 편집’에서 다시 보이게 하면 이 미리보기에 바로 나타납니다." : "아직 상세페이지 내용이 없습니다. AI로 초안을 만들면 사진에 맞춘 착용컷·카피·스펙이 이 미리보기에 바로 나타납니다."}</p>
+<span class="ph-hint">✏️ 직접 편집 · ✨ AI 명령 · 📤 내보내기 — 화면 아래 버튼으로 이어서 작업하세요.</span>
+</div>
+</section>`;
 }
 
 /** 미리보기 안에서 문구를 클릭하면 편집기 패널의 해당 입력칸으로 연결한다. */

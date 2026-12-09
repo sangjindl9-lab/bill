@@ -111,6 +111,23 @@ export default function Editor({ projectId }: { projectId: string }) {
   const future = useRef<typeof history.current>([]);
   const previewWrap = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const previewObserver = useRef<ResizeObserver | null>(null);
+
+  /**
+   * 미리보기 본문 높이를 잰다.
+   * iframe 이 display:none 인 화면(모바일 패널·블록 화면)에서는 0 이 나오므로,
+   * 그런 값은 버리고 마지막으로 잰 높이를 지킨다. 본문(#ndp-page) 높이를 재서
+   * iframe 자기 화면 높이에 끌려가지 않게 한다.
+   */
+  const measurePreview = useCallback(() => {
+    const frame = iframeRef.current;
+    const doc = frame?.contentDocument;
+    if (!frame || !doc?.documentElement) return;
+    const page = doc.getElementById("ndp-page");
+    const height = page ? Math.round(page.getBoundingClientRect().height) : doc.documentElement.scrollHeight;
+    if (!Number.isFinite(height) || height < 80) return;
+    setPreviewHeight(height + 8);
+  }, []);
 
   const notify = useCallback((message: string, error = false) => {
     setToast({ message, error });
@@ -194,6 +211,19 @@ export default function Editor({ projectId }: { projectId: string }) {
     savedData.current[selectedBlock.id] = copy;
     setProposal(null);
   }, [selectedBlockId, selectedBlock?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 모바일에서 패널을 보는 동안 미리보기는 display:none 이라 높이를 잴 수 없다.
+  // 다시 미리보기로 돌아오면 높이를 다시 재고 맨 위부터 보여 준다.
+  useEffect(() => {
+    if (mobileView !== "preview") return;
+    const timer = window.setTimeout(() => {
+      measurePreview();
+      if (previewWrap.current) previewWrap.current.scrollTop = 0;
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [mobileView, previewKey, measurePreview]);
+
+  useEffect(() => () => previewObserver.current?.disconnect(), []);
 
   // 미리보기 배율 계산
   useEffect(() => {
@@ -809,6 +839,40 @@ export default function Editor({ projectId }: { projectId: string }) {
             </aside>
 
             <section className="preview-shell" ref={previewWrap} aria-label="상세페이지 미리보기">
+              <div className="preview-bar" data-testid="preview-toolbar">
+                <div className="preview-bar-top">
+                  <span className="preview-bar-title" data-testid="preview-title" title={bundle.project.title}>
+                    {bundle.project.title || "이름 없는 상품"}
+                  </span>
+                  <div className="preview-bar-actions">
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      onClick={() => openPanelTab("blocks")}
+                      data-testid="preview-edit-shortcut"
+                      title="미리보기에서 직접 편집 화면으로 이동"
+                    >
+                      ✏️ 수정
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-small btn-primary"
+                      onClick={() => openPanelTab("export")}
+                      data-testid="preview-export-shortcut"
+                      title="판매처 규격으로 내보내기"
+                    >
+                      📤 내보내기
+                    </button>
+                  </div>
+                </div>
+                {!bundle.blocks.some((block) => block.visible) && (
+                  <p className="preview-bar-note" data-testid="preview-empty-notice">
+                    {bundle.blocks.length > 0
+                      ? "모든 블록이 숨김 상태입니다. ✏️ 수정에서 다시 보이게 하세요."
+                      : "아직 상세페이지 내용이 없어 사진과 이름만 보여 주고 있어요. ✨ AI 명령 또는 ✏️ 수정으로 이어서 만드세요."}
+                  </p>
+                )}
+              </div>
               <div className="preview-scale" style={{ width: bundle.channel.width * scale, height: previewHeight * scale }}>
                 <iframe
                   ref={iframeRef}
@@ -824,9 +888,19 @@ export default function Editor({ projectId }: { projectId: string }) {
                     transformOrigin: "top left",
                   }}
                   onLoad={(event) => {
-                    const doc = event.currentTarget.contentDocument;
-                    if (doc?.documentElement) setPreviewHeight(doc.documentElement.scrollHeight + 8);
+                    const frame = event.currentTarget;
                     setFrameReady((value) => value + 1);
+                    // 사진·폰트가 늦게 붙어 높이가 바뀌므로 여러 번 다시 잰다.
+                    measurePreview();
+                    window.setTimeout(measurePreview, 300);
+                    window.setTimeout(measurePreview, 1200);
+                    previewObserver.current?.disconnect();
+                    const page = frame.contentDocument?.getElementById("ndp-page");
+                    if (page && typeof ResizeObserver !== "undefined") {
+                      const observer = new ResizeObserver(() => measurePreview());
+                      observer.observe(page);
+                      previewObserver.current = observer;
+                    }
                   }}
                 />
               </div>

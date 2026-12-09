@@ -68,6 +68,62 @@ describe("상세페이지 렌더러", () => {
     expect(html).toContain("select-block");
   });
 
+  it("블록이 없는 프로젝트의 편집 미리보기는 흰 화면 대신 사진·상품명·안내를 보여 준다", async () => {
+    const { project, repos } = await makeProject({ photos: 1, title: "생성 전 상품" });
+    const template = getTemplate(project.templateId);
+    const photos = repos.photos.list(project.id);
+    const html = renderDetailPageHtml({
+      productTitle: "생성 전 상품",
+      template,
+      channel: getChannelPreset(project.channelPresetId),
+      blocks: [],
+      photos,
+      facts: [],
+      brandKit: null,
+      imageSrc: (photoId) => `/photos/${photoId}`,
+      watermark: true,
+      editorMode: true,
+    });
+    expect(html).toContain('data-testid="preview-empty"');
+    expect(html).toContain("생성 전 상품");
+    expect(html).toContain("아직 상세페이지 내용이 없습니다");
+    expect(html).toContain(`/photos/${photos[0].id}`);
+
+    // 내보내기(편집 모드 아님)에는 안내 시트를 넣지 않는다.
+    const exported = renderDetailPageHtml({
+      productTitle: "생성 전 상품",
+      template,
+      channel: getChannelPreset(project.channelPresetId),
+      blocks: [],
+      photos,
+      facts: [],
+      brandKit: null,
+      imageSrc: () => null,
+      watermark: false,
+    });
+    expect(exported).not.toContain("preview-empty");
+    expect(exported).not.toContain("아직 상세페이지 내용이 없습니다");
+  });
+
+  it("모든 블록을 숨겼을 때는 숨김 상태를 안내한다", async () => {
+    const { project, repos } = await makeProject({ photos: 1, title: "숨김 상품" });
+    const template = getTemplate(project.templateId);
+    const hero = { ...createBlock("hero", template, 0), id: "b-hidden", visible: false } as AnyBlock;
+    const html = renderDetailPageHtml({
+      productTitle: "숨김 상품",
+      template,
+      channel: getChannelPreset(project.channelPresetId),
+      blocks: [hero],
+      photos: repos.photos.list(project.id),
+      facts: [],
+      brandKit: null,
+      imageSrc: () => null,
+      watermark: true,
+      editorMode: true,
+    });
+    expect(html).toContain("모든 블록이 숨김 상태");
+  });
+
   it("HTML 을 이스케이프해 스크립트를 실행하지 않는다", () => {
     expect(escapeHtml('<script>alert("x")</script>')).toBe(
       "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;",
