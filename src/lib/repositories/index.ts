@@ -40,6 +40,7 @@ export interface ProjectRepository {
   create(input: Omit<Project, "createdAt" | "updatedAt">): Project;
   get(id: string): Project | null;
   listByOwner(ownerKey: string): Project[];
+  reassignOwner(fromOwnerKey: string, toOwnerKey: string): number;
   update(
     id: string,
     patch: Partial<
@@ -317,6 +318,7 @@ export interface NotificationRepository {
   unreadCount(ownerKey: string): number;
   markRead(ownerKey: string, id: string): void;
   markAllRead(ownerKey: string): void;
+  reassignOwner(fromOwnerKey: string, toOwnerKey: string): number;
 }
 
 export interface WebhookRepository {
@@ -404,6 +406,12 @@ export class SqliteRepositories implements Repositories {
       (this.db
         .prepare("SELECT * FROM projects WHERE owner_key = ? ORDER BY updated_at DESC")
         .all(ownerKey) as Row[]).map(mapProject),
+    reassignOwner: (fromOwnerKey, toOwnerKey) => {
+      const result = this.db
+        .prepare("UPDATE projects SET owner_key = ?, updated_at = ? WHERE owner_key = ?")
+        .run(toOwnerKey, now(), fromOwnerKey);
+      return Number(result.changes);
+    },
     update: (id, patch) => {
       const fields: string[] = [];
       const values: unknown[] = [];
@@ -1172,6 +1180,12 @@ export class SqliteRepositories implements Repositories {
     },
     markAllRead: (ownerKey) => {
       this.db.prepare("UPDATE notifications SET read = 1 WHERE owner_key = ?").run(ownerKey);
+    },
+    reassignOwner: (fromOwnerKey, toOwnerKey) => {
+      const result = this.db
+        .prepare("UPDATE notifications SET owner_key = ? WHERE owner_key = ?")
+        .run(toOwnerKey, fromOwnerKey);
+      return Number(result.changes);
     },
   };
 

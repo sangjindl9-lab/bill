@@ -80,7 +80,7 @@ export function readActor(request: NextRequest | Request): Actor {
   const role = isTeamRole(headerRole) ? headerRole : isTeamRole(cookieRole) ? cookieRole : "admin";
   const headerName = request.headers.get("x-ndp-actor");
   const cookieName = cookies[ACTOR_COOKIE];
-  const name = (headerName || cookieName || DEFAULT_NAME[role]).slice(0, 60);
+  const name = (headerName || cookieName || (headerRole || cookieRole ? DEFAULT_NAME[role] : "소유자")).slice(0, 60);
   const owner = !headerRole && !cookieRole;
   return { role, name, owner };
 }

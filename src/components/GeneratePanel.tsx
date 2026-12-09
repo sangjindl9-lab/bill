@@ -206,8 +206,8 @@ export default function GeneratePanel({
 
         {availability && ready && (
           <p className="small muted" data-testid="generate-provider">
-            카피·분석 {availability.providerOrder.join(" → ") || "테스트 모드"} 자동 · 이미지 {availability.providerOrder.join(" → ") || "테스트 모드"} 자동 ·
-            월 예산 {availability.monthlyBudgetKrw.toLocaleString("ko-KR")}원
+            카피·분석 {availability.providerOrder.join(" → ") || "테스트 모드"} 자동 · 이미지{" "}
+            {availability.providerOrder.join(" → ") || "테스트 모드"} 자동
           </p>
         )}
 

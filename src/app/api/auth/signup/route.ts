@@ -4,6 +4,8 @@ import { fail, ok, readJson } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { bindOwnerCookie, clearAdminCookie, setUserCookie } from "@/lib/auth/cookies";
 import { publicUser, signup } from "@/lib/services/authService";
+import { claimGuestWork } from "@/lib/services/claimService";
+import { readOwner } from "@/lib/security/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +19,10 @@ const schema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = await readJson(request, schema);
-    const user = signup(repos(), { email: body.email, name: body.name ?? "", password: body.password });
+    const store = repos();
+    const guestOwnerKey = readOwner(request);
+    const user = signup(store, { email: body.email, name: body.name ?? "", password: body.password });
+    claimGuestWork(store, guestOwnerKey, user.ownerKey);
     const response = ok({ user: publicUser(user) }, { status: 201 });
     setUserCookie(response, request, user.id);
     bindOwnerCookie(response, request, user.ownerKey);

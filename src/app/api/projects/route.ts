@@ -2,10 +2,12 @@ import type { NextRequest } from "next/server";
 import { ZodError, z } from "zod";
 import { fail, ok, ownerFrom, withOwnerCookie } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { badRequest } from "@/lib/security/errors";
+import { badRequest, paymentRequired } from "@/lib/security/errors";
 import { readOwner } from "@/lib/security/session";
 import { createProject } from "@/lib/services/projectService";
 import { getStorage } from "@/lib/storage";
+import { currentUser } from "@/lib/auth/cookies";
+import { planOverview } from "@/lib/plans/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +41,20 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { ownerKey, shouldSetCookie } = ownerFrom(request);
+    const store = repos();
+    const { ownerKey: guestOwnerKey, shouldSetCookie } = ownerFrom(request);
+    // 로그인한 회원이면 항상 계정 소유자 키로 만든다(사용량·크레딧이 계정에 잡히도록).
+    const member = currentUser(store, request);
+    const ownerKey = member ? member.ownerKey : guestOwnerKey;
+
+    if (member) {
+      const usage = planOverview(store, member.ownerKey).usage;
+      if (usage.remaining <= 0) {
+        throw paymentRequired(
+          `이번 달 포함 건수(${usage.limit}건)를 모두 사용했습니다. 요금제를 올리거나 사용권을 충전하면 계속 만들 수 있습니다.`,
+        );
+      }
+    }
 
     let form: FormData;
     try {
@@ -68,7 +83,7 @@ export async function POST(request: NextRequest) {
       files.map(async (file) => ({ name: file.name, buffer: Buffer.from(await file.arrayBuffer()) })),
     );
 
-    const project = await createProject(repos(), getStorage(), {
+    const project = await createProject(store, getStorage(), {
       ownerKey,
       title: parsed.title ?? "",
       templateId: parsed.templateId,

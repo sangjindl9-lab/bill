@@ -127,7 +127,7 @@ export default function AppHeader() {
             <span aria-hidden="true">📖</span>
             <span className="guide-text">사용 설명서</span>
           </a>
-          <NotificationBell />
+          {user ? <NotificationBell /> : null}
           <a className="btn btn-primary header-cta" href="/new" data-testid="header-start">
             무료로 만들기
           </a>
