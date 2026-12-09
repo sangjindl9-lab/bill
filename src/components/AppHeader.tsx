@@ -187,6 +187,14 @@ export default function AppHeader() {
                 >
                   회원가입
                 </a>
+                <a
+                  className="btn menu-account-btn"
+                  href="/api/auth/google"
+                  onClick={() => setMenuOpen(false)}
+                  data-testid="mobile-google-login"
+                >
+                  Google로 계속하기
+                </a>
               </>
             )}
           </div>

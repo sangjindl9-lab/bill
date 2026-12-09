@@ -7,6 +7,16 @@ import type { PublicUser } from "@/lib/domain/users";
 
 type Mode = "login" | "signup";
 
+const OAUTH_ERROR: Record<string, string> = {
+  google_not_configured: "Google 로그인이 아직 설정되지 않았습니다. 이메일로 로그인해 주세요.",
+  google_cancelled: "Google 로그인을 취소했습니다.",
+  google_state_mismatch: "로그인 요청이 만료되었습니다. 다시 시도해 주세요.",
+  google_token_failed: "Google 인증을 확인하지 못했습니다. 다시 시도해 주세요.",
+  google_token_invalid: "Google 인증 정보가 올바르지 않습니다. 다시 시도해 주세요.",
+  google_email_unverified: "인증되지 않은 Google 이메일입니다. 다른 계정으로 시도해 주세요.",
+  google_login_failed: "Google 계정으로 로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+};
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
@@ -23,6 +33,8 @@ export default function LoginPage() {
     if (target && target.startsWith("/")) setNext(target);
     // 모바일 메뉴의 "회원가입"은 /login?mode=signup 으로 들어온다.
     if (params.get("mode") === "signup") setMode("signup");
+    const code = params.get("error");
+    if (code) setError(OAUTH_ERROR[code] ?? "Google 로그인을 끝내지 못했습니다. 다시 시도해 주세요.");
   }, []);
 
   async function submit() {
@@ -115,6 +127,20 @@ export default function LoginPage() {
           <button type="button" className="btn btn-primary btn-lg" onClick={submit} disabled={busy} data-testid="login-submit">
             {busy ? "처리 중…" : mode === "login" ? "로그인" : "가입하고 시작하기"}
           </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "4px 0" }}>
+            <span style={{ flex: 1, height: 1, background: "#e2e8f0" }} />
+            <span className="small muted">또는</span>
+            <span style={{ flex: 1, height: 1, background: "#e2e8f0" }} />
+          </div>
+          <a className="btn btn-lg google-login" href="/api/auth/google" data-testid="google-login">
+            <span aria-hidden="true" className="google-mark">
+              G
+            </span>
+            Google로 계속하기
+          </a>
+          <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
+            Google 계정으로 처음 오셨다면 그대로 회원가입됩니다. 이메일이 같으면 기존 계정으로 로그인합니다.
+          </p>
           <p className="small muted" style={{ textAlign: "center" }}>
             로그인하지 않아도 상세페이지를 만들 수 있습니다. 로그인하면 내 프로젝트와 크레딧이 계정에 묶입니다.
           </p>

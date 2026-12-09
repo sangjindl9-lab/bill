@@ -63,6 +63,44 @@ export function login(repos: Repositories, input: { email: string; password: str
   return { ...user, lastLoginAt: new Date().toISOString() };
 }
 
+/**
+ * Google 로그인 — 이메일이 같은 회원이 있으면 그 계정으로 로그인하고,
+ * 없으면 새 회원을 만든다(비밀번호는 임의값을 넣어 비밀번호 로그인으로는 열리지 않게 한다).
+ */
+export function loginWithGoogle(
+  repos: Repositories,
+  profile: { email: string; name?: string },
+): { user: User; created: boolean } {
+  const email = normalizeEmail(profile.email);
+  if (!EMAIL.test(email)) throw badRequest("Google 계정의 이메일을 확인하지 못했습니다.");
+  const now = new Date().toISOString();
+  const existing = repos.users.findByEmail(email);
+  if (existing) {
+    if (existing.status === "suspended") throw forbidden("정지된 계정입니다. 운영자에게 문의해 주세요.");
+    repos.users.update(existing.id, { lastLoginAt: now });
+    return { user: { ...existing, lastLoginAt: now }, created: false };
+  }
+
+  const user: User = {
+    id: randomUUID(),
+    email,
+    name: (profile.name ?? "").trim().slice(0, 40) || email.split("@")[0],
+    passwordHash: hashPassword(randomUUID()),
+    ownerKey: newOwnerKey(),
+    status: "active",
+    createdAt: now,
+    lastLoginAt: now,
+  };
+  repos.users.create(user);
+  repos.settings.set(`plan:${user.ownerKey}`, "free");
+  repos.settings.set(`signup-provider:${user.id}`, "google");
+  const { signupBonusProjects } = readOpsSettings(repos);
+  if (signupBonusProjects > 0) {
+    repos.settings.set(`credit-bonus:${user.ownerKey}`, String(signupBonusProjects));
+  }
+  return { user, created: true };
+}
+
 export function publicUser(user: User): PublicUser {
   return toPublicUser(user);
 }

@@ -5522,3 +5522,29 @@ button.chip:hover {
     padding: 14px 14px 44px;
   }
 }
+
+/* Google 로그인 버튼 — 흰 바탕에 G 마크 */
+.google-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid #dadce0;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.google-login:hover { background: #f8fafc; }
+.google-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #4285f4;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}

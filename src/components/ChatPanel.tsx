@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/client/api";
 import { BLOCK_LABEL, type ProjectBundle } from "@/lib/domain/types";
 
@@ -71,6 +71,15 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
   const [errorText, setErrorText] = useState<string | null>(null);
   const [last, setLast] = useState<CommandResponse | null>(null);
   const [log, setLog] = useState<{ text: string; changes: CommandChange[] }[]>([]);
+  // 결과·안내는 패널 아래쪽에 생기므로, 실행이 끝나면 그 자리로 스크롤해 준다.
+  const resultRef = useRef<HTMLDivElement | null>(null);
+  const noopRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!last && !errorText) return;
+    const target = noopRef.current ?? resultRef.current;
+    target?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [last, errorText]);
 
   useEffect(() => {
     if (!busy) {
@@ -221,14 +230,14 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
       )}
 
       {errorText && !busy && (
-        <div className="notice notice-warn small" data-testid="chat-noop" role="status">
+        <div className="notice notice-warn small" data-testid="chat-noop" role="status" ref={noopRef}>
           {errorText}
           {last?.suggestions?.length ? " 아래 템플릿 후보를 눌러 보세요." : ""}
         </div>
       )}
 
       {last && !busy && (
-        <div className="stack" data-testid="chat-result" style={{ gap: 8 }}>
+        <div className="stack" data-testid="chat-result" style={{ gap: 8 }} ref={resultRef}>
           <div className="notice notice-info small">
             <strong>적용 완료</strong> · 변경 {last.changes.length}곳
             <div style={{ marginTop: 4 }}>{last.message}</div>

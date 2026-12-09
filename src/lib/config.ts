@@ -63,6 +63,11 @@ export const config = {
   translateEndpoint: process.env.NDP_TRANSLATE_ENDPOINT || "",
   translateKey: process.env.NDP_TRANSLATE_API_KEY || "",
 
+  /** ── Google 로그인(OAuth 2.0) ── */
+  // 클라이언트 ID·시크릿은 Railway 환경변수로만 둔다(공개 저장소).
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+  googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
+
   /** ── 관리자 · 회원 세션 ── */
   // 관리자 비밀번호는 환경변수(ADMIN_PW)로만 둔다. 값이 없으면 관리자 로그인은 닫힌다(코드에 기본 비밀번호를 두지 않는다).
   adminId: (process.env.ADMIN_ID || "admin").trim(),
@@ -74,6 +79,11 @@ export const config = {
       ? randomBytes(32).toString("hex")
       : "ndp-dev-secret-change-in-production"),
 };
+
+/** Google 로그인이 설정돼 있는지 (버튼 노출·라우트 안내에 쓴다) */
+export function hasGoogleLogin(): boolean {
+  return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+}
 
 export function hasAnthropicKey(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
