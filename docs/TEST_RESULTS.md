@@ -206,7 +206,7 @@
 | 항목 | 결과 |
 | --- | --- |
 | `GET /api/auth/send-code` | `{"required":true,"from":"누구나 상세 페이지 <lee@ieumerp.kr>","cooldownSec":60,"ttlSec":600}` — RESEND 실동작 |
-| `X-Real-IP` 위조 | 서로 다른 `X-Real-IP`(45.33.11.1~12)·`X-Forwarded-For` 로 가입 12회 → 10번째에 429 `too_many_signups`. 위조 헤더는 Railway 엣지가 실제 IP로 덮어써 한 IP 버킿로 카운트됨(IP 위조로 체험 판정 우회 불가). 이전 빌드에서도 동일 재현 |
+| `X-Real-IP` 위조 | 서로 다른 `X-Real-IP`(45.33.11.1~12)·`X-Forwarded-For` 로 가입 12회 → 10번째에 429 `too_many_signups`. 위조 헤더는 Railway 엣지가 실제 IP로 덮어써 한 IP 버킷으로 카운트됨(IP 위조로 체험 판정 우회 불가). 이전 빌드에서도 동일 재현 |
 | 무료 계정 일괄 제작 | `/batch` 에서 CSV·사진 업로드 후 "일괄 작업 만들기" → "일괄 제작(대량 AI 생성)은 유료 요금제에서만 쓸 수 있습니다…" 표시(402 `batch_requires_paid_plan`) |
 | 무료 계정 사용량 표시 | 작업실·헤더가 "무료 체험 플랜 · 이번 달 1건 중 1건 사용 · 남은 0건" — 누적 카운터 기준 표시 확인 |
 | 무료 미리보기 워터마크 | 기존 프로젝트의 AI 차량 장착컷 미리보기에 `누구나 상세 페이지 · 무료 체험` 대각선 타일 합성 확인(업로드 원본 사진에는 없음). 컨테이너 안 한글 폰트 렌더 정상. 스크린샷 `browser/live-free-trial-editor-2026-12-10-052656.png` |
