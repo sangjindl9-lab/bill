@@ -124,11 +124,11 @@ export default function AdminDashboard({
             labels={aiLabels}
             values={aiCosts}
             ariaLabel="최근 14일 AI 호출 원가 추이 선 차트"
-            color="#b9832f"
+            color="#4f46e5"
             emptyText="최근 14일 동안 AI 호출이 없었습니다."
           />
           <div className="chart-legend">
-            <span><i style={{ background: "#b9832f" }} /> 추정 원가(원)</span>
+            <span><i style={{ background: "#4f46e5" }} /> 추정 원가(원)</span>
             <span className="muted">호출 {num(dashboard.aiDaily.reduce((sum, point) => sum + point.calls, 0))}건</span>
           </div>
         </section>

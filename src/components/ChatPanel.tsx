@@ -216,7 +216,7 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
             <ul className="small" style={{ margin: 0, paddingLeft: 18 }} data-testid="chat-change-list">
               {last.changes.map((change, index) => (
                 <li key={`${change.kind}-${change.blockId ?? "all"}-${index}`}>
-                  <strong style={{ color: "#12a150" }}>{KIND_LABEL[change.kind]}</strong> · {change.label} — {change.detail}
+                  <strong style={{ color: "#2563eb" }}>{KIND_LABEL[change.kind]}</strong> · {change.label} — {change.detail}
                 </li>
               ))}
             </ul>

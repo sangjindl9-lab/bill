@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
-        <meta name="theme-color" content="#0f5744" />
+        <meta name="theme-color" content="#2563eb" />
       </head>
       <body>
         <OpsNotice />

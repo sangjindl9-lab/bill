@@ -59,7 +59,7 @@ export function GroupedBarChart({
   const group = labels.length > 0 ? plotW / labels.length : plotW;
   const barW = Math.max(3, (group * 0.64) / Math.max(1, series.length));
   const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const gridColor = "#e8e3d9";
+  const gridColor = "#e2e8f0";
 
   return (
     <svg
@@ -75,7 +75,7 @@ export function GroupedBarChart({
         return (
           <g key={tick}>
             <line x1={padding.left} y1={y} x2={width - padding.right} y2={y} stroke={gridColor} strokeWidth={1} />
-            <text x={padding.left - 8} y={y + 4} textAnchor="end" fontSize={11} fill="#6b665c">
+            <text x={padding.left - 8} y={y + 4} textAnchor="end" fontSize={11} fill="#64748b">
               {format(Math.round(max * tick))}
             </text>
           </g>
@@ -105,7 +105,7 @@ export function GroupedBarChart({
               );
             })}
             {(labels.length <= 8 || index % 2 === 0) && (
-              <text x={groupX} y={height - 8} textAnchor="middle" fontSize={11} fill="#6b665c">
+              <text x={groupX} y={height - 8} textAnchor="middle" fontSize={11} fill="#64748b">
                 {label.slice(5)}
               </text>
             )}
@@ -158,8 +158,8 @@ export function AreaLineChart({
         const y = padding.top + plotH * (1 - tick);
         return (
           <g key={tick}>
-            <line x1={padding.left} y1={y} x2={width - padding.right} y2={y} stroke="#e8e3d9" strokeWidth={1} />
-            <text x={padding.left - 8} y={y + 4} textAnchor="end" fontSize={11} fill="#6b665c">
+            <line x1={padding.left} y1={y} x2={width - padding.right} y2={y} stroke="#e2e8f0" strokeWidth={1} />
+            <text x={padding.left - 8} y={y + 4} textAnchor="end" fontSize={11} fill="#64748b">
               {format(Math.round(max * tick))}
             </text>
           </g>
@@ -173,7 +173,7 @@ export function AreaLineChart({
             <title>{`${labels[index]} · ${format(point.value)}`}</title>
           </circle>
           {(labels.length <= 8 || index % 2 === 0) && (
-            <text x={point.x} y={height - 8} textAnchor="middle" fontSize={11} fill="#6b665c">
+            <text x={point.x} y={height - 8} textAnchor="middle" fontSize={11} fill="#64748b">
               {labels[index].slice(5)}
             </text>
           )}

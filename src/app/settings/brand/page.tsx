@@ -208,7 +208,7 @@ export default function BrandKitPage() {
                 <img
                   src={`/api/brand-kits/${selected.id}/logo`}
                   alt="브랜드 로고"
-                  style={{ maxHeight: 60, objectFit: "contain", border: "1px solid #ded9cf", borderRadius: 8, padding: 6 }}
+                  style={{ maxHeight: 60, objectFit: "contain", border: "1px solid #e2e8f0", borderRadius: 8, padding: 6 }}
                 />
               )}
               <input

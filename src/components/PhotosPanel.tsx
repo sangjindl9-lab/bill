@@ -26,8 +26,8 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
   const [derivativeId, setDerivativeId] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
   const [stagedMode, setStagedMode] = useState<"remove_bg" | "studio_solid" | "studio_gradient">("studio_solid");
-  const [stagedColor, setStagedColor] = useState("#f4f1ea");
-  const [stagedGradientTo, setStagedGradientTo] = useState("#dcd5c7");
+  const [stagedColor, setStagedColor] = useState("#f8fafc");
+  const [stagedGradientTo, setStagedGradientTo] = useState("#e2e8f0");
   const [stagedPadding, setStagedPadding] = useState(8);
   const [stagedShadow, setStagedShadow] = useState(true);
   const [stagedProvider, setStagedProvider] = useState("local_sharp");
@@ -200,7 +200,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
             type="button"
             key={item.id}
             className={`thumb ${item.id === photo?.id ? "" : ""}`}
-            style={{ padding: 0, cursor: "pointer", textAlign: "left", borderColor: item.id === photo?.id ? "#1f4d3f" : undefined }}
+            style={{ padding: 0, cursor: "pointer", textAlign: "left", borderColor: item.id === photo?.id ? "#2563eb" : undefined }}
             onClick={() => {
               setSelectedPhotoId(item.id);
               setDerivativeId(null);
@@ -450,7 +450,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
               <img
                 src={`/api/projects/${projectId}/files/photos/${photo.id}`}
                 alt="원본"
-                style={{ width: "100%", borderRadius: 8, border: "1px solid #ded9cf" }}
+                style={{ width: "100%", borderRadius: 8, border: "1px solid #e2e8f0" }}
               />
               <figcaption className="small muted">원본 (변경되지 않음)</figcaption>
             </figure>
@@ -460,7 +460,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
                 <img
                   src={`/api/projects/${projectId}/files/photos/${photo.id}?derivative=${activeDerivative.id}`}
                   alt="파생본"
-                  style={{ width: "100%", borderRadius: 8, border: "1px solid #ded9cf" }}
+                  style={{ width: "100%", borderRadius: 8, border: "1px solid #e2e8f0" }}
                   data-testid="derivative-preview"
                 />
                 <figcaption className="small muted">

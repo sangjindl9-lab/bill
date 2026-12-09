@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>showcase-fashion 상세페이지 | 누구나 상세 페이지</title>
+<style>
+    @page { margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #efedea; }
+    body {
+      font-family: 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      color: #1b1b1b;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      word-break: keep-all;
+    }
+    img { max-width: 100%; }
+    .ndp-page { width: 848px; margin: 0 auto; background: #ffffff; position: relative; overflow: hidden; }
+    .ndp-block { position: relative; overflow: hidden; }
+    .ndp-block h1, .ndp-block h2, .ndp-block h3, .ndp-block p { margin: 0; }
+
+    /* 공통 타이포 */
+    .kicker { display: block; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.28em; font-weight: 700; color: #a87c4f; text-transform: uppercase; }
+    .section-head { padding: 0 56px; margin-bottom: 34px; }
+    .section-head h2 { margin-top: 12px; font-size: calc(34px * var(--fs, 1)); line-height: 1.32; letter-spacing: -0.03em; font-weight: 800; }
+    .section-head p { margin-top: 12px; font-size: calc(17px * var(--fs, 1)); line-height: 1.7; color: rgba(27,27,27, 0.62); }
+
+    /* 1. 표지 */
+    .ndp-hero { padding: 0; }
+    .hero-media { position: relative; width: 100%; background: #191919; }
+    .hero-media img { display: block; width: 100%; height: auto; }
+    .hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.72) 100%); }
+    .hero-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 56px 52px 52px; color: #fff; }
+    .hero-copy .badge { display: inline-block; margin-bottom: 18px; padding: 8px 16px; border: 1px solid rgba(255,255,255,0.7); border-radius: 999px; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.12em; font-weight: 600; }
+    .hero-copy h1 { font-size: calc(46px * var(--fs, 1)); line-height: 1.24; letter-spacing: -0.035em; font-weight: 800; text-shadow: 0 2px 24px rgba(0,0,0,0.25); }
+    .hero-copy p { margin-top: 16px; font-size: calc(19px * var(--fs, 1)); line-height: 1.62; color: rgba(255,255,255,0.9); }
+    .hero-plain { padding: 92px 52px 72px; background: #191919; color: #fff; }
+    .hero-plain h1 { font-size: calc(42px * var(--fs, 1)); line-height: 1.28; letter-spacing: -0.03em; font-weight: 800; }
+    .hero-plain p { margin-top: 18px; font-size: calc(19px * var(--fs, 1)); line-height: 1.65; color: rgba(255,255,255,0.85); }
+    .hero-scroll { padding: 22px 0; text-align: center; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.3em; color: rgba(27,27,27, 0.38); background: #ffffff; }
+
+    /* 2. 후킹·공감 */
+    .ndp-hook { padding: 84px 56px; background: #f7f5f1; text-align: center; }
+    .ndp-hook .eyebrow { font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.34em; font-weight: 700; color: #a87c4f; }
+    .ndp-hook h2 { margin: 20px auto 0; max-width: 640px; font-size: calc(38px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; }
+    .ndp-hook .lead { margin: 22px auto 0; max-width: 620px; font-size: calc(18px * var(--fs, 1)); line-height: 1.78; color: rgba(27,27,27, 0.66); white-space: pre-line; }
+    .hook-list { list-style: none; margin: 36px auto 0; padding: 0; max-width: 600px; text-align: left; }
+    .hook-list li { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-top: 1px solid rgba(27,27,27, 0.09); font-size: calc(17px * var(--fs, 1)); line-height: 1.6; font-weight: 500; }
+    .hook-list li:last-child { border-bottom: 1px solid rgba(27,27,27, 0.09); }
+    .hook-list .dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 9px; border-radius: 50%; background: #a87c4f; }
+    .hook-detail { margin: 44px auto 0; padding-top: 34px; max-width: 620px; border-top: 1px solid rgba(27,27,27, 0.1); text-align: left; }
+    .hook-detail h3 { font-size: calc(15px * var(--fs, 1)); font-weight: 700; letter-spacing: 0.06em; color: #191919; margin-bottom: 14px; }
+    .hook-detail p { font-size: calc(16px * var(--fs, 1)); line-height: 1.85; color: rgba(27,27,27, 0.68); white-space: pre-line; }
+
+    /* 3. 특장점 (사진 + 카피 교차) */
+    .ndp-points { padding: 84px 0 40px; background: #ffffff; }
+    .point-row { display: flex; align-items: stretch; gap: 0; margin-bottom: 56px; page-break-inside: avoid; break-inside: avoid; }
+    .point-row.reverse { flex-direction: row-reverse; }
+    .point-row figure { flex: 0 0 52%; margin: 0; min-width: 0; background: #f7f5f1; }
+    .point-row figure img { display: block; width: 100%; height: 100%; object-fit: cover; aspect-ratio: 4 / 5; }
+    .point-row .point-copy { flex: 1 1 48%; min-width: 0; padding: 40px 40px 20px 32px; display: flex; flex-direction: column; justify-content: center; }
+    .point-row.reverse .point-copy { padding: 40px 32px 20px 40px; }
+    .point-copy .tag { font-size: calc(11px * var(--fs, 1)); letter-spacing: 0.26em; font-weight: 700; color: #a87c4f; }
+    .point-copy h3 { margin-top: 14px; font-size: calc(26px * var(--fs, 1)); line-height: 1.36; letter-spacing: -0.025em; font-weight: 800; }
+    .point-copy p { margin-top: 14px; font-size: calc(16px * var(--fs, 1)); line-height: 1.76; color: rgba(27,27,27, 0.64); white-space: pre-line; }
+    .point-text-only { padding: 26px 56px; border-top: 1px solid rgba(27,27,27, 0.08); }
+
+    /* 4. 화보 (착용·연출 컷) */
+    .ndp-gallery { padding: 76px 0 60px; background: #f7f5f1; }
+    .shot { margin: 0 0 18px; page-break-inside: avoid; break-inside: avoid; position: relative; }
+    .shot img { display: block; width: 100%; height: auto; }
+    .shot figcaption { position: absolute; left: 22px; bottom: 22px; padding: 7px 14px; background: rgba(255,255,255,0.92); border-radius: 999px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; letter-spacing: 0.04em; color: rgba(0,0,0,0.7); }
+    .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .shot-grid .shot { margin: 0; }
+    .shot-grid .shot img { aspect-ratio: 1 / 1; object-fit: cover; }
+    .shot-grid .shot figcaption { left: 12px; bottom: 12px; font-size: calc(11px * var(--fs, 1)); }
+
+    /* 4-2. 고정 배너 (이벤트·공지·브랜드 이미지) — 페이지 폭에 꽉 차게 */
+    .ndp-banner { padding: 0; background: #ffffff; }
+    .ndp-banner figure { margin: 0; }
+    .ndp-banner img { display: block; width: 100%; height: auto; }
+    .ndp-banner a { display: block; }
+
+    /* 5. 사용법 */
+    .ndp-usage { padding: 84px 56px; background: #ffffff; }
+    .step-list { list-style: none; margin: 0; padding: 0; }
+    .step-list li { display: flex; gap: 20px; padding: 22px 0; border-top: 1px solid rgba(27,27,27, 0.09); }
+    .step-list li:last-child { border-bottom: 1px solid rgba(27,27,27, 0.09); }
+    .step-list .num { flex: 0 0 auto; font-size: calc(22px * var(--fs, 1)); font-weight: 800; color: #a87c4f; letter-spacing: -0.02em; width: 34px; }
+    .step-list .text { font-size: calc(17px * var(--fs, 1)); line-height: 1.72; color: rgba(27,27,27, 0.78); }
+    .styling-quote { margin-top: 34px; padding: 26px 28px; border-left: 4px solid #a87c4f; background: #f7f5f1; font-size: calc(16px * var(--fs, 1)); line-height: 1.78; color: rgba(27,27,27, 0.7); }
+
+    /* 6. 스펙 표 */
+    .ndp-spec { padding: 84px 56px; background: #f7f5f1; }
+    .spec-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .spec-table th, .spec-table td { padding: 18px 0; border-bottom: 1px solid rgba(27,27,27, 0.1); font-size: calc(16px * var(--fs, 1)); line-height: 1.6; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    .spec-table th { width: 34%; padding-right: 16px; font-weight: 600; color: rgba(27,27,27, 0.52); }
+    .spec-table td { color: rgba(27,27,27, 0.86); font-weight: 500; }
+
+    /* 7. 구성품·주의 */
+    .ndp-components { padding: 84px 56px; background: #ffffff; }
+    .check-list { list-style: none; margin: 0 0 30px; padding: 0; }
+    .check-list li { position: relative; padding: 10px 0 10px 30px; font-size: calc(17px * var(--fs, 1)); line-height: 1.65; }
+    .check-list li::before { content: ""; position: absolute; left: 0; top: 18px; width: 11px; height: 6px; border-left: 2px solid #191919; border-bottom: 2px solid #191919; transform: rotate(-45deg); }
+    .caution-box { padding: 24px 26px; background: #fff8ec; border: 1px solid #f0ddbd; border-radius: 6px; }
+    .caution-box h3 { font-size: calc(14px * var(--fs, 1)); letter-spacing: 0.14em; font-weight: 700; color: #9a6b22; margin-bottom: 12px; }
+    .caution-box p { font-size: calc(15px * var(--fs, 1)); line-height: 1.72; color: rgba(27,27,27, 0.68); }
+    .caution-box p + p { margin-top: 8px; }
+
+    /* 8. FAQ */
+    .ndp-faq { padding: 84px 56px; background: #f7f5f1; }
+    .qa { padding: 24px 0; border-top: 1px solid rgba(27,27,27, 0.1); page-break-inside: avoid; break-inside: avoid; }
+    .qa:last-of-type { border-bottom: 1px solid rgba(27,27,27, 0.1); }
+    .qa .q { display: flex; gap: 12px; font-size: calc(18px * var(--fs, 1)); font-weight: 700; line-height: 1.55; letter-spacing: -0.01em; }
+    .qa .q .mark { color: #a87c4f; font-weight: 800; }
+    .qa .a { margin-top: 10px; padding-left: 30px; font-size: calc(16px * var(--fs, 1)); line-height: 1.76; color: rgba(27,27,27, 0.66); white-space: pre-line; }
+    .notice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+    .notice-card { padding: 22px; border-radius: 6px; background: #ffffff; border: 1px solid rgba(27,27,27, 0.07); }
+    .notice-card strong { display: block; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.1em; color: #191919; margin-bottom: 10px; }
+    .notice-card p { font-size: calc(14px * var(--fs, 1)); line-height: 1.68; color: rgba(27,27,27, 0.62); }
+
+    /* 편집 화면에서만 쓰는 클릭 안내 (내보내기 HTML 에는 들어가지 않는다) */
+    .ndp-editor [data-block-id] { cursor: pointer; }
+    .ndp-editor [data-ndp-field] { cursor: text; }
+    .ndp-editor [data-block-id]:hover { outline: 2px dashed rgba(20, 130, 90, 0.45); outline-offset: -2px; }
+    .ndp-editor [data-ndp-field]:hover { outline: 2px solid #12a150; outline-offset: 2px; background: rgba(18, 161, 80, 0.06); }
+    .ndp-editor .ndp-selected { outline: 3px solid #12a150; outline-offset: -3px; }
+
+    /* 대표 이미지 카드형 배치 (표지 스타일에서 고른다) */
+    .hero-card-media { margin: 0 40px; overflow: hidden; background: rgba(27,27,27, 0.05); }
+    .hero-card-media img { display: block; width: 100%; height: auto; }
+    .hero-card-copy { padding: 34px 52px 0; }
+    .hero-card-copy .badge { display: inline-block; margin-bottom: 14px; padding: 7px 14px; border: 1px solid rgba(27,27,27, 0.3); border-radius: 999px; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.12em; font-weight: 600; color: #a87c4f; }
+    .hero-card-copy h1 { font-size: calc(40px * var(--fs, 1)); line-height: 1.26; letter-spacing: -0.03em; font-weight: 800; }
+    .hero-card-copy p { margin-top: 14px; font-size: calc(18px * var(--fs, 1)); line-height: 1.66; color: rgba(27,27,27, 0.7); }
+
+    /* 어두운 팔레트 보정 — 흰 카드를 어두운 톤에 맞춘다 */
+    .ndp-dark .hero-scroll { background: transparent; color: rgba(27,27,27, 0.4); }
+    .ndp-dark .notice-card { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14); }
+    .ndp-dark .caution-box { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.18); }
+
+    .ndp-empty { padding: 40px; text-align: center; font-size: calc(15px * var(--fs, 1)); color: rgba(27,27,27, 0.4); }
+    .ndp-draft-flag { position: absolute; z-index: 5; top: 16px; left: 16px; padding: 7px 14px; background: rgba(20,20,20,0.74); color: #fff; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.08em; border-radius: 4px; }
+
+    /* 편집 화면 전용 — 아직 블록이 없을 때 흰 화면 대신 보여 주는 안내 시트 */
+    .ndp-placeholder { min-height: 980px; background: #f7f5f1; display: flex; flex-direction: column; }
+    .ndp-placeholder .ph-media { margin: 0; background: #191919; }
+    .ndp-placeholder .ph-media img { display: block; width: 100%; max-height: 520px; object-fit: cover; }
+    .ndp-placeholder .ph-media .ndp-empty { padding: 64px 40px; color: rgba(255,255,255,0.82); background: #191919; }
+    .ndp-placeholder .ph-copy { flex: 1; padding: 54px 52px 60px; text-align: center; }
+    .ndp-placeholder .ph-copy h1 { margin: 14px 0 0; font-size: calc(40px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; color: #1b1b1b; }
+    .ndp-placeholder .ph-copy p { margin: 16px auto 0; max-width: 620px; font-size: calc(19px * var(--fs, 1)); line-height: 1.8; color: rgba(27,27,27, 0.62); }
+    .ndp-placeholder .ph-hint { display: inline-block; margin-top: 30px; padding: 14px 22px; border: 1px dashed rgba(27,27,27, 0.24); border-radius: 12px; font-size: calc(16px * var(--fs, 1)); line-height: 1.7; color: rgba(27,27,27, 0.72); background: #ffffff; }
+  </style>
+</head>
+<body>
+<div class="ndp-page" id="ndp-page">
+<div class="ndp-draft-flag">초안 · 판매 전 검수</div>
+<section class="ndp-block ndp-hero" data-block-id="d0355d64-9589-41f7-9a93-2e2d170789c6" data-block-type="hero" style="background:#f7f5f1;color:#1b1b1b;--fs:1;padding-top:0;padding-bottom:0;text-align:left">
+<div class="hero-media">
+        <div style="border-radius:0px;overflow:hidden"><img src="images/photo-482eb5fb-cf01-4b59-9913-7250fa9915d7.jpg" alt="출근길부터 주말 데이트까지 함께하는 가방" /></div>
+        <div class="hero-shade"></div>
+        <div class="hero-copy">
+          <span class="badge">DAILY BAG</span>
+          <h1>출근길부터 주말 데이트까지 함께하는 가방</h1>
+          <p>군더더기 없는 미니멀한 디자인으로 어떤 옷에도 자연스럽게 어울립니다.</p>
+        </div>
+      </div>
+      <div class="hero-scroll">SCROLL</div>
+</section>
+<section class="ndp-block ndp-hook" data-block-id="1196a3e6-998f-44d8-b002-0b1b648c97db" data-block-type="hook" style="background:#ffffff;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="eyebrow">EVERYDAY MOMENT</div>
+        <h2>매일 들고 나갈 가방을 찾고 계셨나요</h2>
+        <p class="lead">아침마다 어떤 가방을 들지 고민하고 계시나요. 옷장은 가득하지만 막상 손이 가는 가방은 정해져 있습니다. 과하지 않으면서도 세련된 인상을 주는 가방이 필요할 때입니다.</p>
+        <ul class="hook-list"><li><span class="dot"></span><span>출근길 오피스룩에 깔끔하게 매치되는 디자인</span></li><li><span class="dot"></span><span>주말 외출 시 가볍게 어깨에 메는 편안함</span></li><li><span class="dot"></span><span>카페 테이블 위에 올려두어도 눈길을 끄는 분위기</span></li></ul><div class="hook-detail"><h3>이 가방 하나로 하루가 달라집니다</h3><p>매끄러운 가죽 질감과 은은하게 빛나는 골드 컬러 금속 장식이 어우러져 고급스러운 분위기를 자아냅니다. 곡선형 플랩 디자인으로 부드러운 실루엣을 살렸으며, 군더더기 없는 깔끔한 마감 처리가 돋보입니다. 조절 가능한 숄더 스트랩으로 그날의 옷차림에 맞추어 길이를 바꾸어 들 수 있습니다. 가볍게 걸쳐 메는 것만으로도 전체적인 차림에 완성도를 더해줍니다.</p></div>
+</section>
+<section class="ndp-block ndp-gallery" data-block-id="7f56482b-6584-42d2-90b2-8c041a59a577" data-block-type="gallery" style="background:#f7f5f1;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">LOOKBOOK</span><h2>착용·연출 컷</h2></div><figure class="shot">
+          <img src="images/photo-482eb5fb-cf01-4b59-9913-7250fa9915d7.jpg" alt="AI 메인 착용컷" />
+          <figcaption>AI 메인 착용컷</figcaption>
+        </figure><figure class="shot">
+          <img src="images/photo-3229af2f-0461-49a3-aae6-83e98d2a2cf2.jpg" alt="AI 코디 연출컷" />
+          <figcaption>AI 코디 연출컷</figcaption>
+        </figure><div class="shot-grid"><figure class="shot">
+          <img src="images/photo-4aeeacc4-ee69-483f-b36b-af59d261f24b.jpg" alt="AI 소재·디테일컷" />
+          <figcaption>AI 소재·디테일컷</figcaption>
+        </figure><figure class="shot">
+          <img src="images/photo-f9274eef-4bba-404a-9d14-9a28fe33dfbd.jpg" alt="상품 원본 사진" />
+          <figcaption>상품 원본 사진</figcaption>
+        </figure></div>
+</section>
+<section class="ndp-block ndp-points" data-block-id="7318dda8-da6f-4744-8b3f-06d522a4ee3f" data-block-type="points" style="background:#ffffff;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">POINT</span><h2>소재와 디테일</h2></div><div class="point-row "><figure><img src="images/photo-4aeeacc4-ee69-483f-b36b-af59d261f24b.jpg" alt="매끄러운 가죽 소재" /></figure><div class="point-copy">
+            <span class="tag">MATERIAL</span>
+            <h3>매끄러운 가죽 소재</h3>
+            <p>손끝에 닿는 촉감이 부드러우며 은은한 광택감이 고급스러움을 더합니다.</p>
+          </div></div><div class="point-row reverse"><figure><img src="images/photo-3229af2f-0461-49a3-aae6-83e98d2a2cf2.jpg" alt="골드 메탈 포인트" /></figure><div class="point-copy">
+            <span class="tag">DETAIL</span>
+            <h3>골드 메탈 포인트</h3>
+            <p>잠금장치와 연결 고리에 더해진 골드 컬러가 전체적인 디자인의 완성도를 높여줍니다.</p>
+          </div></div><div class="point-row "><figure><img src="images/photo-482eb5fb-cf01-4b59-9913-7250fa9915d7.jpg" alt="유연한 스타일링" /></figure><div class="point-copy">
+            <span class="tag">DAILY</span>
+            <h3>유연한 스타일링</h3>
+            <p>스트랩 길이를 조절하여 숄더백이나 크로스백으로 자유롭게 연출할 수 있습니다.</p>
+          </div></div>
+</section>
+<section class="ndp-block ndp-spec" data-block-id="a300a74a-ed36-4a6c-b0ec-29881c0dd877" data-block-type="spec" style="background:#f7f5f1;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">DETAIL</span><h2>상품 정보</h2></div><table class="spec-table"><tbody><tr><th scope="row">상품명</th><td>모던 클래식 블랙 가죽 숄더백 크로스백 데일리 가방</td></tr><tr><th scope="row">카테고리</th><td>패션잡화 &gt; 가방 &gt; 숄더백</td></tr><tr><th scope="row">색상</th><td>블랙, 골드</td></tr><tr><th scope="row">소재(사진 기준)</th><td>겉보기 가죽, 금속</td></tr><tr><th scope="row">사이즈(사진 기준)</th><td>미디엄 사이즈의 데일리 숄더백</td></tr><tr><th scope="row">디테일</th><td>골드 컬러 금속 잠금장치 · 조절 가능한 숄더 스트랩 · 곡선형 플랩 디자인</td></tr></tbody></table>
+</section>
+<section class="ndp-block ndp-usage" data-block-id="4a4c6a7f-b5bb-4b8e-bcd3-163991a8ae39" data-block-type="usage" style="background:#ffffff;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">HOW TO</span><h2>착용 및 관리 안내</h2></div><ol class="step-list"><li><span class="num">01</span><span class="text">스트랩 길이를 본인의 체형과 착용 스타일에 맞게 조절합니다.</span></li><li><span class="num">02</span><span class="text">어깨에 메거나 크로스로 자연스럽게 착용하여 외출합니다.</span></li><li><span class="num">03</span><span class="text">사용 후에는 부드러운 천으로 표면을 가볍게 닦아줍니다.</span></li><li><span class="num">04</span><span class="text">습기와 직사광선을 피해 통풍이 잘 되는 곳에 보관합니다.</span></li></ol><div class="styling-quote">코디네이션 가이드 · 단정한 재킷과 슬랙스에 매치하면 세련된 오피스룩이 완성됩니다. 주말에는 편안한 니트나 원피스에 가볍게 크로스로 메어 데일리한 무드를 연출해 보세요. 블랙과 골드의 조화가 어떤 옷차림에도 자연스럽게 녹아듭니다.</div>
+</section>
+<section class="ndp-block ndp-components" data-block-id="b6f62a6e-6a9b-4e34-9da8-192bc806e87c" data-block-type="components" style="background:#f7f5f1;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">WHAT'S IN</span><h2>구성품과 주의사항</h2></div><div class="caution-box"><h3>CHECK POINT</h3><p>날카로운 물건에 긁히지 않도록 주의하세요.</p><p>습기와 직사광선을 피해 보관하세요.</p></div>
+</section>
+<section class="ndp-block ndp-faq" data-block-id="75e96df2-5880-40da-aef2-0bdb67f0e76e" data-block-type="faq" style="background:#ffffff;color:#1b1b1b;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">Q&amp;A</span><h2>자주 묻는 질문</h2></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>스트랩 길이를 조절할 수 있나요?</span></div><div class="a">조절 가능한 숄더 스트랩이 포함되어 있어 숄더와 크로스 등 원하는 스타일로 길이를 바꾸어 착용할 수 있습니다.</div></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>어떤 옷차림에 잘 어울리나요?</span></div><div class="a">블랙 컬러와 골드 메탈 장식의 조합으로 오피스룩부터 캐주얼한 데일리룩까지 두루 잘 어울립니다.</div></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>보관할 때 주의할 점이 있나요?</span></div><div class="a">습기와 직사광선을 피하고 통풍이 잘 되는 곳에 보관하시면 오래도록 깨끗하게 사용하실 수 있습니다.</div></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>배송 및 교환은 어떻게 되나요?</span></div><div class="a">배송 및 교환 절차는 판매처의 정책에 따라 진행되므로 구매 전 상세 안내를 확인해 주시기 바랍니다.</div></div><div class="notice-grid"><div class="notice-card"><strong>배송 안내</strong><p>배송 관련 안내는 구매처의 기본 정책에 따릅니다.</p></div><div class="notice-card"><strong>교환·반품 안내</strong><p>교환 및 반품 관련 안내는 구매처의 기본 정책에 따릅니다.</p></div></div>
+</section>
+</div>
+
+</body>
+</html>

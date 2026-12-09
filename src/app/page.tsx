@@ -185,11 +185,11 @@ export default async function LandingPage() {
                 <i />
                 <span>nuguna-detail-page · 미리보기</span>
               </div>
-              <DetailMock item={hero} variant="hero" />
+              <DetailMock item={hero} />
             </div>
             <div className="lp-before">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={hero.image} alt="" loading="eager" />
+              <img src={hero.input} alt="" loading="eager" />
               <span>올린 사진 1장</span>
             </div>
             <span className="lp-float lp-float-one">
@@ -264,7 +264,7 @@ export default async function LandingPage() {
       </section>
 
       {/* ── 강점 ── */}
-      <section className="lp-section tight" id="strengths" style={{ background: "#fbf8f3", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+      <section className="lp-section tight" id="strengths" style={{ background: "#f8fafc", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
         <div className="lp-wrap">
           <div className="lp-section-head">
             <span className="lp-kicker">Why us</span>
@@ -341,7 +341,7 @@ export default async function LandingPage() {
       </section>
 
       {/* ── 요금제 ── */}
-      <section className="lp-section" id="pricing" style={{ background: "#fbf8f3", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+      <section className="lp-section" id="pricing" style={{ background: "#f8fafc", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
         <div className="lp-wrap">
           <div className="lp-section-head">
             <span className="lp-kicker">Pricing</span>

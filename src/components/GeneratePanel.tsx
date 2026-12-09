@@ -228,7 +228,7 @@ export default function GeneratePanel({
                 style={{
                   padding: "10px 12px",
                   borderRadius: 10,
-                  background: running ? "#fff6e8" : state.status === "done" ? "#eef7f1" : "#f6f4ef",
+                  background: running ? "#f8fafc" : state.status === "done" ? "#eff6ff" : "#f8fafc",
                   gap: 10,
                 }}
                 data-testid={`generate-step-${step.id}`}

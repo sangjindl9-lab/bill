@@ -133,6 +133,20 @@ function parseJson(text: string): unknown {
   return JSON.parse(candidate.slice(start, end + 1));
 }
 
+/**
+ * 모델이 enum 밖의 값을 돌려줘도(예: subjectType "beauty") 분석 전체를 실패시키지 않는다.
+ * 알 수 없는 상품 성격은 "other" 로 낮추고, 없는 카테고리는 비운다.
+ */
+export function coerceAnalysisPayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const record = { ...(raw as Record<string, unknown>) };
+  const subject = String(record.subjectType ?? "").trim().toLowerCase();
+  record.subjectType = ["fashion", "living", "digital", "other"].includes(subject) ? subject : "other";
+  const category = String(record.categoryKey ?? "").trim().toLowerCase();
+  record.categoryKey = (PRODUCT_CATEGORY_IDS as readonly string[]).includes(category) ? category : null;
+  return record;
+}
+
 function normalize(input: z.infer<typeof analysisSchema>): ProductAnalysis {
   const clean = (value: string) => value.replace(/\s+/g, " ").trim();
   return {
@@ -212,7 +226,7 @@ export async function analyzeProductImages(
         signal,
         timeoutMs: 60_000,
       });
-      const parsed = analysisSchema.parse(parseJson(text));
+      const parsed = analysisSchema.parse(coerceAnalysisPayload(parseJson(text)));
       return { value: normalize(parsed), model: config.geminiTextModel };
     }
     const parts: OpenAIPart[] = [{ type: "text", text: ANALYSIS_USER }];
@@ -231,7 +245,7 @@ export async function analyzeProductImages(
       signal,
       timeoutMs: 60_000,
     });
-    const parsed = analysisSchema.parse(parseJson(text));
+    const parsed = analysisSchema.parse(coerceAnalysisPayload(parseJson(text)));
     return { value: normalize(parsed), model: config.openaiTextModel };
   });
 

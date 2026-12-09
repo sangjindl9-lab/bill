@@ -201,9 +201,9 @@ export function renderDetailPageHtml(input: RenderInput): string {
     /* 편집 화면에서만 쓰는 클릭 안내 (내보내기 HTML 에는 들어가지 않는다) */
     .ndp-editor [data-block-id] { cursor: pointer; }
     .ndp-editor [data-ndp-field] { cursor: text; }
-    .ndp-editor [data-block-id]:hover { outline: 2px dashed rgba(20, 130, 90, 0.45); outline-offset: -2px; }
-    .ndp-editor [data-ndp-field]:hover { outline: 2px solid #12a150; outline-offset: 2px; background: rgba(18, 161, 80, 0.06); }
-    .ndp-editor .ndp-selected { outline: 3px solid #12a150; outline-offset: -3px; }
+    .ndp-editor [data-block-id]:hover { outline: 2px dashed rgba(37, 99, 235, 0.45); outline-offset: -2px; }
+    .ndp-editor [data-ndp-field]:hover { outline: 2px solid #2563eb; outline-offset: 2px; background: rgba(37, 99, 235, 0.08); }
+    .ndp-editor .ndp-selected { outline: 3px solid #2563eb; outline-offset: -3px; }
 
     /* 대표 이미지 카드형 배치 (표지 스타일에서 고른다) */
     .hero-card-media { margin: 0 ${px(40)}px; overflow: hidden; background: ${soft(0.05)}; }
@@ -282,7 +282,7 @@ const EDITOR_SCRIPT = `<script>
 (function () {
   var tag = document.createElement('div');
   tag.textContent = '클릭해서 수정';
-  tag.style.cssText = 'position:fixed;z-index:2147483647;padding:4px 10px;background:#12a150;color:#fff;font:600 12px/1.4 -apple-system,sans-serif;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .12s;white-space:nowrap;';
+  tag.style.cssText = 'position:fixed;z-index:2147483647;padding:4px 10px;background:#2563eb;color:#fff;font:600 12px/1.4 -apple-system,sans-serif;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .12s;white-space:nowrap;';
   document.body.appendChild(tag);
   var current = null;
   function show(el) {
@@ -364,8 +364,8 @@ const EDITOR_SCRIPT = `<script>
     if (block) field.setAttribute('data-block-id', block.getAttribute('data-block-id'));
     field.setAttribute('data-ndp-inline', '1');
     field.setAttribute('contenteditable', 'true');
-    field.style.outline = '2px solid #12a150';
-    field.style.background = 'rgba(18,161,80,0.08)';
+    field.style.outline = '2px solid #2563eb';
+    field.style.background = 'rgba(37,99,235,0.1)';
     field.focus();
     var range = document.createRange();
     range.selectNodeContents(field);

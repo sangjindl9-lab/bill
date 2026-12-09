@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>프리미엄 올시즌 타이어 235/55R19 상세페이지 | 누구나 상세 페이지</title>
+<style>
+    @page { margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #efedea; }
+    body {
+      font-family: 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      color: #22201c;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      word-break: keep-all;
+    }
+    img { max-width: 100%; }
+    .ndp-page { width: 848px; margin: 0 auto; background: #ffffff; position: relative; overflow: hidden; }
+    .ndp-block { position: relative; overflow: hidden; }
+    .ndp-block h1, .ndp-block h2, .ndp-block h3, .ndp-block p { margin: 0; }
+
+    /* 공통 타이포 */
+    .kicker { display: block; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.28em; font-weight: 700; color: #c8a165; text-transform: uppercase; }
+    .section-head { padding: 0 56px; margin-bottom: 34px; }
+    .section-head h2 { margin-top: 12px; font-size: calc(34px * var(--fs, 1)); line-height: 1.32; letter-spacing: -0.03em; font-weight: 800; }
+    .section-head p { margin-top: 12px; font-size: calc(17px * var(--fs, 1)); line-height: 1.7; color: rgba(34,32,28, 0.62); }
+
+    /* 1. 표지 */
+    .ndp-hero { padding: 0; }
+    .hero-media { position: relative; width: 100%; background: #1f4d3f; }
+    .hero-media img { display: block; width: 100%; height: auto; }
+    .hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.72) 100%); }
+    .hero-copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 56px 52px 52px; color: #fff; }
+    .hero-copy .badge { display: inline-block; margin-bottom: 18px; padding: 8px 16px; border: 1px solid rgba(255,255,255,0.7); border-radius: 999px; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.12em; font-weight: 600; }
+    .hero-copy h1 { font-size: calc(46px * var(--fs, 1)); line-height: 1.24; letter-spacing: -0.035em; font-weight: 800; text-shadow: 0 2px 24px rgba(0,0,0,0.25); }
+    .hero-copy p { margin-top: 16px; font-size: calc(19px * var(--fs, 1)); line-height: 1.62; color: rgba(255,255,255,0.9); }
+    .hero-plain { padding: 92px 52px 72px; background: #1f4d3f; color: #fff; }
+    .hero-plain h1 { font-size: calc(42px * var(--fs, 1)); line-height: 1.28; letter-spacing: -0.03em; font-weight: 800; }
+    .hero-plain p { margin-top: 18px; font-size: calc(19px * var(--fs, 1)); line-height: 1.65; color: rgba(255,255,255,0.85); }
+    .hero-scroll { padding: 22px 0; text-align: center; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.3em; color: rgba(34,32,28, 0.38); background: #ffffff; }
+
+    /* 2. 후킹·공감 */
+    .ndp-hook { padding: 84px 56px; background: #fbf9f4; text-align: center; }
+    .ndp-hook .eyebrow { font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.34em; font-weight: 700; color: #c8a165; }
+    .ndp-hook h2 { margin: 20px auto 0; max-width: 640px; font-size: calc(38px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; }
+    .ndp-hook .lead { margin: 22px auto 0; max-width: 620px; font-size: calc(18px * var(--fs, 1)); line-height: 1.78; color: rgba(34,32,28, 0.66); white-space: pre-line; }
+    .hook-list { list-style: none; margin: 36px auto 0; padding: 0; max-width: 600px; text-align: left; }
+    .hook-list li { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-top: 1px solid rgba(34,32,28, 0.09); font-size: calc(17px * var(--fs, 1)); line-height: 1.6; font-weight: 500; }
+    .hook-list li:last-child { border-bottom: 1px solid rgba(34,32,28, 0.09); }
+    .hook-list .dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 9px; border-radius: 50%; background: #c8a165; }
+    .hook-detail { margin: 44px auto 0; padding-top: 34px; max-width: 620px; border-top: 1px solid rgba(34,32,28, 0.1); text-align: left; }
+    .hook-detail h3 { font-size: calc(15px * var(--fs, 1)); font-weight: 700; letter-spacing: 0.06em; color: #1f4d3f; margin-bottom: 14px; }
+    .hook-detail p { font-size: calc(16px * var(--fs, 1)); line-height: 1.85; color: rgba(34,32,28, 0.68); white-space: pre-line; }
+
+    /* 3. 특장점 (사진 + 카피 교차) */
+    .ndp-points { padding: 84px 0 40px; background: #ffffff; }
+    .point-row { display: flex; align-items: stretch; gap: 0; margin-bottom: 56px; page-break-inside: avoid; break-inside: avoid; }
+    .point-row.reverse { flex-direction: row-reverse; }
+    .point-row figure { flex: 0 0 52%; margin: 0; min-width: 0; background: #fbf9f4; }
+    .point-row figure img { display: block; width: 100%; height: 100%; object-fit: cover; aspect-ratio: 4 / 5; }
+    .point-row .point-copy { flex: 1 1 48%; min-width: 0; padding: 40px 40px 20px 32px; display: flex; flex-direction: column; justify-content: center; }
+    .point-row.reverse .point-copy { padding: 40px 32px 20px 40px; }
+    .point-copy .tag { font-size: calc(11px * var(--fs, 1)); letter-spacing: 0.26em; font-weight: 700; color: #c8a165; }
+    .point-copy h3 { margin-top: 14px; font-size: calc(26px * var(--fs, 1)); line-height: 1.36; letter-spacing: -0.025em; font-weight: 800; }
+    .point-copy p { margin-top: 14px; font-size: calc(16px * var(--fs, 1)); line-height: 1.76; color: rgba(34,32,28, 0.64); white-space: pre-line; }
+    .point-text-only { padding: 26px 56px; border-top: 1px solid rgba(34,32,28, 0.08); }
+
+    /* 4. 화보 (착용·연출 컷) */
+    .ndp-gallery { padding: 76px 0 60px; background: #fbf9f4; }
+    .shot { margin: 0 0 18px; page-break-inside: avoid; break-inside: avoid; position: relative; }
+    .shot img { display: block; width: 100%; height: auto; }
+    .shot figcaption { position: absolute; left: 22px; bottom: 22px; padding: 7px 14px; background: rgba(255,255,255,0.92); border-radius: 999px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; letter-spacing: 0.04em; color: rgba(0,0,0,0.7); }
+    .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .shot-grid .shot { margin: 0; }
+    .shot-grid .shot img { aspect-ratio: 1 / 1; object-fit: cover; }
+    .shot-grid .shot figcaption { left: 12px; bottom: 12px; font-size: calc(11px * var(--fs, 1)); }
+
+    /* 4-2. 고정 배너 (이벤트·공지·브랜드 이미지) — 페이지 폭에 꽉 차게 */
+    .ndp-banner { padding: 0; background: #ffffff; }
+    .ndp-banner figure { margin: 0; }
+    .ndp-banner img { display: block; width: 100%; height: auto; }
+    .ndp-banner a { display: block; }
+
+    /* 5. 사용법 */
+    .ndp-usage { padding: 84px 56px; background: #ffffff; }
+    .step-list { list-style: none; margin: 0; padding: 0; }
+    .step-list li { display: flex; gap: 20px; padding: 22px 0; border-top: 1px solid rgba(34,32,28, 0.09); }
+    .step-list li:last-child { border-bottom: 1px solid rgba(34,32,28, 0.09); }
+    .step-list .num { flex: 0 0 auto; font-size: calc(22px * var(--fs, 1)); font-weight: 800; color: #c8a165; letter-spacing: -0.02em; width: 34px; }
+    .step-list .text { font-size: calc(17px * var(--fs, 1)); line-height: 1.72; color: rgba(34,32,28, 0.78); }
+    .styling-quote { margin-top: 34px; padding: 26px 28px; border-left: 4px solid #c8a165; background: #fbf9f4; font-size: calc(16px * var(--fs, 1)); line-height: 1.78; color: rgba(34,32,28, 0.7); }
+
+    /* 6. 스펙 표 */
+    .ndp-spec { padding: 84px 56px; background: #fbf9f4; }
+    .spec-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .spec-table th, .spec-table td { padding: 18px 0; border-bottom: 1px solid rgba(34,32,28, 0.1); font-size: calc(16px * var(--fs, 1)); line-height: 1.6; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    .spec-table th { width: 34%; padding-right: 16px; font-weight: 600; color: rgba(34,32,28, 0.52); }
+    .spec-table td { color: rgba(34,32,28, 0.86); font-weight: 500; }
+
+    /* 7. 구성품·주의 */
+    .ndp-components { padding: 84px 56px; background: #ffffff; }
+    .check-list { list-style: none; margin: 0 0 30px; padding: 0; }
+    .check-list li { position: relative; padding: 10px 0 10px 30px; font-size: calc(17px * var(--fs, 1)); line-height: 1.65; }
+    .check-list li::before { content: ""; position: absolute; left: 0; top: 18px; width: 11px; height: 6px; border-left: 2px solid #1f4d3f; border-bottom: 2px solid #1f4d3f; transform: rotate(-45deg); }
+    .caution-box { padding: 24px 26px; background: #fff8ec; border: 1px solid #f0ddbd; border-radius: 6px; }
+    .caution-box h3 { font-size: calc(14px * var(--fs, 1)); letter-spacing: 0.14em; font-weight: 700; color: #9a6b22; margin-bottom: 12px; }
+    .caution-box p { font-size: calc(15px * var(--fs, 1)); line-height: 1.72; color: rgba(34,32,28, 0.68); }
+    .caution-box p + p { margin-top: 8px; }
+
+    /* 8. FAQ */
+    .ndp-faq { padding: 84px 56px; background: #fbf9f4; }
+    .qa { padding: 24px 0; border-top: 1px solid rgba(34,32,28, 0.1); page-break-inside: avoid; break-inside: avoid; }
+    .qa:last-of-type { border-bottom: 1px solid rgba(34,32,28, 0.1); }
+    .qa .q { display: flex; gap: 12px; font-size: calc(18px * var(--fs, 1)); font-weight: 700; line-height: 1.55; letter-spacing: -0.01em; }
+    .qa .q .mark { color: #c8a165; font-weight: 800; }
+    .qa .a { margin-top: 10px; padding-left: 30px; font-size: calc(16px * var(--fs, 1)); line-height: 1.76; color: rgba(34,32,28, 0.66); white-space: pre-line; }
+    .notice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+    .notice-card { padding: 22px; border-radius: 6px; background: #ffffff; border: 1px solid rgba(34,32,28, 0.07); }
+    .notice-card strong { display: block; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.1em; color: #1f4d3f; margin-bottom: 10px; }
+    .notice-card p { font-size: calc(14px * var(--fs, 1)); line-height: 1.68; color: rgba(34,32,28, 0.62); }
+
+    /* 편집 화면에서만 쓰는 클릭 안내 (내보내기 HTML 에는 들어가지 않는다) */
+    .ndp-editor [data-block-id] { cursor: pointer; }
+    .ndp-editor [data-ndp-field] { cursor: text; }
+    .ndp-editor [data-block-id]:hover { outline: 2px dashed rgba(20, 130, 90, 0.45); outline-offset: -2px; }
+    .ndp-editor [data-ndp-field]:hover { outline: 2px solid #12a150; outline-offset: 2px; background: rgba(18, 161, 80, 0.06); }
+    .ndp-editor .ndp-selected { outline: 3px solid #12a150; outline-offset: -3px; }
+
+    /* 대표 이미지 카드형 배치 (표지 스타일에서 고른다) */
+    .hero-card-media { margin: 0 40px; overflow: hidden; background: rgba(34,32,28, 0.05); }
+    .hero-card-media img { display: block; width: 100%; height: auto; }
+    .hero-card-copy { padding: 34px 52px 0; }
+    .hero-card-copy .badge { display: inline-block; margin-bottom: 14px; padding: 7px 14px; border: 1px solid rgba(34,32,28, 0.3); border-radius: 999px; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.12em; font-weight: 600; color: #c8a165; }
+    .hero-card-copy h1 { font-size: calc(40px * var(--fs, 1)); line-height: 1.26; letter-spacing: -0.03em; font-weight: 800; }
+    .hero-card-copy p { margin-top: 14px; font-size: calc(18px * var(--fs, 1)); line-height: 1.66; color: rgba(34,32,28, 0.7); }
+
+    /* 어두운 팔레트 보정 — 흰 카드를 어두운 톤에 맞춘다 */
+    .ndp-dark .hero-scroll { background: transparent; color: rgba(34,32,28, 0.4); }
+    .ndp-dark .notice-card { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14); }
+    .ndp-dark .caution-box { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.18); }
+
+    .ndp-empty { padding: 40px; text-align: center; font-size: calc(15px * var(--fs, 1)); color: rgba(34,32,28, 0.4); }
+    .ndp-draft-flag { position: absolute; z-index: 5; top: 16px; left: 16px; padding: 7px 14px; background: rgba(20,20,20,0.74); color: #fff; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0.08em; border-radius: 4px; }
+
+    /* 편집 화면 전용 — 아직 블록이 없을 때 흰 화면 대신 보여 주는 안내 시트 */
+    .ndp-placeholder { min-height: 980px; background: #fbf9f4; display: flex; flex-direction: column; }
+    .ndp-placeholder .ph-media { margin: 0; background: #1f4d3f; }
+    .ndp-placeholder .ph-media img { display: block; width: 100%; max-height: 520px; object-fit: cover; }
+    .ndp-placeholder .ph-media .ndp-empty { padding: 64px 40px; color: rgba(255,255,255,0.82); background: #1f4d3f; }
+    .ndp-placeholder .ph-copy { flex: 1; padding: 54px 52px 60px; text-align: center; }
+    .ndp-placeholder .ph-copy h1 { margin: 14px 0 0; font-size: calc(40px * var(--fs, 1)); line-height: 1.34; letter-spacing: -0.03em; font-weight: 800; color: #22201c; }
+    .ndp-placeholder .ph-copy p { margin: 16px auto 0; max-width: 620px; font-size: calc(19px * var(--fs, 1)); line-height: 1.8; color: rgba(34,32,28, 0.62); }
+    .ndp-placeholder .ph-hint { display: inline-block; margin-top: 30px; padding: 14px 22px; border: 1px dashed rgba(34,32,28, 0.24); border-radius: 12px; font-size: calc(16px * var(--fs, 1)); line-height: 1.7; color: rgba(34,32,28, 0.72); background: #ffffff; }
+  </style>
+</head>
+<body>
+<div class="ndp-page" id="ndp-page">
+<div class="ndp-draft-flag">초안 · 판매 전 검수</div>
+<section class="ndp-block ndp-hero" data-block-id="b2cf5591-417f-4490-a8a1-a9c772e4fdd1" data-block-type="hero" style="background:#fbf9f4;color:#22201c;--fs:1;padding-top:0;padding-bottom:0;text-align:left">
+<div class="hero-media">
+        <div style="border-radius:0px;overflow:hidden"><img src="images/photo-f9ecf0a7-61c4-4f01-8c63-8bfaf00b0fc6.jpg" alt="도로 위를 안정감 있게 달리는 주행의 시작" /></div>
+        <div class="hero-shade"></div>
+        <div class="hero-copy">
+          <span class="badge">사계절용</span>
+          <h1>도로 위를 안정감 있게 달리는 주행의 시작</h1>
+          <p>계절 변화와 다양한 노면 환경에 맞춰 차분하게 주행을 뒷받침합니다.</p>
+        </div>
+      </div>
+      <div class="hero-scroll">SCROLL</div>
+</section>
+<section class="ndp-block ndp-hook" data-block-id="4de9f96a-918b-4d5f-990b-f5c9aef64b21" data-block-type="hook" style="background:#ffffff;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="eyebrow">주행 점검</div>
+        <h2>안전한 주행을 위한 점검</h2>
+        <p class="lead">출발 전 차량 상태를 살피고 노후된 부품을 제때 정비합니다. 날씨가 변해도 주행 감각이 흔들리지 않도록 살핍니다.</p>
+        <ul class="hook-list"><li><span class="dot"></span><span>노면 환경에 대응하는 트레드 패턴</span></li><li><span class="dot"></span><span>안정적인 주행 감각과 제동력</span></li><li><span class="dot"></span><span>사계절 내내 유지하는 접지력</span></li></ul><div class="hook-detail"><h3>차량과 도로를 잇는 든든한 접지력</h3><p>묵직한 고무 소재로 제작되어 마른 도로와 빗길 모두 고르게 밀착됩니다. 세로 홈 트레드 디자인이 물기를 빠르게 배출하여 미끄러움을 덜어줍니다. 장거리 주행이나 정기적인 점검 시 교체용으로 적합합니다.</p></div>
+</section>
+<section class="ndp-block ndp-points" data-block-id="487caac3-d5a6-4add-82fe-753f6d7fe9ac" data-block-type="points" style="background:#fbf9f4;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">POINT</span><h2>제품 포인트</h2></div><div class="point-row "><figure><img src="images/photo-3aa48c5c-d4d3-43a9-ab6b-117ac06bdadb.jpg" alt="세로 홈 트레드" /></figure><div class="point-copy">
+            <span class="tag">DESIGN</span>
+            <h3>세로 홈 트레드</h3>
+            <p>홈을 따라 물기가 빠르게 빠져나가 빗길에서도 안정적으로 주행할 수 있습니다.</p>
+          </div></div><div class="point-row reverse"><figure><img src="images/photo-ccc51341-5e15-497a-b33f-5e6654ab03e9.jpg" alt="단단한 고무 소재" /></figure><div class="point-copy">
+            <span class="tag">MATERIAL</span>
+            <h3>단단한 고무 소재</h3>
+            <p>노면의 마찰을 견디는 내구성 높은 고무로 마감되었습니다.</p>
+          </div></div><div class="point-row "><figure><img src="images/photo-f9ecf0a7-61c4-4f01-8c63-8bfaf00b0fc6.jpg" alt="블록 패턴 접지력" /></figure><div class="point-copy">
+            <span class="tag">GRIP</span>
+            <h3>블록 패턴 접지력</h3>
+            <p>다양한 노면 환경에서 차체 무게를 균형 있게 받쳐줍니다.</p>
+          </div></div>
+</section>
+<section class="ndp-block ndp-gallery" data-block-id="6349b1c8-21b3-449d-8a73-110c6b55cf6f" data-block-type="gallery" style="background:#ffffff;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">IN USE</span><h2>실제 장착 모습</h2></div><figure class="shot">
+          <img src="images/photo-f9ecf0a7-61c4-4f01-8c63-8bfaf00b0fc6.jpg" alt="AI 차량 장착컷" />
+          <figcaption>AI 차량 장착컷</figcaption>
+        </figure><figure class="shot">
+          <img src="images/photo-ccc51341-5e15-497a-b33f-5e6654ab03e9.jpg" alt="AI 주행·정비 연출컷" />
+          <figcaption>AI 주행·정비 연출컷</figcaption>
+        </figure><div class="shot-grid"><figure class="shot">
+          <img src="images/photo-3aa48c5c-d4d3-43a9-ab6b-117ac06bdadb.jpg" alt="AI 트레드 디테일컷" />
+          <figcaption>AI 트레드 디테일컷</figcaption>
+        </figure><figure class="shot">
+          <img src="images/photo-427f851b-7344-434d-84b4-8bab9af0acd2.jpg" alt="상품 원본 사진" />
+          <figcaption>상품 원본 사진</figcaption>
+        </figure></div>
+</section>
+<section class="ndp-block ndp-usage" data-block-id="fd98c298-6659-4a28-a263-40139802a2b2" data-block-type="usage" style="background:#fbf9f4;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">HOW TO</span><h2>장착 및 관리 안내</h2></div><ol class="step-list"><li><span class="num">01</span><span class="text">평탄한 곳에 차량을 안전하게 세우고 주차 브레이크를 잠급니다.</span></li><li><span class="num">02</span><span class="text">기존 휠을 분리하고 마모 상태와 노후 여부를 확인합니다.</span></li><li><span class="num">03</span><span class="text">새 타이어를 휠에 맞춰 단단하게 장착합니다.</span></li><li><span class="num">04</span><span class="text">적정 공기압을 채운 뒤 위치를 점검합니다.</span></li></ol><div class="styling-quote">장착 가이드 · 정비소에서 노후된 타이어를 교체하거나 빗길 주행 전 점검할 때 어울립니다.</div>
+</section>
+<section class="ndp-block ndp-spec" data-block-id="85076f6a-9f35-4357-b3ce-ab60d0e08a93" data-block-type="spec" style="background:#ffffff;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">DETAIL</span><h2>상품 정보</h2></div><table class="spec-table"><tbody><tr><th scope="row">상품명</th><td>차량용 사계절용 고성능 타이어 승용차 교체용 블랙 타이어</td></tr><tr><th scope="row">카테고리</th><td>자동차용품</td></tr><tr><th scope="row">색상</th><td>블랙</td></tr><tr><th scope="row">소재(사진 기준)</th><td>고무</td></tr><tr><th scope="row">사이즈(사진 기준)</th><td>차량 규격에 맞는 사이즈 선택 필요</td></tr><tr><th scope="row">디테일</th><td>배수를 돕는 세로 홈 트레드 · 접지력을 높인 블록 패턴</td></tr></tbody></table>
+</section>
+<section class="ndp-block ndp-components" data-block-id="4d7c3f22-c709-4b74-8e74-c791dcd1b416" data-block-type="components" style="background:#fbf9f4;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">WHAT'S IN</span><h2>구성품과 주의사항</h2></div><div class="caution-box"><h3>CHECK POINT</h3><p>정기적인 공기압 점검이 필요합니다.</p><p>마모 한계선 도달 시 즉시 교체하세요.</p></div>
+</section>
+<section class="ndp-block ndp-faq" data-block-id="7f404138-e103-44fc-917b-5be2a71a7341" data-block-type="faq" style="background:#ffffff;color:#22201c;--fs:1;padding-top:48px;padding-bottom:48px;text-align:left">
+<div class="section-head"><span class="kicker">Q&amp;A</span><h2>자주 묻는 질문</h2></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>어떤 계절에 사용할 수 있나요?</span></div><div class="a">사계절 내내 다양한 노면 환경에 대응하도록 설계되었습니다.</div></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>교체 시기를 어떻게 알 수 있나요?</span></div><div class="a">트레드에 있는 마모 한계선에 도달했을 때 교체하는 것이 안전합니다.</div></div><div class="qa"><div class="q"><span class="mark">Q.</span><span>배송 및 교환은 어떻게 되나요?</span></div><div class="a">배송 및 교환은 판매처의 정책에 따라 처리됩니다.</div></div><div class="notice-grid"><div class="notice-card"><strong>배송 안내</strong><p>배송 및 교환은 판매처의 정책에 따라 진행됩니다.</p></div><div class="notice-card"><strong>교환·반품 안내</strong><p>상품 불량 및 오배송의 경우 판매처 정책에 따라 교환이 가능합니다.</p></div></div>
+</section>
+</div>
+
+</body>
+</html>

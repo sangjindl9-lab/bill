@@ -21,8 +21,8 @@ function escapeHtml(value: string): string {
  * 사진을 꽉 채우고 아래에 그라데이션·카피를 얹는다. 글자는 Chromium 이 렌더링하므로 한글이 깨지지 않는다.
  */
 export function renderThumbnailHtml(input: ThumbnailInput): string {
-  const primary = input.palette?.primary ?? "#1f4d3f";
-  const accent = input.palette?.accent ?? "#c8874a";
+  const primary = input.palette?.primary ?? "#0f172a";
+  const accent = input.palette?.accent ?? "#2563eb";
   const badge = input.badge.trim();
   const headline = input.headline.trim();
 

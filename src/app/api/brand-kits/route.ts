@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       ownerKey,
       name: body.name,
       logoAssetId: null,
-      colors: body.colors ?? { primary: "#1f4d3f", secondary: "#c8a165", background: "#fbf9f4" },
+      colors: body.colors ?? { primary: "#0f172a", secondary: "#2563eb", background: "#f8fafc" },
       fontFamily: body.fontFamily ?? "'Noto Sans KR', sans-serif",
       tone: body.tone ?? "차분하고 정확하게",
       bannedWords: body.bannedWords ?? [],

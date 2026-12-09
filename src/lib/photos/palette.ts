@@ -91,14 +91,14 @@ function paletteFromCandidates(candidates: PaletteCandidate[], sourceName?: stri
   const colorful = colors
     .filter((color) => luminance(color) > 0.12 && luminance(color) < 0.9)
     .sort((a, b) => saturation(b) - saturation(a));
-  const primary = colorful[0] ?? colors[0] ?? "#1f4d3f";
+  const primary = colorful[0] ?? colors[0] ?? "#0f172a";
   const accent =
     colorful.find((color) => color !== primary && Math.abs(luminance(color) - luminance(primary)) > 0.08) ??
     colorful[1] ??
     primary;
 
   return {
-    primary: luminance(primary) > 0.85 ? "#1f4d3f" : primary,
+    primary: luminance(primary) > 0.85 ? "#0f172a" : primary,
     accent: accent === primary ? (luminance(primary) > 0.5 ? "#b4552a" : "#c8874a") : accent,
     background,
     text,

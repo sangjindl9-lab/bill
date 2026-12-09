@@ -330,7 +330,7 @@ export default function LocalePanel({ projectId, bundle, notify }: Props) {
             <iframe
               title="번역 미리보기"
               src={`/api/projects/${projectId}/preview?locale=${detail.locale}`}
-              style={{ width: "100%", height: 420, border: "1px solid #ded9cf", borderRadius: 8, background: "#fff" }}
+              style={{ width: "100%", height: 420, border: "1px solid #e2e8f0", borderRadius: 8, background: "#fff" }}
               data-testid="locale-preview"
             />
           )}

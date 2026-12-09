@@ -133,7 +133,7 @@ export default function FactsPanel({ bundle, busy, onAdd, onUpdate }: Props) {
                 </span>
                 <span className="row" style={{ gap: 6 }}>
                   {fact.source === "ocr" && (
-                    <span className="chip" style={{ background: "rgba(47,125,225,0.12)", color: "#1f4d8f" }} data-testid={`ocr-badge-${fact.kind}`}>
+                    <span className="chip" style={{ background: "rgba(47,125,225,0.12)", color: "#2563eb" }} data-testid={`ocr-badge-${fact.kind}`}>
                       사진 속 글자(OCR)
                     </span>
                   )}

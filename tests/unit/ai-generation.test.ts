@@ -264,3 +264,18 @@ describe("AI 블록 구성", () => {
     expect(html).not.toContain("ndp-point\"");
   });
 });
+
+
+describe("분석 응답 관용 처리", () => {
+  it("enum 밖의 subjectType(예: beauty)은 other 로 낮추고, 모르는 categoryKey 는 비운다", async () => {
+    const { coerceAnalysisPayload } = await import("@/lib/ai/productAnalysis");
+    const coerced = coerceAnalysisPayload({ subjectType: "beauty", categoryKey: "cosmetic", productNameKo: "세럼" }) as Record<string, unknown>;
+    expect(coerced.subjectType).toBe("other");
+    expect(coerced.categoryKey).toBeNull();
+    expect(coerced.productNameKo).toBe("세럼");
+
+    const valid = coerceAnalysisPayload({ subjectType: "fashion", categoryKey: "beauty" }) as Record<string, unknown>;
+    expect(valid.subjectType).toBe("fashion");
+    expect(valid.categoryKey).toBe("beauty");
+  });
+});

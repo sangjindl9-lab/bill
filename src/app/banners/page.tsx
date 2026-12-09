@@ -173,7 +173,7 @@ export default function BannersPage() {
             padding: "12px 14px",
             border: "1px solid var(--line)",
             borderRadius: 12,
-            background: "#fbfaf6",
+            background: "#f8fafc",
             cursor: "pointer",
           }}
         >
@@ -213,7 +213,7 @@ export default function BannersPage() {
                     maxWidth: 420,
                     maxHeight: 220,
                     objectFit: "contain",
-                    background: "#f7f5ef",
+                    background: "#f8fafc",
                     borderRadius: 12,
                     border: "1px solid var(--line)",
                     display: "block",
