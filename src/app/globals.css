@@ -4710,3 +4710,29 @@ button.chip:hover {
     display: none;
   }
 }
+
+@media (max-width: 720px) {
+  /* 모바일에서는 헤더 CTA 를 메뉴 안 CTA 로 모아 상단을 가볍게 둔다. */
+  .app-header .header-cta {
+    display: none;
+  }
+
+  .admin-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-stat strong {
+    font-size: 22px;
+  }
+
+  .admin-tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .admin-tabs button {
+    flex: 1;
+    padding: 0 8px;
+    font-size: 12.5px;
+  }
+}

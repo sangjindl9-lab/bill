@@ -75,6 +75,12 @@ export default function AdminPage() {
 
   const load = useCallback(async () => {
     try {
+      // 먼저 세션 여부만 확인한다 — 로그인 전에 보호된 API 를 불러 401 을 남기지 않는다.
+      const session = await apiFetch<{ admin: boolean }>("/api/admin/login");
+      if (!session.admin) {
+        setAdmin(false);
+        return;
+      }
       const overview = await apiFetch<Overview>("/api/admin/overview");
       setData(overview);
       setPgForm((current) => ({ ...current, provider: overview.pg.provider, mode: overview.pg.mode }));
