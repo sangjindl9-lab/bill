@@ -1,3 +1,4 @@
+import { reserveTextCall } from "@/lib/ai/textGate";
 import { randomUUID } from "node:crypto";
 import { config, hasVisionProvider } from "@/lib/config";
 import { geminiText, openaiChat, withProviderChain } from "@/lib/ai/providers";
@@ -204,10 +205,13 @@ export async function runChatEdit(
   if (targets.length === 0) throw new HttpError(404, "수정할 섹션을 찾지 못했습니다.", "block_not_found");
 
   let remote: { edits: { id: string; data: Record<string, unknown> }[]; provider: string; model: string } | null = null;
-  if (hasVisionProvider()) {
+  const ticket = hasVisionProvider() ? reserveTextCall(repos, project, "ai-chat") : null;
+  if (ticket) {
     try {
       remote = await remoteEdit(targets, clean, facts);
-    } catch {
+      ticket.succeed();
+    } catch (error) {
+      ticket.fail(error instanceof Error ? error.message : "AI 수정 호출 실패");
       remote = null;
     }
   }

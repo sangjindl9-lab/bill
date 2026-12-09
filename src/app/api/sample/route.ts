@@ -1,3 +1,5 @@
+import { consumeGuestCreate } from "@/lib/security/rateLimit";
+import { currentUser } from "@/lib/auth/cookies";
 import fs from "node:fs";
 import path from "node:path";
 import type { NextRequest } from "next/server";
@@ -33,6 +35,8 @@ export async function POST(request: NextRequest) {
     if (recentSamples >= 3) {
       throw new HttpError(429, "샘플은 10분에 3번까지 만들 수 있습니다. 잠시 후 다시 시도해 주세요.", "sample_rate_limited");
     }
+
+    if (!currentUser(store, request)) consumeGuestCreate(request);
 
     const project = await createProject(store, getStorage(), {
       sample: true,

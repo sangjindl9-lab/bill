@@ -202,6 +202,7 @@ export async function runAnalyzeStep(
   const originals = await originalPhotos(repos, storage, project.id);
   if (originals.length === 0) throw new HttpError(422, "상품 사진을 찾지 못했습니다. 사진을 다시 올려 주세요.", "no_photo");
   assertAiQuota(repos, project.ownerKey);
+  assertNotSample(project);
 
   const state = startStep(readGeneration(project), "analyze");
   saveGeneration(repos, project, state);
@@ -347,6 +348,7 @@ export async function runCopyStep(
   }
 
   assertAiQuota(repos, project.ownerKey);
+  assertNotSample(project);
   const state = startStep(readGeneration(project), "copy");
   saveGeneration(repos, project, state);
 
@@ -599,6 +601,7 @@ export async function runCutStep(
     .map((photo) => `${photo.originalName}`);
 
   assertAiQuota(repos, project.ownerKey);
+  assertNotSample(project);
   // 이미 있는 컷을 다시 만드는 것은 기본 4컷에 포함되지 않는다 → 1장당 1크레딧.
   // 크레딧이 없으면 이미지 생성만 막고, 편집·명령·내보내기는 그대로 쓸 수 있다.
   const regenerating = photos.some(
@@ -824,6 +827,20 @@ export async function runFullGeneration(
   return { generation: finished, bundle: loadBundle(repos, fresh), done, failed };
 }
 
+/**
+ * 샘플 상품은 크레딧 없이 구경하는 용도다. 유료 AI 호출을 돌리면 샘플만 반복해 만들어
+ * 무료로 이미지를 계속 생성할 수 있으므로 막는다(편집·AI 명령·내보내기는 그대로 가능).
+ */
+function assertNotSample(project: Project): void {
+  if (project.isSample) {
+    throw new HttpError(
+      403,
+      "샘플 상품에서는 AI 생성을 할 수 없습니다. ‘새 상품 만들기’로 내 사진을 올려 시작해 주세요. 편집·AI 명령·내보내기는 샘플에서도 써 볼 수 있습니다.",
+      "sample_no_generation",
+    );
+  }
+}
+
 export function generationAvailability(repos?: Repositories) {
   if (repos) syncRuntimeOps(repos);
   const ops = repos ? readAiOps(repos) : null;
@@ -839,7 +856,8 @@ export function generationAvailability(repos?: Repositories) {
     ),
     textModels: { gemini: config.geminiTextModel, openai: config.openaiTextModel },
     imageModels: { gemini: config.geminiImageModel, openai: config.openaiImageModel },
-    monthlyBudgetKrw: ops?.monthlyBudgetKrw ?? config.monthlyBudgetKrw,
+    // 서비스 전체 예산은 공개 응답에 싣지 않는다(관리자 화면에서만 확인).
+    monthlyBudgetKrw: 0,
   };
 }
 

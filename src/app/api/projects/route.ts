@@ -1,3 +1,4 @@
+import { consumeGuestCreate } from "@/lib/security/rateLimit";
 import type { NextRequest } from "next/server";
 import { ZodError, z } from "zod";
 import { fail, ok, ownerFrom, withOwnerCookie, resolveOwnerKey, ownerForWrite } from "@/lib/api";
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
           "guest_limit",
         );
       }
+      consumeGuestCreate(request);
     }
 
     let form: FormData;

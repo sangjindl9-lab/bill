@@ -1,3 +1,4 @@
+import { LIMITS, clientIp, consume } from "@/lib/security/rateLimit";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await readJson(request, schema);
     const store = repos();
+    consume(LIMITS.signupIp, clientIp(request), "가입 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.", "too_many_signups");
     // 이미 다른 회원으로 로그인된 브라우저라면 그 계정의 작업을 넘겨받지 않는다(계정 간 탈취 방지).
     const alreadySignedIn = currentUser(store, request) !== null;
     const guestOwnerKey = alreadySignedIn ? null : resolveOwnerKey(store, request);

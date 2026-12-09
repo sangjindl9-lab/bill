@@ -91,7 +91,8 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
       percent: Math.min(100, Math.round((used / limit) * 100)),
       outputs,
       batchRows,
-      aiSpentKrw: repos.budget.sumForMonth(month),
+      // 서비스 전체 원가가 아니라 이 소유자의 사용분만 보여 준다.
+      aiSpentKrw: repos.aiRuns.sumByOwnerSince(ownerKey, start),
       bonus,
     },
     billing: {

@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/security/rateLimit";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok, readJson } from "@/lib/api";
@@ -15,8 +16,8 @@ const MAX_FAILURES = 10;
 const failures = new Map<string, { count: number; firstAt: number }>();
 
 function clientKey(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
+  // X-Forwarded-For 의 첫 값은 요청자가 위조할 수 있으므로 프록시가 넣는 값만 쓴다.
+  return clientIp(request);
 }
 
 function tooManyAttempts(key: string, now = Date.now()): boolean {

@@ -24,7 +24,12 @@ export const MAX_PIXELS = 40_000_000;
 
 /** 사진의 실제 형식·크기·픽셀 수를 검사한다. (확장자가 아니라 내용 기준) */
 export async function analyzeImage(buffer: Buffer): Promise<ImageAnalysis> {
-  const meta = await sharp(buffer, { failOn: "error" }).metadata();
+  let meta: sharp.Metadata;
+  try {
+    meta = await sharp(buffer, { failOn: "error" }).metadata();
+  } catch {
+    throw new Error("사진 파일을 읽지 못했습니다. JPG·PNG·WebP 사진만 올릴 수 있습니다.");
+  }
   const format = meta.format ?? "";
   const allowed = ALLOWED[format];
   if (!allowed) {

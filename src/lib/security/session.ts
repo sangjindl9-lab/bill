@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import type { Project } from "@/lib/domain/types";
 import { forbidden, notFound, unauthorized } from "./errors";
+import { readToken } from "@/lib/auth/tokens";
+import { repos } from "@/lib/repos";
 
 export const OWNER_COOKIE = "ndp_owner";
 
@@ -13,18 +15,44 @@ export function parseCookies(header: string | null): Record<string, string> {
     if (index === -1) continue;
     const key = part.slice(0, index).trim();
     const value = part.slice(index + 1).trim();
-    if (key) out[key] = decodeURIComponent(value);
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(value);
+    } catch {
+      // 깨진 쿠키 값은 무시한다.
+    }
   }
   return out;
 }
 
+const KEY_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;
+const USER_COOKIE_NAME = "ndp_user";
+
+/**
+ * 요청의 소유자 키.
+ * - 로그인 세션(ndp_user)이 있으면 **언제나 그 회원의 키**를 쓴다. 프로젝트뿐 아니라
+ *   사용량·고정 배너·브랜드 키트·일괄 제작·알림도 계정 기준으로 묶인다.
+ * - 세션이 없으면 쿠키의 게스트 키를 쓴다. 다만 그 키가 회원 계정의 것이면 인정하지 않는다
+ *   (로그아웃한 뒤 키 값만으로 회원 자료를 열 수 없다).
+ * - 예전의 x-ndp-owner 헤더 방식은 받지 않는다.
+ */
 function readOwnerFromRequest(request: Request): string | null {
-  const header = request.headers.get("x-ndp-owner");
-  if (header && /^[A-Za-z0-9_-]{8,80}$/.test(header)) return header;
   const cookies = parseCookies(request.headers.get("cookie"));
   const cookie = cookies[OWNER_COOKIE];
-  if (cookie && /^[A-Za-z0-9_-]{8,80}$/.test(cookie)) return cookie;
-  return null;
+  const cookieKey = cookie && KEY_PATTERN.test(cookie) ? cookie : null;
+  try {
+    const store = repos();
+    const subject = readToken(cookies[USER_COOKIE_NAME], Date.now(), "user");
+    if (subject) {
+      const user = store.users.get(subject);
+      if (user && user.status !== "suspended") return user.ownerKey;
+    }
+    if (cookieKey && store.users.findByOwnerKey(cookieKey)) return null;
+  } catch {
+    // 회원 조회를 할 수 없으면 안전하게 접근을 막는다.
+    return null;
+  }
+  return cookieKey;
 }
 
 export function newOwnerKey(): string {

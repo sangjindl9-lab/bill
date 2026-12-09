@@ -229,7 +229,8 @@ export async function runBlockEdit(
   }
 }
 
-export function aiSettings(repos: Repositories) {
+export function aiSettings(repos: Repositories, options: { admin?: boolean } = {}) {
+  const admin = options.admin === true;
   syncRuntimeOps(repos);
   const provider = getProvider();
   const budget = new BudgetService(repos);
@@ -240,9 +241,11 @@ export function aiSettings(repos: Repositories) {
     model: provider.model,
     externalCalls: provider.external,
     keyConfigured: Boolean(config.anthropicKey) || ops.keySource.openai !== "none" || ops.keySource.gemini !== "none",
-    monthlyBudgetKrw: ops.monthlyBudgetKrw,
-    spentKrw: budget.spentKrw(),
-    remainingKrw: budget.remainingKrw(),
+    /** 서비스 전체 예산·지출은 관리자에게만 보여 준다. */
+    budgetVisible: admin,
+    monthlyBudgetKrw: admin ? ops.monthlyBudgetKrw : 0,
+    spentKrw: admin ? budget.spentKrw() : 0,
+    remainingKrw: admin ? budget.remainingKrw() : 0,
     priceNote: "비용은 토큰 사용량 기준 추정치이며 실제 청구액과 다를 수 있습니다.",
     providers: provider instanceof Object ? [provider.id] : [],
     /** 새 생성 흐름(사진 분석·카피·착용컷) 사용 가능 여부 */

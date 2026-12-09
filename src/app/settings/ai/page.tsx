@@ -9,6 +9,7 @@ interface AiSettings {
   model: string | null;
   externalCalls: boolean;
   keyConfigured: boolean;
+  budgetVisible?: boolean;
   monthlyBudgetKrw: number;
   spentKrw: number;
   remainingKrw: number;
@@ -17,8 +18,8 @@ interface AiSettings {
 
 interface Usage {
   month: string;
-  monthlyBudgetKrw: number;
-  spentKrw: number;
+  monthlyBudgetKrw: number | null;
+  spentKrw: number | null;
   reservations: { id: string; amountKrw: number; status: string; createdAt: string }[];
   runs: {
     id: string;
@@ -70,9 +71,13 @@ export default function AiSettingsPage() {
             {settings.model && <span className="chip chip-draft">모델 {settings.model}</span>}
           </div>
           <div className="meta-line">
+            {settings.budgetVisible && (
+              <>
             <span>월 예산 {settings.monthlyBudgetKrw.toLocaleString("ko-KR")}원</span>
             <span>사용 {settings.spentKrw.toLocaleString("ko-KR")}원</span>
             <span>남음 {settings.remainingKrw.toLocaleString("ko-KR")}원</span>
+              </>
+            )}
             <span>키 설정 {settings.keyConfigured ? "됨" : "안 됨"}</span>
           </div>
           <p className="small muted">{settings.priceNote}</p>
@@ -88,7 +93,7 @@ export default function AiSettingsPage() {
         <div className="card stack">
           <h2>{usage.month} 사용 기록</h2>
           <div className="meta-line">
-            <span>예약·차감 합계 {usage.spentKrw.toLocaleString("ko-KR")}원</span>
+            <span>예약·차감 합계 {(usage.spentKrw ?? 0).toLocaleString("ko-KR")}원</span>
             <span>예약 {usage.reservations.length}건</span>
           </div>
           {usage.runs.length === 0 && <p className="small muted">이번 달 AI 실행 기록이 없습니다.</p>}

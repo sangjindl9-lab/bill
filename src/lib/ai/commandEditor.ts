@@ -1,3 +1,4 @@
+import { reserveTextCall } from "@/lib/ai/textGate";
 import { randomUUID } from "node:crypto";
 import { config, hasVisionProvider } from "@/lib/config";
 import { geminiText, openaiChat, withProviderChain } from "@/lib/ai/providers";
@@ -247,9 +248,11 @@ export async function runCommand(
   let provider = "local_rule_parser";
   let model = "local";
 
-  if (hasVisionProvider()) {
+  const ticket = hasVisionProvider() ? reserveTextCall(store, project, "ai-command") : null;
+  if (ticket) {
     try {
       const remote = await remotePlan(project, blocks, facts, clean);
+      ticket.succeed();
       const local = restrictToBlock(localCommandPlan(clean, blocks), targetBlockId);
       const candidate = restrictToBlock(mergePlans(remote.plan, local), targetBlockId);
       if (!planIsEmpty(candidate)) {
@@ -257,7 +260,8 @@ export async function runCommand(
         provider = remote.provider;
         model = remote.model;
       }
-    } catch {
+    } catch (error) {
+      ticket.fail(error instanceof Error ? error.message : "AI 명령 호출 실패");
       plan = null;
     }
   }

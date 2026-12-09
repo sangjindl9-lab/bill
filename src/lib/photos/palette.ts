@@ -121,10 +121,14 @@ function parseJson(text: string): unknown {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-export async function extractPalette(buffer: Buffer, sourceName?: string): Promise<{ palette: PaletteOverride; provider: string; model: string }> {
+export async function extractPalette(
+  buffer: Buffer,
+  sourceName?: string,
+  options: { allowRemote?: boolean } = {},
+): Promise<{ palette: PaletteOverride; provider: string; model: string }> {
   const localCandidates = await extractPaletteCandidates(buffer);
 
-  if (hasVisionProvider() && !config.aiMock) {
+  if (options.allowRemote !== false && hasVisionProvider() && !config.aiMock) {
     try {
       const mime = (await sharp(buffer).metadata()).format === "png" ? "image/png" : "image/jpeg";
       const chain = await withProviderChain<PaletteOverride>(async (provider) => {

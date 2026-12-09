@@ -39,7 +39,7 @@ test("검증 4 — 다른 소유자는 프로젝트와 사진에 접근할 수 �
 
   const intruder = await playwrightRequest.newContext({
     baseURL: BASE_URL,
-    extraHTTPHeaders: { "x-ndp-owner": "intruder-owner-0001" },
+    extraHTTPHeaders: { cookie: "ndp_owner=intruder-owner-0001" },
   });
   try {
     const projectResponse = await intruder.get(`/api/projects/${id}`);

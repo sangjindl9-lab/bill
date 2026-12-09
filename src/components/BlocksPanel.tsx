@@ -220,7 +220,7 @@ export default function BlocksPanel(props: Props) {
           <p className="small muted">
             {settings
               ? settings.externalCalls
-                ? `제공자 ${settings.provider} · 모델 ${settings.model ?? "-"} · 남은 예산 ${settings.remainingKrw.toLocaleString("ko-KR")}원`
+                ? `제공자 ${settings.provider} · 모델 ${settings.model ?? "-"}`
                 : `유료 AI 꺼짐 · ${settings.provider} 로컬 모드 · 외부 전송 없음 · 비용 0원`
               : "AI 설정을 불러오는 중…"}
           </p>

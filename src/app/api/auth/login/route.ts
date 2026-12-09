@@ -1,3 +1,5 @@
+import { LIMITS, clearHits, clientIp, isLimited, recordHit } from "@/lib/security/rateLimit";
+import { HttpError } from "@/lib/security/errors";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
@@ -16,10 +18,25 @@ export async function POST(request: NextRequest) {
   try {
     const body = await readJson(request, schema);
     const store = repos();
+    const ip = clientIp(request);
+    const emailKey = body.email.trim().toLowerCase().slice(0, 120);
+    if (isLimited(LIMITS.userLoginIp, ip) || isLimited(LIMITS.userLoginEmail, emailKey)) {
+      throw new HttpError(429, "로그인 시도가 너무 많습니다. 10분 뒤 다시 시도해 주세요.", "too_many_attempts");
+    }
     // 이미 다른 회원으로 로그인된 브라우저라면 그 계정의 작업을 넘겨받지 않는다(계정 간 탈취 방지).
     const alreadySignedIn = currentUser(store, request) !== null;
     const guestOwnerKey = alreadySignedIn ? null : resolveOwnerKey(store, request);
-    const user = login(store, body);
+    let user;
+    try {
+      user = login(store, body);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        recordHit(LIMITS.userLoginIp, ip);
+        recordHit(LIMITS.userLoginEmail, emailKey);
+      }
+      throw error;
+    }
+    clearHits(LIMITS.userLoginEmail, emailKey);
     // 로그인 전에 게스트로 만든 작업만 회원 계정으로 넘겨 사용량에 반영한다.
     claimGuestWork(store, guestOwnerKey, user.ownerKey);
     const response = ok({ user: publicUser(user) });

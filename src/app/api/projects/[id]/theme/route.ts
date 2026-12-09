@@ -1,3 +1,4 @@
+import { reserveTextCall } from "@/lib/ai/textGate";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
@@ -57,7 +58,17 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     const buffer = Buffer.from(await file.arrayBuffer());
     if (buffer.byteLength > MAX_BYTES) throw badRequest("레퍼런스 이미지는 15MB 이하만 올릴 수 있습니다.");
 
-    const extracted = await extractPalette(buffer, file.name);
+    // 외부 Vision 호출은 예산·빈도 한도 안에서만 한다. 막히면 로컬 색 추출로 처리한다.
+    const ticket = reserveTextCall(store, project, "palette");
+    let extracted: Awaited<ReturnType<typeof extractPalette>>;
+    try {
+      extracted = await extractPalette(buffer, file.name, { allowRemote: ticket !== null });
+      if (extracted.provider.startsWith("local")) ticket?.fail("로컬 추출로 처리");
+      else ticket?.succeed();
+    } catch (error) {
+      ticket?.fail(error instanceof Error ? error.message : "색감 추출 실패");
+      throw error;
+    }
     applyPalette(store, project, extracted.palette);
 
     return ok(

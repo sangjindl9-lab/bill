@@ -6,6 +6,7 @@ import { repos } from "@/lib/repos";
 import { SHOWCASE_ITEMS } from "@/lib/landing/showcases";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/" },
   title: "누구나 상세 페이지 — 사진 1장으로 2분 만에 완성하는 AI 상세페이지",
   description:
     "상품 사진 1장을 올리면 AI가 착용컷·연출컷·판매 카피를 만들고, 말 한마디로 고쳐 쿠팡·스마트스토어·토스·자사몰 규격 그대로 내보냅니다. 수정은 0코인.",

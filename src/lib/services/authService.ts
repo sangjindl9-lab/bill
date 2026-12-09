@@ -77,7 +77,15 @@ export function loginWithGoogle(
   const existing = repos.users.findByEmail(email);
   if (existing) {
     if (existing.status === "suspended") throw forbidden("정지된 계정입니다. 운영자에게 문의해 주세요.");
-    repos.users.update(existing.id, { lastLoginAt: now });
+    // 이메일 가입에는 인증 절차가 없다. 남이 이 주소로 먼저 가입해 둔 계정일 수 있으므로,
+    // Google 이 소유를 확인해 준 첫 로그인 때 기존 비밀번호를 무효화한다(이후에는 Google 로 로그인).
+    const linkedKey = `google-linked:${existing.id}`;
+    if (!repos.settings.get(linkedKey) && repos.settings.get(`signup-provider:${existing.id}`) !== "google") {
+      repos.users.update(existing.id, { passwordHash: hashPassword(randomUUID()), lastLoginAt: now });
+      repos.settings.set(linkedKey, now);
+    } else {
+      repos.users.update(existing.id, { lastLoginAt: now });
+    }
     return { user: { ...existing, lastLoginAt: now }, created: false };
   }
 
