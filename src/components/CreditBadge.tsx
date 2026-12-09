@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { apiFetch } from "@/lib/client/api";
 
 interface PlanSummary {
@@ -20,6 +21,7 @@ interface AuthSummary {
  * 게스트 체험분을 회원 계정의 크레딧처럼 보여 주면 오해를 준다.
  */
 export default function CreditBadge() {
+  const pathname = usePathname();
   const [data, setData] = useState<PlanSummary | null>(null);
   const [user, setUser] = useState<AuthSummary["user"] | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -37,8 +39,12 @@ export default function CreditBadge() {
     }
   }, []);
 
+  // 페이지를 옮길 때마다(로그인·로그아웃 직후 포함) 다시 읽는다.
   useEffect(() => {
     void load();
+  }, [load, pathname]);
+
+  useEffect(() => {
     const timer = setInterval(() => void load(), 60_000);
     return () => clearInterval(timer);
   }, [load]);
