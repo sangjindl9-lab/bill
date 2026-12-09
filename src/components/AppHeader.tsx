@@ -6,6 +6,7 @@ import type { PublicUser } from "@/lib/domain/users";
 import { usePathname, useRouter } from "next/navigation";
 import CreditBadge from "@/components/CreditBadge";
 import NotificationBell from "@/components/NotificationBell";
+import BrandMark from "@/components/BrandMark";
 
 const MAIN_NAV = [
   { href: "/", label: "홈" },
@@ -75,9 +76,7 @@ export default function AppHeader() {
       <header className="app-header">
       <div className="app-header-inner">
         <a className="brand" href="/" data-testid="app-title">
-          <span className="brand-mark" aria-hidden="true">
-            누
-          </span>
+          <BrandMark />
           <span className="brand-text">
             누구나 <b>상세 페이지</b>
           </span>

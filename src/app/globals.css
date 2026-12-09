@@ -90,12 +90,17 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 16px;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  /* 선 색 — 밝은 화면은 차콜, 어두운 배경은 각 컨텍스트에서 흰색으로 엎는다. */
+  color: #0f172a;
+}
+
+.brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .app-nav {
@@ -1236,16 +1241,13 @@ a {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
   width: 34px;
   height: 34px;
-  border-radius: 11px;
-  background: linear-gradient(150deg, #1d4ed8, #1d4ed8);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 800;
-  box-shadow: 0 8px 16px -10px rgba(10, 66, 53, 0.9);
+  color: #0f172a;
 }
 
 .brand-text b {
@@ -1418,9 +1420,8 @@ a {
 .app-footer .footer-brand .brand-mark {
   width: 28px;
   height: 28px;
-  border-radius: 9px;
-  font-size: 13px;
-  box-shadow: none;
+  /* 푸터는 남색 배경 — 모노그램 선을 흰색으로 */
+  color: #fff;
 }
 
 .app-footer ul {
@@ -3973,8 +3974,6 @@ h2 {
   .brand-mark {
     width: 30px;
     height: 30px;
-    border-radius: 9px;
-    font-size: 13px;
   }
 
   .credit-badge {
@@ -4070,10 +4069,7 @@ h1, h2, h3, h4 {
 .brand-mark {
   width: 34px;
   height: 34px;
-  border-radius: 11px;
-  background: linear-gradient(160deg, #1d4ed8, #0f172a);
-  font-size: 15px;
-  box-shadow: var(--shadow-sm);
+  color: #0f172a;
 }
 
 .app-nav {
@@ -5434,6 +5430,13 @@ button.chip:hover {
   font-weight: 800;
   font-size: 15.5px;
   letter-spacing: -0.02em;
+}
+
+/* 관리자 상단바는 남색 배경 — 모노그램 선을 흰색으로 */
+.admin-topbar-brand .brand-mark {
+  width: 30px;
+  height: 30px;
+  color: #fff;
 }
 
 .admin-topbar-brand b {

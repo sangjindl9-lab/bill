@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
+import BrandMark from "@/components/BrandMark";
 
 const FOOTER_LINKS = [
   { href: "/workspace", label: "작업실" },
@@ -37,9 +38,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <div className="app-footer-inner">
           <div>
             <span className="footer-brand">
-              <span className="brand-mark" aria-hidden="true">
-                누
-              </span>
+              <BrandMark />
               누구나 상세 페이지
             </span>
             <p>상품 사진 1장에서 판매용 상세페이지까지.</p>

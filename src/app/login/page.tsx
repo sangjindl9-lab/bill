@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/client/api";
 import type { PublicUser } from "@/lib/domain/users";
+import BrandMark from "@/components/BrandMark";
 
 type Mode = "login" | "signup";
 
@@ -58,9 +59,7 @@ export default function LoginPage() {
     <div className="auth-shell" data-testid="login-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <span className="brand-mark" aria-hidden="true">
-            누
-          </span>
+          <BrandMark />
           <div>
             <strong>누구나 상세 페이지</strong>
             <p className="small muted">내 상품·크레딧·결제 내역을 계정에 모아 둡니다.</p>

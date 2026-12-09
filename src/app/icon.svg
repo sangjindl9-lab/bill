@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- 누구나 상세 페이지 파비콘 — 헤더 로고와 같은 '누' 모노그램 -->
+  <rect x="0" y="0" width="48" height="48" rx="11" fill="#ffffff" />
+  <g fill="none" stroke="#0F172A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5" y="5" width="38" height="38" rx="11" />
+    <path d="M15.1 13.3v7.1h19.4" />
+    <path d="M12.9 27h22.2" />
+    <path d="M24 27v7.5" />
+  </g>
+</svg>

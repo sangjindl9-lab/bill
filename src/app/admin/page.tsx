@@ -6,6 +6,7 @@ import type { Payment } from "@/lib/domain/payments";
 import type { AiOpsLimits } from "@/lib/domain/adminOps";
 import type { DashboardView, SystemStatus } from "@/lib/services/adminOpsService";
 import AdminDashboard from "@/components/admin/AdminDashboard";
+import BrandMark from "@/components/BrandMark";
 import AdminMembers, { type Member } from "@/components/admin/AdminMembers";
 import AdminApiUsage from "@/components/admin/AdminApiUsage";
 import AdminRevenue from "@/components/admin/AdminRevenue";
@@ -148,7 +149,7 @@ export default function AdminPage() {
         <div className="auth-card">
           <a className="admin-back" href="/" data-testid="admin-back-site">← 사이트로</a>
           <div className="auth-brand">
-            <span className="brand-mark" aria-hidden="true">누</span>
+            <BrandMark />
             <div>
               <strong>관리자 로그인</strong>
               <p className="small muted">매출·API 사용량·회원·운영 설정은 관리자만 볼 수 있습니다.</p>
@@ -191,7 +192,7 @@ export default function AdminPage() {
       <header className="admin-topbar" data-testid="admin-header">
         <div className="admin-topbar-inner">
           <a className="admin-topbar-brand" href="/admin">
-            <span className="brand-mark" aria-hidden="true">누</span>
+            <BrandMark />
             <span className="admin-brand-full">
               누구나 상세 페이지 <b>· Admin</b>
             </span>
