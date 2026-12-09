@@ -339,6 +339,7 @@ export function pgClientConfig(repos: Repositories): { provider: PgProvider; mod
 export const PAYMENT_POLICY = {
   notice: "결제는 PG 승인 완료 후에만 반영됩니다. 승인되지 않은 주문은 대기로 남고 크레딧이 늘지 않습니다.",
   refund: "디지털 상품 특성상 결제 후 생성 전이라면 전액 환불, 생성이 시작된 뒤에는 사용한 크레딧을 제외하고 환불합니다.",
+  credit: "월 제공 크레딧은 해당 결제 주기에만 사용할 수 있으며 다음 달로 이월되지 않습니다.",
   termsVersion: "2026-12-09",
 };
 

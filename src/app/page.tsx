@@ -8,7 +8,7 @@ import { SHOWCASE_ITEMS } from "@/lib/landing/showcases";
 export const metadata: Metadata = {
   title: "누구나 상세 페이지 — 사진 1장으로 2분 만에 완성하는 AI 상세페이지",
   description:
-    "상품 사진 1장을 올리면 AI가 착용컷·연출컷·판매 카피를 만들고, 말 한마디로 고쳐 쿠팡·스마트스토어 규격 그대로 내보냅니다. 수정은 0코인, 남은 크레딧은 100% 이월.",
+    "상품 사진 1장을 올리면 AI가 착용컷·연출컷·판매 카피를 만들고, 말 한마디로 고쳐 쿠팡·스마트스토어·토스·자사몰 규격 그대로 내보냅니다. 수정은 0코인.",
 };
 
 const STRENGTHS = [
@@ -17,7 +17,7 @@ const STRENGTHS = [
     num: "01",
     title: "건당 1,990원부터, 수정은 0원",
     body: "스타터 19,900원에 월 10건. 카피·색상·배치·재출력은 몇 번을 해도 크레딧이 빠지지 않아 실제 비용이 그대로 멈춥니다.",
-    badge: "남은 크레딧 100% 이월",
+    badge: "수정·재출력 무제한",
   },
   {
     icon: "✏️",
@@ -93,8 +93,8 @@ const FAQ = [
     a: "카피·텍스트·색상·배치 수정과 다시 내보내기는 0코인입니다. AI 착용컷·연출컷·디테일컷이나 움직이는 GIF를 새로 만들 때만 1건을 씁니다.",
   },
   {
-    q: "남은 크레딧이 이월되나요?",
-    a: "네. 이번 달에 쓰지 않은 크레딧은 최대 1개월, 월 포함량의 100%까지 다음 달로 이월됩니다. 이월되지 않는 서비스와 다른 점입니다.",
+    q: "쓰지 않은 크레딧은 다음 달로 넘어가나요?",
+    a: "아니요. 월 제공 크레딧은 결제한 달에만 사용할 수 있고, 쓰지 않은 크레딧은 다음 달로 이월되지 않습니다(매월 리셋). 대신 카피·색상·배치 수정과 재출력은 0코인이라 크레딧이 줄지 않습니다.",
   },
   {
     q: "어떤 판매처에 바로 올릴 수 있나요?",
@@ -171,8 +171,8 @@ export default async function LandingPage() {
                 <span>카피·색·배치 수정</span>
               </div>
               <div className="lp-stat">
-                <strong>100%</strong>
-                <span>남은 크레딧 이월</span>
+                <strong>4곳</strong>
+                <span>판매처 규격 프리셋</span>
               </div>
             </div>
           </div>
@@ -331,9 +331,9 @@ export default async function LandingPage() {
                 <span>카피·색상·배치·내보내기 무제한</span>
               </div>
               <div className="lp-band-item">
-                <strong>100%</strong>
-                <b>크레딧 이월</b>
-                <span>못 쓴 크레딧은 다음 달로</span>
+                <strong>4종</strong>
+                <b>판매처 규격</b>
+                <span>스마트스토어·쿠팡·토스·자사몰</span>
               </div>
             </div>
           </div>
@@ -346,7 +346,7 @@ export default async function LandingPage() {
           <div className="lp-section-head">
             <span className="lp-kicker">Pricing</span>
             <h2 className="lp-h2">필요한 만큼만, 약정 없이</h2>
-            <p className="lp-lead">모든 플랜에 수정 0코인 · 크레딧 이월 · 약정 없음이 똑같이 적용됩니다.</p>
+            <p className="lp-lead">모든 플랜에 수정 0코인 · 판매처 규격 출력 · 약정 없음이 똑같이 적용됩니다.</p>
           </div>
           <div className="lp-plans" data-testid="landing-pricing">
             {plans.map((plan) => (

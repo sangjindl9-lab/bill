@@ -34,7 +34,6 @@ const schema = z.object({
     })
     .optional(),
   signupBonusProjects: z.number().int().min(0).max(10_000).optional(),
-  creditRollover: z.boolean().optional(),
   notice: z
     .object({
       enabled: z.boolean().optional(),
@@ -92,7 +91,6 @@ export async function PUT(request: NextRequest) {
     const ops = saveOpsSettings(store, {
       plans: body.plans,
       signupBonusProjects: body.signupBonusProjects,
-      creditRollover: body.creditRollover,
       notice: body.notice,
       maintenance: body.maintenance,
     });

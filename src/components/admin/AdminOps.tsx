@@ -29,7 +29,6 @@ export default function AdminOps({ onChanged }: { onChanged: () => void }) {
   const [plans, setPlans] = useState<PlanPolicy | null>(null);
   const [form, setForm] = useState({
     signupBonusProjects: 0,
-    creditRollover: true,
     noticeEnabled: false,
     noticeText: "",
     noticeLink: "",
@@ -48,7 +47,6 @@ export default function AdminOps({ onChanged }: { onChanged: () => void }) {
     setPlans(next.ops.plans);
     setForm({
       signupBonusProjects: next.ops.signupBonusProjects,
-      creditRollover: next.ops.creditRollover,
       noticeEnabled: next.ops.notice.enabled,
       noticeText: next.ops.notice.text,
       noticeLink: next.ops.notice.link,
@@ -181,15 +179,10 @@ export default function AdminOps({ onChanged }: { onChanged: () => void }) {
             <em className="muted small">가입 즉시 지급되는 추가 생성 크레딧</em>
           </label>
           <label className="field">
-            <span>크레딧 이월</span>
-            <select
-              value={form.creditRollover ? "on" : "off"}
-              onChange={(event) => setForm({ ...form, creditRollover: event.target.value === "on" })}
-              data-testid="ops-rollover"
-            >
-              <option value="on">이월함 (요금제 안내에 표시)</option>
-              <option value="off">이월 안 함</option>
-            </select>
+            <span>크레딧 정책</span>
+            <p className="small muted" style={{ margin: 0 }} data-testid="ops-rollover">
+              월 제공 크레딧은 <b>이월하지 않습니다</b>. 결제 주기(월)마다 리셋되고, 쓰지 않은 크레딧은 다음 달로 넘어가지 않습니다.
+            </p>
           </label>
         </div>
         <div className="row" style={{ justifyContent: "flex-end" }}>
@@ -197,7 +190,7 @@ export default function AdminOps({ onChanged }: { onChanged: () => void }) {
             type="button"
             className="btn btn-small"
             disabled={busy}
-            onClick={() => save({ signupBonusProjects: form.signupBonusProjects, creditRollover: form.creditRollover })}
+            onClick={() => save({ signupBonusProjects: form.signupBonusProjects })}
             data-testid="ops-credit-save"
           >
             크레딧 정책 저장

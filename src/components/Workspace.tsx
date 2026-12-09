@@ -128,7 +128,7 @@ export default function Workspace() {
               요금제 · 충전
             </a>
             <a className="btn btn-outline btn-small" href="/plans">
-              크레딧 이월 안내
+              크레딧·요금제 안내
             </a>
           </div>
         </section>

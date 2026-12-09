@@ -57,7 +57,6 @@ export function readOpsSettings(repos: Repositories): OpsSettings {
     return {
       plans,
       signupBonusProjects: parseIntInRange(parsed.signupBonusProjects, 0, 10_000, 0),
-      creditRollover: parsed.creditRollover !== false,
       notice: {
         enabled: Boolean(notice.enabled),
         text: String(notice.text ?? "").slice(0, 300),
@@ -78,7 +77,6 @@ export function readOpsSettings(repos: Repositories): OpsSettings {
 export interface OpsSettingsPatch {
   plans?: Partial<Record<PlanId, Partial<PlanPolicyRow>>>;
   signupBonusProjects?: number;
-  creditRollover?: boolean;
   notice?: Partial<NoticeSettings>;
   maintenance?: Partial<{ enabled: boolean; message: string }>;
 }
@@ -104,7 +102,6 @@ export function saveOpsSettings(repos: Repositories, patch: OpsSettingsPatch): O
       patch.signupBonusProjects === undefined
         ? current.signupBonusProjects
         : parseIntInRange(patch.signupBonusProjects, 0, 10_000, current.signupBonusProjects),
-    creditRollover: patch.creditRollover === undefined ? current.creditRollover : Boolean(patch.creditRollover),
     notice: {
       enabled: patch.notice?.enabled === undefined ? current.notice.enabled : Boolean(patch.notice.enabled),
       text: patch.notice?.text === undefined ? current.notice.text : String(patch.notice.text).slice(0, 300),

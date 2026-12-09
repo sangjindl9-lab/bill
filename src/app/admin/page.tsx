@@ -144,8 +144,9 @@ export default function AdminPage() {
 
   if (!admin) {
     return (
-      <div className="auth-shell" data-testid="admin-login">
+      <div className="auth-shell admin-auth" data-testid="admin-login">
         <div className="auth-card">
+          <a className="admin-back" href="/" data-testid="admin-back-site">← 사이트로</a>
           <div className="auth-brand">
             <span className="brand-mark" aria-hidden="true">누</span>
             <div>
@@ -186,19 +187,34 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="stack admin-shell" data-testid="admin-dashboard">
-      <div className="row between" style={{ flexWrap: "wrap", gap: 12 }}>
+    <div className="admin-page" data-testid="admin-dashboard">
+      <header className="admin-topbar" data-testid="admin-header">
+        <div className="admin-topbar-inner">
+          <a className="admin-topbar-brand" href="/admin">
+            <span className="brand-mark" aria-hidden="true">누</span>
+            <span>
+              누구나 상세 페이지 <b>· Admin</b>
+            </span>
+          </a>
+          <div className="admin-topbar-actions">
+            <a className="btn btn-small" href="/" data-testid="admin-goto-site">사이트로 이동</a>
+            <a className="btn btn-small admin-hide-sm" href="/api/health" target="_blank" rel="noreferrer">
+              헬스 체크
+            </a>
+            <button type="button" className="btn btn-small" onClick={logout} data-testid="admin-logout">
+              로그아웃
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="stack admin-shell">
         <div>
           <h1 style={{ margin: 0 }}>관리자 센터</h1>
           <p className="muted small" style={{ margin: "4px 0 0" }}>
             매출·결제, AI 사용량과 원가, 회원, 요금제·공지·점검 설정을 한 화면에서 관리합니다.
           </p>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <a className="btn btn-small" href="/api/health" target="_blank" rel="noreferrer">헬스 체크</a>
-          <button type="button" className="btn btn-small" onClick={logout}>로그아웃</button>
-        </div>
-      </div>
 
       {error && <div className="notice notice-danger" role="alert" data-testid="admin-error">{error}</div>}
       {notice && <div className="notice notice-info small" data-testid="admin-notice">{notice}</div>}
@@ -243,6 +259,7 @@ export default function AdminPage() {
       {tab === "ops" && <AdminOps onChanged={load} />}
 
       {tab === "pg" && data && <AdminPg pg={data.pg} busy={busy} onSave={savePg} />}
+      </div>
     </div>
   );
 }

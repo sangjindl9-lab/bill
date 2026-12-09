@@ -84,6 +84,8 @@ test.describe("관리자 센터 · 매출·API·운영 설정", () => {
     await expect(page.getByTestId("revenue-notice")).toContainText("대기 주문을 취소", { timeout: 30_000 });
     await expect(row).toContainText("실패", { timeout: 20_000 });
 
+    // 회원 가입으로 관리자 쿠키가 지워지므로(보안 분리) 내려받기 전에 다시 로그인한다.
+    await adminLogin(request);
     const csv = await request.get("/api/admin/revenue/export?period=all");
     expect(csv.status()).toBe(200);
     expect(csv.headers()["content-type"]).toContain("text/csv");

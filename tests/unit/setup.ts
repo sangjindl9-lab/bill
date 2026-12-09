@@ -11,6 +11,9 @@ process.env.NDP_STORAGE_DIR = path.join(dataDir, `storage-${runId}`);
 process.env.NDP_AI_MODE = "disabled";
 process.env.NDP_AI_MONTHLY_BUDGET_KRW = "0";
 process.env.NDP_MAX_UPLOAD_MB = "15";
+// 테스트용 관리자 자격 — 실제 비밀번호는 환경변수로만 주입한다.
+process.env.ADMIN_ID = process.env.ADMIN_ID || "admin";
+process.env.ADMIN_PW = process.env.ADMIN_PW || "ndp-unit-admin-pw";
 // 보안 검증용 가짜 키 — 실제 호출은 하지 않는다(NDP_AI_MODE=disabled).
 process.env.ANTHROPIC_API_KEY = "sk-ant-test-SECRET-KEY-1234567890";
 

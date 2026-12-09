@@ -277,8 +277,10 @@ export const CREDIT_RULES = [
   "카피 수정·텍스트 편집·내 사진 배치는 0크레딧(무료)",
   "AI 착용·연출·디테일 컷과 움직이는 GIF를 새로 만들 때만 1건 = 1크레딧",
   "크레딧을 다 써도 카피 수정·다시 내보내기는 계속 무료",
-  "남은 크레딧은 다음 달로 이월 (최대 1개월, 월 포함량의 100%까지)",
 ];
+
+/** 월 제공 크레딧은 결제 주기에만 쓴다 — 이월하지 않는다(사용자 지시 2026-12-09). */
+export const CREDIT_RULE_NO_ROLLOVER = "월 제공 크레딧은 해당 결제 주기에만 사용 (다음 달로 이월되지 않고 매월 리셋)";
 
 export const PLANS: PlanDefinition[] = [
   {
@@ -312,7 +314,7 @@ export const PLANS: PlanDefinition[] = [
     overageKrw: 2_500,
     trialDays: null,
     recommended: true,
-    features: ["AI 상세페이지 월 30건", "스타터의 모든 기능", "일괄 제작(CSV·XLSX)", "다국어(영·일) 번역", "브랜드 키트", "크레딧 이월"],
+    features: ["AI 상세페이지 월 30건", "스타터의 모든 기능", "일괄 제작(CSV·XLSX)", "다국어(영·일) 번역", "브랜드 키트", "카테고리 맞춤 AI 장면"],
   },
   {
     id: "agency",
@@ -323,7 +325,7 @@ export const PLANS: PlanDefinition[] = [
     overageKrw: 2_500,
     trialDays: null,
     recommended: false,
-    features: ["AI 상세페이지 월 100건", "프로의 모든 기능", "팀 협업 5인·권한·검수", "웹훅·연동", "우선 처리", "크레딧 이월"],
+    features: ["AI 상세페이지 월 100건", "프로의 모든 기능", "팀 협업 5인·권한·검수", "웹훅·연동", "우선 처리", "쿠팡·스마트스토어·토스 규격 출력"],
   },
 ];
 

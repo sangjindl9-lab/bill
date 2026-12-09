@@ -17,15 +17,24 @@ function cookieOptions(request: NextRequest, maxAge: number) {
 }
 
 export function setUserCookie(response: NextResponse, request: NextRequest, userId: string): void {
-  response.cookies.set({ ...cookieOptions(request, USER_TOKEN_TTL), name: USER_COOKIE, value: createToken(userId, USER_TOKEN_TTL) });
+  response.cookies.set({
+    ...cookieOptions(request, USER_TOKEN_TTL),
+    name: USER_COOKIE,
+    value: createToken(userId, USER_TOKEN_TTL, Date.now(), "user"),
+  });
 }
 
 export function setAdminCookie(response: NextResponse, request: NextRequest): void {
   response.cookies.set({
     ...cookieOptions(request, ADMIN_TOKEN_TTL),
     name: ADMIN_COOKIE,
-    value: createToken(adminSubject(), ADMIN_TOKEN_TTL),
+    value: createToken(adminSubject(), ADMIN_TOKEN_TTL, Date.now(), "admin"),
   });
+}
+
+/** 회원 로그인·로그아웃 시 관리자 세션이 남아 있지 않도록 즉시 지운다. */
+export function clearAdminCookie(response: NextResponse, request: NextRequest): void {
+  response.cookies.set({ ...cookieOptions(request, 0), maxAge: 0, name: ADMIN_COOKIE, value: "" });
 }
 
 export function clearAuthCookies(response: NextResponse, request: NextRequest): void {
@@ -43,9 +52,9 @@ export function resetOwnerCookie(response: NextResponse, request: NextRequest): 
   response.cookies.set({ ...cookieOptions(request, 0), name: OWNER_COOKIE, value: "" });
 }
 
-function readSubject(request: NextRequest, name: string): string | null {
+function readSubject(request: NextRequest, name: string, purpose: "user" | "admin" = "user"): string | null {
   const cookies = parseCookies(request.headers.get("cookie"));
-  return readToken(cookies[name]);
+  return readToken(cookies[name], Date.now(), purpose);
 }
 
 export function currentUser(repos: Repositories, request: NextRequest): User | null {
@@ -66,7 +75,9 @@ export function requireUser(repos: Repositories, request: NextRequest): User {
 }
 
 export function isAdmin(request: NextRequest): boolean {
-  const subject = readSubject(request, ADMIN_COOKIE);
+  // 관리자 세션은 관리자 용도로 서명된 전용 쿠키로만 인정한다. 회원 쿠키(ndp_user)와 섞이지 않는다.
+  const subject = readSubject(request, ADMIN_COOKIE, "admin");
+  if (!subject) return false;
   return subject === adminSubject();
 }
 

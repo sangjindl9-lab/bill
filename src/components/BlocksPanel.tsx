@@ -991,8 +991,8 @@ export default function BlocksPanel(props: Props) {
           </p>
           <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
             {[
-              { label: "다크 네이비 + 골드", patch: { primary: "#1B2A4A", accent: "#64748b", background: "#0F1420", text: "#f8fafc" } },
-              { label: "따뜻한 아이보리", patch: { primary: "#64748b", accent: "#64748b", background: "#f8fafc", text: "#64748b" } },
+              { label: "다크 네이비 + 골드", patch: { primary: "#1B2A4A", accent: "#C8A165", background: "#0F1420", text: "#F3F1EA" } },
+              { label: "따뜻한 아이보리", patch: { primary: "#6B5842", accent: "#B08654", background: "#F6F1E7", text: "#2A241C" } },
               { label: "깔끔한 화이트", patch: { primary: "#1F1F1F", accent: "#C0392B", background: "#FFFFFF", text: "#161616" } },
               { label: "민트 + 그레이", patch: { primary: "#1F5B4E", accent: "#7FD1B9", background: "#F2F8F5", text: "#1C2B26" } },
             ].map((preset) => (

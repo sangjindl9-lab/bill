@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { fail, ok, readJson } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { bindOwnerCookie, setUserCookie } from "@/lib/auth/cookies";
+import { bindOwnerCookie, clearAdminCookie, setUserCookie } from "@/lib/auth/cookies";
 import { publicUser, signup } from "@/lib/services/authService";
 
 export const runtime = "nodejs";
@@ -21,6 +21,8 @@ export async function POST(request: NextRequest) {
     const response = ok({ user: publicUser(user) }, { status: 201 });
     setUserCookie(response, request, user.id);
     bindOwnerCookie(response, request, user.ownerKey);
+    // 회원 세션과 관리자 세션은 섞지 않는다.
+    clearAdminCookie(response, request);
     return response;
   } catch (error) {
     return fail(error);

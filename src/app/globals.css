@@ -5320,3 +5320,100 @@ button.chip:hover {
     font-size: 15.5px;
   }
 }
+
+/* ── 관리자 전용 화면 (일반 헤더·푸터 없이 독립) ─────────────── */
+.app-main:has(> .admin-page),
+.app-main:has(> .admin-auth) {
+  max-width: none;
+  padding: 0;
+}
+
+.admin-page {
+  min-height: calc(100vh - 0px);
+  background: #f8fafc;
+}
+
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: #0f172a;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.admin-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+}
+
+.admin-topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15.5px;
+  letter-spacing: -0.02em;
+}
+
+.admin-topbar-brand b {
+  color: #93c5fd;
+  font-weight: 800;
+}
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-topbar-actions .btn,
+.admin-topbar-actions .btn.btn-small {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.admin-topbar-actions .btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.admin-page .admin-shell {
+  padding: 20px 24px 56px;
+}
+
+.admin-auth {
+  min-height: 100vh;
+}
+
+.admin-back {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .admin-topbar-inner {
+    padding: 8px 12px;
+  }
+
+  .admin-topbar-brand {
+    font-size: 14px;
+  }
+
+  .admin-hide-sm {
+    display: none;
+  }
+
+  .admin-page .admin-shell {
+    padding: 14px 14px 44px;
+  }
+}

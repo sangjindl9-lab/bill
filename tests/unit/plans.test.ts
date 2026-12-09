@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CREDIT_PACKS, PLANS } from "@/lib/domain/phase23";
+import { OPS_SETTINGS_KEY } from "@/lib/domain/adminOps";
+import { planOverview } from "@/lib/plans/service";
+import { testContext } from "./helpers";
 
 /** 실서버 실측: Gemini 무료 분석 + OpenAI gpt-image-2 이미지 3장 + 카피 생성 1건 ≈ 800원 */
 const COST_PER_PROJECT_KRW = 800;
@@ -40,5 +43,16 @@ describe("요금제 정책", () => {
     for (const pack of CREDIT_PACKS) {
       expect(pack.priceKrw).toBeGreaterThan(pack.count * COST_PER_PROJECT_KRW);
     }
+  });
+
+  it("크레딧은 이월되지 않고 당월에만 쓴다", () => {
+    const { repos } = testContext();
+
+    // 예전에 이월 설정을 저장해 둔 DB 도 이월 문구를 다시 만들지 않는다.
+    repos.settings.set(OPS_SETTINGS_KEY, JSON.stringify({ creditRollover: true }));
+    const rules = planOverview(repos, "unit-owner-plan-rollover").creditRules.join(" ");
+    expect(rules).toContain("이월되지 않고");
+    expect(rules).not.toContain("100%까지");
+    expect(rules).not.toContain("다음 달로 이월 (");
   });
 });

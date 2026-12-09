@@ -22,8 +22,10 @@ const MENU_EXTRA = [
   { href: "/integrations", label: "연동·웹훅" },
   { href: "/settings/brand", label: "브랜드 키트" },
   { href: "/settings/ai", label: "AI 설정·사용량" },
-  { href: "/admin", label: "관리자" },
 ];
+
+/** 관리자 세션이 확인된 경우에만 메뉴에 나타나는 항목 */
+const ADMIN_ENTRY = { href: "/admin", label: "관리자" };
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -34,6 +36,7 @@ export default function AppHeader() {
   const pathname = usePathname() ?? "/";
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -44,6 +47,15 @@ export default function AppHeader() {
       .then((data) => setUser(data.user))
       .catch(() => setUser(null));
   }, [pathname]);
+
+  // 관리자 세션일 때만 관리자 메뉴를 노출한다. 일반 방문자·회원에게는 절대 보이지 않는다.
+  useEffect(() => {
+    apiFetch<{ admin: boolean }>("/api/admin/login")
+      .then((data) => setAdmin(data.admin === true))
+      .catch(() => setAdmin(false));
+  }, [pathname]);
+
+  const menuItems = admin ? [...MAIN_NAV, ...MENU_EXTRA, ADMIN_ENTRY] : [...MAIN_NAV, ...MENU_EXTRA];
 
   return (
     <>
@@ -108,7 +120,7 @@ export default function AppHeader() {
 
       {menuOpen && (
         <nav className="app-menu" id="app-mobile-menu" aria-label="모바일 메뉴" data-testid="mobile-menu">
-          {[...MAIN_NAV, ...MENU_EXTRA].map((item) => (
+          {menuItems.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -123,7 +135,7 @@ export default function AppHeader() {
           </a>
           <div className="app-menu-foot">
             <strong>사진 1장으로 2분 만에 완성</strong>
-            카드 등록 없이 무료 1건 · 수정은 0코인 · 남은 크레딧 100% 이월
+            카드 등록 없이 무료 1건 · 수정은 0코인 · 쿠팡·스마트스토어 규격 출력
           </div>
         </nav>
       )}

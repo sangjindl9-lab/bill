@@ -46,8 +46,6 @@ export interface OpsSettings {
   plans: PlanPolicy;
   /** 신규 가입 무료 체험 크레딧(건) */
   signupBonusProjects: number;
-  /** 크레딧 이월 여부 (안내·표시용) */
-  creditRollover: boolean;
   notice: NoticeSettings;
   maintenance: MaintenanceSettings;
   updatedAt: string | null;
@@ -63,7 +61,6 @@ export const DEFAULT_PLAN_POLICY: PlanPolicy = {
 export const DEFAULT_OPS_SETTINGS: OpsSettings = {
   plans: DEFAULT_PLAN_POLICY,
   signupBonusProjects: 0,
-  creditRollover: true,
   notice: { enabled: false, text: "", link: "", level: "info" },
   maintenance: { enabled: false, message: "더 나은 서비스를 위해 잠시 점검 중입니다. 곧 다시 열겠습니다." },
   updatedAt: null,

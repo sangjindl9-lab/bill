@@ -1,4 +1,5 @@
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 
 function resolveFromCwd(value: string | undefined, fallback: string): string {
   const target = value?.trim() || fallback;
@@ -63,10 +64,15 @@ export const config = {
   translateKey: process.env.NDP_TRANSLATE_API_KEY || "",
 
   /** ── 관리자 · 회원 세션 ── */
-  // 운영에서는 Railway 환경변수로 주입한다. 코드에는 기본값만 두고 화면·로그에 노출하지 않는다.
-  adminId: process.env.ADMIN_ID || "admin",
-  adminPw: process.env.ADMIN_PW || "ddr3rdmix6014!",
-  authSecret: process.env.NDP_AUTH_SECRET || "ndp-dev-secret-change-in-production",
+  // 관리자 비밀번호는 환경변수(ADMIN_PW)로만 둔다. 값이 없으면 관리자 로그인은 닫힌다(코드에 기본 비밀번호를 두지 않는다).
+  adminId: (process.env.ADMIN_ID || "admin").trim(),
+  adminPw: (process.env.ADMIN_PW || "").trim(),
+  // 운영에서 NDP_AUTH_SECRET 이 없으면 알려진 기본값 대신 프로세스마다 새 시크릿을 쓴다(위조 불가, 재시작 시 세션 만료).
+  authSecret:
+    (process.env.NDP_AUTH_SECRET || "").trim() ||
+    (process.env.NODE_ENV === "production"
+      ? randomBytes(32).toString("hex")
+      : "ndp-dev-secret-change-in-production"),
 };
 
 export function hasAnthropicKey(): boolean {

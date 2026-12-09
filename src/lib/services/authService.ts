@@ -77,12 +77,16 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export function verifyAdminCredentials(id: string, password: string, repos?: Repositories): boolean {
-  if (!safeEqual(id.trim(), config.adminId)) return false;
+  const expectedId = config.adminId.trim();
+  if (!expectedId) return false;
+  if (!safeEqual(id.trim(), expectedId)) return false;
   // 관리자 화면에서 바꿔 저장한 비밀번호가 있으면 그 값으로 확인한다.
   if (repos) {
     const stored = verifyStoredAdminPassword(repos, password);
     if (stored !== null) return stored;
   }
+  // 환경변수 비밀번호가 없으면 기본 비밀번호를 추측할 수 없도록 무조건 막는다.
+  if (!config.adminPw) return false;
   return safeEqual(password, config.adminPw);
 }
 

@@ -17,7 +17,7 @@ interface PgInfo {
   mode: PgMode;
   clientKey: string;
   ready: boolean;
-  policy: { notice: string; refund: string; termsVersion: string };
+  policy: { notice: string; refund: string; credit?: string; termsVersion: string };
 }
 
 interface OrderResponse {
@@ -200,6 +200,7 @@ export default function CheckoutPage() {
             <li>결제 승인 전에는 크레딧이 늘지 않습니다.</li>
             <li>카피 수정·텍스트 편집·내 사진 배치는 결제와 무관하게 0크레딧입니다.</li>
             <li>{pg?.policy.refund ?? "생성 전에는 전액 환불, 생성 후에는 사용한 크레딧을 제외하고 환불합니다."}</li>
+            <li>{pg?.policy.credit ?? "월 제공 크레딧은 해당 결제 주기에만 사용할 수 있으며 다음 달로 이월되지 않습니다."}</li>
             <li>현재는 PG 키가 없으면 결제창을 열지 않고 “테스트 준비” 상태로 남깁니다.</li>
           </ul>
           <p className="small muted">약관 버전 {pg?.policy.termsVersion ?? "2026-12-09"} · 문의: 고객센터</p>
