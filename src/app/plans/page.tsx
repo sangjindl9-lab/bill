@@ -78,7 +78,7 @@ export default function PlansPage() {
           <section className="card stack">
             <div className="row between">
               <h2 style={{ margin: 0 }}>이번 달 사용량 ({data.usage.month})</h2>
-              <span className="chip chip-approved">{guest ? "무료 체험(비로그인)" : data.currentPlan.name}</span>
+              <span className="chip chip-approved">{guest ? "무료 체험(로그인 후)" : data.currentPlan.name}</span>
             </div>
             <div className="progress" aria-label="사용량 진행률">
               <span style={{ width: `${data.usage.percent}%` }} />

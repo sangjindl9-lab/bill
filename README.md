@@ -141,6 +141,10 @@ npm run dev                     # http://127.0.0.1:3100
 | `NDP_IMAGE_COST_KRW` | `120` | 외부 이미지 생성 건당 예상 비용 |
 | `NDP_TRANSLATE_PROVIDER` | `local` | `local`(사전) / `external`(유료·미검증) |
 | `NDP_WEBHOOK_ALLOW_LOOPBACK` | (빈 값) | **테스트 전용**. 1이면 127.0.0.1 수신 허용 |
+| `RESEND_API_KEY` | (없음) | 회원가입 이메일 인증번호 발송(Resend). 없으면 인증번호 없이 가입(기존 동작) |
+| `MAIL_FROM` | `누구나 상세 페이지 <lee@ieumerp.kr>` | 인증 메일 발신자 |
+| `NDP_TRIAL_IP_WINDOW_DAYS` | `30` | 같은 IP 를 무료 체험 사용으로 볼 기간(일). 공유 회선 오탐 완화 |
+| `NDP_EMAIL_CODE_HOURLY_IP_LIMIT` | `20` | 인증번호 발송 IP 당 시간당 한도 |
 
 ## 4. 구조
 
@@ -227,6 +231,22 @@ npm run test:e2e   # E2E (데스크톱 + 모바일 390px)
 3. **포트** Railway가 주입하는 `PORT` 사용(`npm start`)
 4. **빌드/시작** `npm ci && npm run build` / `npm start`
 5. 유료 AI·외부 이미지·번역·라이브 쇼핑몰 API·PG는 기본 OFF로 두고, 공식 자격증명이 준비되면 별도 승인 후 켭니다.
+
+## 9-2. 무료 체험 정책 · 회원 전용 생성 · 이메일 인증 (2026-12-10)
+
+| 구분 | 내용 |
+| --- | --- |
+| 생성 | **로그인 + 이메일 인증(또는 Google) 회원만**. `POST /api/projects`·`/generate`·`/api/batch`·`/api/batch/[id]/run`·`/api/sample` 은 비로그인 시 `401 login_required` |
+| 무료 체험 1건 | 새 상품 생성·에디터 미리보기·직접 편집·AI 명령·검수까지 가능 |
+| 내보내기·다운로드 | 플랜 `free` 이고 `bonus <= 0` 이면 `402 paid_export_required` — `POST /api/projects/[id]/export`, `GET /api/outputs/[id]`, 사진 `?download=1`, 대표 썸네일 생성, GIF 생성 |
+| 유료 | `starter`·`pro`·`agency` 또는 `credit-bonus > 0` 이면 정상 동작 |
+| 같은 기기·IP | `ndp_device` HttpOnly 쿠키 + IP HMAC 해시로 무료 체험 1회만 지급. 이미 쓴 기기·IP 의 새 계정은 무료 1건이 0건 → 생성 시 `402 trial_already_used` |
+| 이메일 | 일회용 메일 도메인 차단, Gmail 점(.)·플러스(+) 변형 중복 차단, 인증번호 6자리(10분·재발송 60초·5회) |
+
+- 관련 코드: `src/lib/plans/access.ts`(내보내기 판정), `src/lib/security/trial.ts`(기기·IP), `src/lib/security/emailGuard.ts`(일회용·별칭), `src/lib/mail/service.ts`(Resend 발송·코드 검증), `src/app/api/auth/send-code/route.ts`.
+- 운영 설정: Railway `nuguna-detail-page` 서비스에 `RESEND_API_KEY`, `MAIL_FROM` 을 둡니다(코드·저장소에 키를 넣지 않습니다).
+- 원문 IP 는 저장하지 않고 HMAC 해시만 남깁니다. IP 기록은 `NDP_TRIAL_IP_WINDOW_DAYS`(기본 30일) 뒤 무시합니다.
+- 단위 테스트: `tests/unit/paid-export-gate.test.ts`, `tests/unit/signup-guard.test.ts`.
 
 ## 9-0. 디자인 시스템 · 쇼케이스
 

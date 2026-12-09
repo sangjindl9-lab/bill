@@ -298,7 +298,7 @@ export default async function LandingPage() {
           <div className="lp-section-head">
             <span className="lp-kicker">How it works</span>
             <h2 className="lp-h2">4단계면 끝납니다</h2>
-            <p className="lp-lead">회원가입도, 카드 등록도 없이 바로 시작하세요.</p>
+            <p className="lp-lead">이메일 인증(또는 Google)만 하면 카드 등록 없이 시작합니다.</p>
           </div>
           <div className="lp-steps" data-testid="landing-steps">
             {STEPS.map((step, index) => (
@@ -333,7 +333,7 @@ export default async function LandingPage() {
               <div className="lp-band-item">
                 <strong>0원</strong>
                 <b>수정 · 재출력</b>
-                <span>카피·색상·배치·내보내기 무제한</span>
+                <span>카피·색상·배치 수정 무제한(유료 플랜 내보내기)</span>
               </div>
               <div className="lp-band-item">
                 <strong>4종</strong>
@@ -351,7 +351,7 @@ export default async function LandingPage() {
           <div className="lp-section-head">
             <span className="lp-kicker">Pricing</span>
             <h2 className="lp-h2">필요한 만큼만, 약정 없이</h2>
-            <p className="lp-lead">모든 플랜에 수정 0코인 · 판매처 규격 출력 · 약정 없음이 똑같이 적용됩니다.</p>
+            <p className="lp-lead">유료 플랜에는 수정 0코인 · 판매처 규격 출력 · 약정 없음이 똑같이 적용됩니다. 무료 체험은 미리보기·편집까지입니다.</p>
           </div>
           <div className="lp-plans" data-testid="landing-pricing">
             {plans.map((plan) => (
