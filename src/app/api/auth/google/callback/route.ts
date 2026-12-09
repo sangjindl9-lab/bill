@@ -6,7 +6,7 @@ import { bindOwnerCookie, clearAdminCookie, currentUser, setUserCookie } from "@
 import { loginWithGoogle } from "@/lib/services/authService";
 import { claimGuestWork } from "@/lib/services/claimService";
 import { readOwner } from "@/lib/security/session";
-import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE } from "../route";
+import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri } from "@/lib/auth/google";
 
 
 export const runtime = "nodejs";
@@ -25,12 +25,6 @@ interface TokenInfo {
   email_verified?: string | boolean;
   name?: string;
   error_description?: string;
-}
-
-function redirectUri(request: NextRequest): string {
-  const proto = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
-  return `${proto}://${host}/api/auth/google/callback`;
 }
 
 function failTo(request: NextRequest, code: string): NextResponse {
@@ -60,7 +54,7 @@ export async function GET(request: NextRequest) {
       code,
       client_id: config.googleClientId,
       client_secret: config.googleClientSecret,
-      redirect_uri: redirectUri(request),
+      redirect_uri: googleRedirectUri(request),
       grant_type: "authorization_code",
     }),
   });

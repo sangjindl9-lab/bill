@@ -2,18 +2,10 @@ import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { config, hasGoogleLogin } from "@/lib/config";
+import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri } from "@/lib/auth/google";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-export const GOOGLE_STATE_COOKIE = "ndp_oauth_state";
-export const GOOGLE_NEXT_COOKIE = "ndp_oauth_next";
-
-function redirectUri(request: NextRequest): string {
-  const proto = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
-  return `${proto}://${host}/api/auth/google/callback`;
-}
 
 /** Google 동의 화면으로 보낸다. state 는 쿠키에 두고 콜백에서 대조한다(CSRF 방지). */
 export async function GET(request: NextRequest) {
@@ -25,7 +17,7 @@ export async function GET(request: NextRequest) {
   const next = nextParam && nextParam.startsWith("/") ? nextParam : "/workspace";
   const params = new URLSearchParams({
     client_id: config.googleClientId,
-    redirect_uri: redirectUri(request),
+    redirect_uri: googleRedirectUri(request),
     response_type: "code",
     scope: "openid email profile",
     state,
@@ -34,7 +26,7 @@ export async function GET(request: NextRequest) {
     include_granted_scopes: "true",
   });
   const response = NextResponse.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
-  const secure = redirectUri(request).startsWith("https://");
+  const secure = googleRedirectUri(request).startsWith("https://");
   response.cookies.set({
     name: GOOGLE_STATE_COOKIE,
     value: state,
