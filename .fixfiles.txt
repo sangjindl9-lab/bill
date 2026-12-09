@@ -1,0 +1,13 @@
+src/app/api/banners/[id]/route.ts
+src/app/api/brand-kits/[id]/logo/route.ts
+src/app/api/brand-kits/[id]/route.ts
+src/app/api/integrations/webhooks/[id]/route.ts
+src/app/api/integrations/webhooks/[id]/test/route.ts
+src/app/api/integrations/webhooks/route.ts
+src/app/api/outputs/[outputId]/route.ts
+src/app/api/projects/[id]/banners/route.ts
+src/app/api/projects/[id]/duplicate/route.ts
+src/app/api/projects/route.ts
+src/app/api/sample/route.ts
+src/app/api/team/activity/route.ts
+src/app/api/team/route.ts

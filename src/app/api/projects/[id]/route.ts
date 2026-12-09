@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getStorage } from "@/lib/storage";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 
@@ -19,7 +18,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     return ok(loadBundle(store, project));
   } catch (error) {
     return fail(error);
@@ -30,7 +29,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, patchSchema);
     store.projects.update(project.id, body);
     const updated = getProjectOrThrow(store, id, project.ownerKey);
@@ -44,7 +43,7 @@ export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: 
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     store.projects.remove(project.id);
     await getStorage().removeProject(project.id);
     return ok({ deleted: true });

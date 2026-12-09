@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { forbidden, notFound, unauthorized } from "@/lib/security/errors";
-import { readOwner } from "@/lib/security/session";
 import { removeBanner } from "@/lib/services/bannerService";
 import { getStorage } from "@/lib/storage";
 
@@ -20,7 +19,7 @@ const patchSchema = z.object({
 export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     if (!ownerKey) throw unauthorized();
     const store = repos();
     const banner = store.banners.get(ownerKey, id);
@@ -38,7 +37,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
 export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     if (!ownerKey) throw unauthorized();
     await removeBanner(repos(), getStorage(), ownerKey, id);
     return ok({ deleted: true });

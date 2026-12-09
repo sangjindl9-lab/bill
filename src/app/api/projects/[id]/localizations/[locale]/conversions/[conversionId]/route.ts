@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { badRequest } from "@/lib/security/errors";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { approveConversion, localizationSummary } from "@/lib/i18n/service";
@@ -23,7 +22,7 @@ export async function POST(
     const store = repos();
     const actor = readActor(request);
     requirePermission(actor, "edit");
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, schema);
     const localization = approveConversion(store, project, locale, conversionId, body.approved);
     return ok({ localization, summary: localizationSummary(localization) });

@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
-import { fail, ok } from "@/lib/api";
+import { fail, ok, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { badRequest } from "@/lib/security/errors";
 import { addPhoto, getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 import { getStorage } from "@/lib/storage";
@@ -13,7 +12,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
 
     const form = await request.formData();
     const file = form.get("photo");

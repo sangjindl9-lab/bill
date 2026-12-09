@@ -16,6 +16,9 @@ export function claimGuestWork(
   memberOwnerKey: string,
 ): ClaimResult {
   if (!guestOwnerKey || guestOwnerKey === memberOwnerKey) return { projects: 0, notifications: 0 };
+  // 게스트 키가 다른 회원의 소유 키라면(이미 로그인된 브라우저에서 계정을 바꾼 경우 등)
+  // 그 회원의 작업을 이 계정으로 넘겨서는 안 된다.
+  if (repos.users.findByOwnerKey(guestOwnerKey)) return { projects: 0, notifications: 0 };
   return repos.transaction(() => ({
     projects: repos.projects.reassignOwner(guestOwnerKey, memberOwnerKey),
     notifications: repos.notifications.reassignOwner(guestOwnerKey, memberOwnerKey),

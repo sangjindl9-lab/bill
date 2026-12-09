@@ -29,6 +29,8 @@ export interface CreateProjectInput {
   templateId: string;
   channelPresetId: string;
   files: { name: string; buffer: Buffer }[];
+  /** 샘플 체험 프로젝트 — 무료 크레딧(건수)에 세지 않는다 */
+  sample?: boolean;
 }
 
 export const MAX_PHOTOS = 4;
@@ -69,6 +71,7 @@ export async function createProject(
     dismissedIssues: [],
     approvedAt: null,
     downloadedAt: null,
+    isSample: Boolean(input.sample),
   });
 
   for (let index = 0; index < analyses.length; index++) {
@@ -269,6 +272,8 @@ export function duplicateAsTemplate(
     dismissedIssues: [],
     approvedAt: null,
     downloadedAt: null,
+    // 복제본은 사용자의 실제 상세페이지이므로 샘플로 치지 않는다(크레딧에 포함).
+    isSample: false,
   });
 
   const sourceBlocks = repos.blocks.list(source.id);

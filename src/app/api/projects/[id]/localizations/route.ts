@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { localizationCreateSchema } from "@/lib/domain/phase23";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { createLocalization, localizationSummary } from "@/lib/i18n/service";
 import { readActor, requirePermission } from "@/lib/team/permissions";
@@ -14,7 +13,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const items = store.localizations.list(project.id);
     return ok({
       localizations: items.map(localizationSummary),
@@ -34,7 +33,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     const store = repos();
     const actor = readActor(request);
     requirePermission(actor, "edit");
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, localizationCreateSchema);
     const localization = await createLocalization(store, project, body.locale);
     return ok(

@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail, ok } from "@/lib/api";
+import { fail, ok, resolveOwnerKey } from "@/lib/api";
 import { analyzeImage } from "@/lib/photos/analyze";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { badRequest, forbidden, notFound, unauthorized } from "@/lib/security/errors";
 import { getStorage, storageKeys } from "@/lib/storage";
 
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     if (!ownerKey) throw unauthorized();
     const store = repos();
     const kit = store.brandKits.get(id);
@@ -41,7 +40,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
 export async function GET(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     if (!ownerKey) throw unauthorized();
     const store = repos();
     const kit = store.brandKits.get(id);

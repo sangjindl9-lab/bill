@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
-import { fail, ok } from "@/lib/api";
+import { fail, ok, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { notFound } from "@/lib/security/errors";
 import { getProjectOrThrow, loadBundle, restoreVersion } from "@/lib/services/projectService";
 
@@ -15,7 +14,7 @@ export async function POST(
   try {
     const { id, versionId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const version = store.versions.get(project.id, versionId);
     if (!version) throw notFound("버전을 찾지 못했습니다.");
     restoreVersion(store, project, versionId);

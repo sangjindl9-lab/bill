@@ -1,11 +1,11 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { bindOwnerCookie, clearAdminCookie, setUserCookie } from "@/lib/auth/cookies";
 import { publicUser, signup } from "@/lib/services/authService";
 import { claimGuestWork } from "@/lib/services/claimService";
-import { readOwner } from "@/lib/security/session";
+import { currentUser } from "@/lib/auth/cookies";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +20,9 @@ export async function POST(request: NextRequest) {
   try {
     const body = await readJson(request, schema);
     const store = repos();
-    const guestOwnerKey = readOwner(request);
+    // 이미 다른 회원으로 로그인된 브라우저라면 그 계정의 작업을 넘겨받지 않는다(계정 간 탈취 방지).
+    const alreadySignedIn = currentUser(store, request) !== null;
+    const guestOwnerKey = alreadySignedIn ? null : resolveOwnerKey(store, request);
     const user = signup(store, { email: body.email, name: body.name ?? "", password: body.password });
     claimGuestWork(store, guestOwnerKey, user.ownerKey);
     const response = ok({ user: publicUser(user) }, { status: 201 });

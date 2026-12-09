@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { NextResponse } from "next/server";
-import { parseCookies, ownerCookieOptions, OWNER_COOKIE } from "@/lib/security/session";
+import { newOwnerKey, parseCookies, ownerCookieOptions, OWNER_COOKIE } from "@/lib/security/session";
 import { ADMIN_TOKEN_TTL, USER_TOKEN_TTL, createToken, readToken } from "./tokens";
 import { adminSubject, verifyAdminCredentials } from "@/lib/services/authService";
 import type { Repositories } from "@/lib/repositories";
@@ -43,9 +43,14 @@ export function clearAuthCookies(response: NextResponse, request: NextRequest): 
   response.cookies.set({ ...options, name: ADMIN_COOKIE, value: "" });
 }
 
-/** 로그인하면 소유자 쿠키를 회원의 ownerKey 로 바꾼다 (기존 게스트 프로젝트는 그대로). */
-export function bindOwnerCookie(response: NextResponse, request: NextRequest, ownerKey: string): void {
-  response.cookies.set({ ...ownerCookieOptions(request), name: OWNER_COOKIE, value: ownerKey });
+/**
+ * 로그인·회원가입 시 소유자 쿠키를 **회원 키가 아닌 새 게스트 키**로 바꾼다.
+ *
+ * 회원의 ownerKey 를 쿠키에 담아 두면, 그 쿠키 값만으로(로그아웃 후에도) 회원 프로젝트에
+ * 접근할 수 있다. 회원 요청은 세션(ndp_user)으로 소유자를 판정하고, 쿠키에는 게스트 키만 둔다.
+ */
+export function bindOwnerCookie(response: NextResponse, request: NextRequest, _ownerKey?: string): void {
+  response.cookies.set({ ...ownerCookieOptions(request), name: OWNER_COOKIE, value: newOwnerKey() });
 }
 
 export function resetOwnerCookie(response: NextResponse, request: NextRequest): void {

@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { aiBlockEditRequestSchema } from "@/lib/domain/types";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { notFound } from "@/lib/security/errors";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { runBlockEdit } from "@/lib/services/aiService";
@@ -18,7 +17,7 @@ export async function POST(
   try {
     const { id, blockId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const block = store.blocks.get(project.id, blockId);
     if (!block) throw notFound("블록을 찾지 못했습니다.");
 

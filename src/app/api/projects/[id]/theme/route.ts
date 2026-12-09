@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { badRequest } from "@/lib/security/errors";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 import { applyPalette } from "@/lib/services/assetService";
@@ -27,7 +26,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
     const body = await readJson(request, paletteSchema);
     const hex = (value: string) => (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value) ? value.toUpperCase() : null);
@@ -49,7 +48,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
 
     const form = await request.formData();
@@ -79,7 +78,7 @@ export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: 
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
     store.projects.update(project.id, { palette: null });
     return ok({ bundle: loadBundle(store, getProjectOrThrow(store, id, owner)) });

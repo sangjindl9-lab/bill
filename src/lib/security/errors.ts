@@ -16,4 +16,4 @@ export const notFound = (message = "찾을 수 없습니다.") => new HttpError(
 export const conflict = (message: string, code?: string) => new HttpError(409, message, code);
 export const tooLarge = (message: string) => new HttpError(413, message, "too_large");
 export const unprocessable = (message: string, code?: string) => new HttpError(422, message, code);
-export const paymentRequired = (message: string) => new HttpError(402, message, "budget_exceeded");
+export const paymentRequired = (message: string, code = "budget_exceeded") => new HttpError(402, message, code);

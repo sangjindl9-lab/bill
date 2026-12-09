@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { readAnalysis, readGeneration, runAnalyzeStep, runCopyStep, runCutStep, generationAvailability, STEP_ORDER } from "@/lib/services/generationService";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 
 export const runtime = "nodejs";
@@ -20,7 +19,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const analysis = readAnalysis(project);
     return ok({
       generation: readGeneration(project),
@@ -41,7 +40,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, requestSchema);
     const key = body.idempotencyKey ? `${body.step}-${project.id}-${body.idempotencyKey}` : undefined;
 
@@ -65,7 +64,7 @@ export async function HEAD(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const bundle = loadBundle(store, project);
     return new Response(null, { status: 204, headers: { "x-photos": String(bundle.photos.length) } });
   } catch {

@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { localizationPatchSchema } from "@/lib/domain/phase23";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { badRequest } from "@/lib/security/errors";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { localizationSummary, setLocalizationStatus, updateLocalization } from "@/lib/i18n/service";
@@ -21,7 +20,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id, locale } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const localization = store.localizations.get(project.id, parseLocale(locale));
     if (!localization) return ok({ localization: null, summary: null });
     return ok({ localization, summary: localizationSummary(localization) });
@@ -35,7 +34,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
     const { id, locale } = await ctx.params;
     const store = repos();
     const actor = readActor(request);
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, localizationPatchSchema);
     if (body.approve) requirePermission(actor, "approve");
     else requirePermission(actor, "edit");
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     const { id, locale } = await ctx.params;
     const store = repos();
     const actor = readActor(request);
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, statusSchema);
     if (body.action === "approve") requirePermission(actor, "approve");
     else requirePermission(actor, "request_review");

@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 import { runCommand, undoCommand } from "@/lib/ai/commandEditor";
 import type { CommandChange } from "@/lib/ai/commandPlan";
@@ -25,7 +24,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
     const body = await readJson(request, schema);
 
@@ -52,7 +51,7 @@ export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: 
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
     const body = await readJson(request, undoSchema).catch(() => ({ runId: null }));
     const result = undoCommand(store, project, body.runId ?? null);
@@ -79,7 +78,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
     const items: CommandHistoryItem[] = store.aiCommands.list(project.id, 12).map((run) => {
       let changes: CommandChange[] = [];

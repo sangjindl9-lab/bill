@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 const ADMIN_ID = process.env.ADMIN_ID ?? "admin";
-const ADMIN_PW = process.env.ADMIN_PW ?? "ddr3rdmix6014!";
+// 관리자 비밀번호는 저장소에 두지 않는다. 테스트 실행 시 ADMIN_PW 로 주입한다.
+const ADMIN_PW = process.env.ADMIN_PW ?? `test-${Math.random().toString(36).slice(2)}-pw`;
 
 async function adminLogin(request: APIRequestContext) {
   const response = await request.post("/api/admin/login", { data: { id: ADMIN_ID, password: ADMIN_PW } });

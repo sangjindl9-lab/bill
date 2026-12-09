@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { forbidden, notFound, unauthorized } from "@/lib/security/errors";
 
 export const runtime = "nodejs";
@@ -26,7 +25,7 @@ const patchSchema = z.object({
 export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     if (!ownerKey) throw unauthorized();
     const store = repos();
     const kit = store.brandKits.get(id);

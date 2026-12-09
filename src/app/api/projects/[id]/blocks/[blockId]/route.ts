@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { validateBlockData } from "@/lib/domain/blocks";
 import { blockPatchSchema, type AnyBlock } from "@/lib/domain/types";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { badRequest, notFound } from "@/lib/security/errors";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 
@@ -17,7 +16,7 @@ export async function PATCH(
   try {
     const { id, blockId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const block = store.blocks.get(project.id, blockId);
     if (!block) throw notFound("블록을 찾지 못했습니다.");
 
@@ -57,7 +56,7 @@ export async function DELETE(
   try {
     const { id, blockId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const block = store.blocks.get(project.id, blockId);
     if (!block) throw notFound("블록을 찾지 못했습니다.");
     store.blocks.remove(project.id, blockId);

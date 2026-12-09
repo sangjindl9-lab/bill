@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail } from "@/lib/api";
+import { fail, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { HttpError, notFound } from "@/lib/security/errors";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { getStorage, storageKeys } from "@/lib/storage";
 
@@ -23,7 +22,7 @@ export async function GET(
   try {
     const { id, photoId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const photo = store.photos.get(project.id, photoId);
     if (!photo) throw notFound("사진을 찾지 못했습니다.");
 

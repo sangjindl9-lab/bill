@@ -389,8 +389,8 @@ export class SqliteRepositories implements Repositories {
       const timestamp = now();
       this.db
         .prepare(
-          `INSERT INTO projects (id, owner_key, title, status, template_id, channel_preset_id, brand_kit_id, dismissed_issues, created_at, updated_at, approved_at, downloaded_at, palette_json)
-           VALUES (@id, @ownerKey, @title, @status, @templateId, @channelPresetId, @brandKitId, @dismissedIssues, @createdAt, @updatedAt, @approvedAt, @downloadedAt, @paletteJson)`,
+          `INSERT INTO projects (id, owner_key, title, status, template_id, channel_preset_id, brand_kit_id, dismissed_issues, created_at, updated_at, approved_at, downloaded_at, palette_json, is_sample)
+           VALUES (@id, @ownerKey, @title, @status, @templateId, @channelPresetId, @brandKitId, @dismissedIssues, @createdAt, @updatedAt, @approvedAt, @downloadedAt, @paletteJson, @isSample)`,
         )
         .run({
           ...input,
@@ -400,6 +400,7 @@ export class SqliteRepositories implements Repositories {
           updatedAt: timestamp,
           approvedAt: input.approvedAt ?? null,
           downloadedAt: input.downloadedAt ?? null,
+          isSample: input.isSample ? 1 : 0,
         });
       return { ...input, createdAt: timestamp, updatedAt: timestamp };
     },
@@ -1501,6 +1502,7 @@ function mapProject(row: Row): Project {
     aiAnalysis: (row.ai_analysis as string | null) ?? null,
     aiGeneration: (row.ai_generation as string | null) ?? null,
     palette: row.palette_json ? (JSON.parse(String(row.palette_json)) as Project["palette"]) : null,
+    isSample: Number(row.is_sample ?? 0) === 1,
   };
 }
 

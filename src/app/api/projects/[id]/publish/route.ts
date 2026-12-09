@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { publishSchema } from "@/lib/domain/phase23";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { readActor, requirePermission } from "@/lib/team/permissions";
 import { listPublishConnections, listPublishHistory, publishChecklist, publishProject } from "@/lib/publish/service";
@@ -14,7 +13,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     return ok({
       checklist: publishChecklist(store, project),
       connections: listPublishConnections(store, project.ownerKey),
@@ -34,7 +33,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     const store = repos();
     const actor = readActor(request);
     requirePermission(actor, "publish");
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, publishSchema);
     const result = await publishProject(store, project, actor, body);
     return ok({

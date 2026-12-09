@@ -440,6 +440,13 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE photos ADD COLUMN phash TEXT;
     `,
   },
+  {
+    id: "011_sample_projects",
+    sql: `
+      -- 샘플 체험 프로젝트는 무료 크레딧(건수)에서 제외한다.
+      ALTER TABLE projects ADD COLUMN is_sample INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

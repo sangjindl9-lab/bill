@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { NextRequest } from "next/server";
-import { fail, ok, ownerFrom, withOwnerCookie } from "@/lib/api";
+import { fail, ok, ownerFrom, withOwnerCookie, ownerForWrite } from "@/lib/api";
 import { getTemplate } from "@/lib/domain/templates";
 import { generateDraft } from "@/lib/draft";
 import { repos } from "@/lib/repos";
-import { badRequest } from "@/lib/security/errors";
+import { HttpError, badRequest } from "@/lib/security/errors";
 import { createProject, addFact, updateFact } from "@/lib/services/projectService";
 import { getStorage } from "@/lib/storage";
 
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 /** 권리 문제가 없는 샘플 상품(도형으로 그린 텀블러)으로 프로젝트를 만든다. */
 export async function POST(request: NextRequest) {
   try {
-    const { ownerKey, shouldSetCookie } = ownerFrom(request);
+    const { ownerKey, shouldSetCookie } = ownerForWrite(repos(), request);
     const dir = path.join(process.cwd(), "samples");
     const front = path.join(dir, "tumbler-front.png");
     const detail = path.join(dir, "tumbler-detail.png");
@@ -24,7 +24,18 @@ export async function POST(request: NextRequest) {
     }
 
     const store = repos();
+
+    // 샘플은 무료 크레딧에서 제외하지만, 반복 호출로 유료 AI 를 계속 돌리지 못하게 빈도를 제한한다.
+    const windowMs = 10 * 60 * 1000;
+    const recentSamples = store.projects
+      .listByOwner(ownerKey)
+      .filter((item) => item.isSample && Date.now() - Date.parse(item.createdAt) < windowMs).length;
+    if (recentSamples >= 3) {
+      throw new HttpError(429, "샘플은 10분에 3번까지 만들 수 있습니다. 잠시 후 다시 시도해 주세요.", "sample_rate_limited");
+    }
+
     const project = await createProject(store, getStorage(), {
+      sample: true,
       ownerKey,
       title: "샘플 스테인리스 텀블러 500ml",
       templateId: "living",

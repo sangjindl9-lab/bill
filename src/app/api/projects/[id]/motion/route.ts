@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 import { createMotionGif } from "@/lib/services/assetService";
 import { getStorage } from "@/lib/storage";
@@ -23,7 +22,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const owner = readOwner(request);
+    const owner = resolveOwnerKey(store, request);
     const project = getProjectOrThrow(store, id, owner);
     const body = await readJson(request, schema);
 

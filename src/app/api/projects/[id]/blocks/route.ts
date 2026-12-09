@@ -1,12 +1,11 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { createBlock, validateBlockData } from "@/lib/domain/blocks";
 import { BLOCK_TYPES, type AnyBlock } from "@/lib/domain/types";
 import { getTemplate } from "@/lib/domain/templates";
 import { randomUUID } from "node:crypto";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 
 export const runtime = "nodejs";
@@ -25,7 +24,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, addSchema);
     const template = getTemplate(project.templateId);
     const existing = store.blocks.list(project.id);
@@ -65,7 +64,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, reorderSchema);
     const existing = store.blocks.list(project.id);
     const idSet = new Set(existing.map((block) => block.id));

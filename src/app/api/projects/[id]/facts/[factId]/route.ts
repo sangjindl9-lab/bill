@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { factUpdateSchema } from "@/lib/domain/types";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow, loadBundle, updateFact } from "@/lib/services/projectService";
 
 export const runtime = "nodejs";
@@ -15,7 +14,7 @@ export async function PATCH(
   try {
     const { id, factId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, factUpdateSchema);
     const result = updateFact(store, project, factId, body);
     return ok({

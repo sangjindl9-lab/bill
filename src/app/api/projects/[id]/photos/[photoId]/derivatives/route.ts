@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { derivativeInputSchema } from "@/lib/photos/derive";
 import { renderDerivative } from "@/lib/photos/derive";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { notFound, unprocessable } from "@/lib/security/errors";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
 import { getStorage, storageKeys } from "@/lib/storage";
@@ -19,7 +18,7 @@ export async function POST(
   try {
     const { id, photoId } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const photo = store.photos.get(project.id, photoId);
     if (!photo) throw notFound("사진을 찾지 못했습니다.");
 

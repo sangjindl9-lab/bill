@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail } from "@/lib/api";
+import { fail, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { notFound, forbidden } from "@/lib/security/errors";
-import { readOwner } from "@/lib/security/session";
 import { getStorage } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -18,7 +17,7 @@ const TYPES: Record<string, string> = {
 export async function GET(request: NextRequest, ctx: { params: Promise<{ outputId: string }> }) {
   try {
     const { outputId } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     const store = repos();
     const output = store.outputs.get(outputId);
     if (!output) throw notFound("출력물을 찾지 못했습니다.");

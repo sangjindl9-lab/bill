@@ -377,6 +377,8 @@ export interface Project {
   aiGeneration?: string | null;
   /** 레퍼런스 이미지에서 추출한 색상·무드 (없으면 템플릿 색 사용) */
   palette?: PaletteOverride | null;
+  /** 샘플 체험으로 만든 프로젝트 — 무료 크레딧(건수)에 세지 않는다 */
+  isSample?: boolean;
 }
 
 /** 레퍼런스 이미지의 색감을 상세페이지 전체에 적용할 때 쓰는 팔레트 */

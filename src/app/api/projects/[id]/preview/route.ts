@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
-import { fail } from "@/lib/api";
+import { fail, resolveOwnerKey } from "@/lib/api";
 import { getTemplate } from "@/lib/domain/templates";
 import { getChannelPreset } from "@/lib/domain/channel-presets";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { renderDetailPageHtml } from "@/lib/render/html";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { applyApprovedConversions } from "@/lib/i18n/service";
@@ -15,7 +14,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     let blocks = store.blocks.list(project.id);
     let facts = store.facts.list(project.id);
     let productTitle = project.title;

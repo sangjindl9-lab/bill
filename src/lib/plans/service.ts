@@ -64,6 +64,7 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
   let outputs = 0;
   for (const project of repos.projects.listByOwner(ownerKey)) {
     if (project.createdAt < start) continue;
+    if (project.isSample) continue; // 샘플 체험은 크레딧에서 제외
     projects += 1;
     outputs += repos.outputs.list(project.id).filter((output) => output.createdAt >= start).length;
   }

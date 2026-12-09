@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { ZodSchema } from "zod";
 import { HttpError } from "@/lib/security/errors";
 import { logError } from "@/lib/security/redact";
-import { ensureOwner, ownerCookieOptions } from "@/lib/security/session";
+import { ensureOwner, ownerCookieOptions, readOwner } from "@/lib/security/session";
+import { currentUser } from "@/lib/auth/cookies";
+import type { Repositories } from "@/lib/repositories";
 
 export function ok(data: unknown, init?: ResponseInit): NextResponse {
   return NextResponse.json(data, init);
@@ -28,6 +30,27 @@ export function withOwnerCookie(
 }
 
 export function ownerFrom(request: NextRequest): { ownerKey: string; shouldSetCookie: boolean } {
+  return ensureOwner(request);
+}
+
+/**
+ * 요청의 소유자 키.
+ * 로그인한 회원이면 언제나 **세션의 회원 소유자 키**를 쓴다(쿠키 값이 아니라).
+ * 쿠키(ndp_owner)만으로 회원 프로젝트에 접근하는 길을 막기 위한 기준점이다.
+ */
+export function resolveOwnerKey(repos: Repositories, request: NextRequest): string | null {
+  const user = currentUser(repos, request);
+  if (user) return user.ownerKey;
+  return readOwner(request);
+}
+
+/** 쓰기 요청의 소유자 키·쿠키 발급 여부 (회원이면 세션 기준) */
+export function ownerForWrite(
+  repos: Repositories,
+  request: NextRequest,
+): { ownerKey: string; shouldSetCookie: boolean } {
+  const user = currentUser(repos, request);
+  if (user) return { ownerKey: user.ownerKey, shouldSetCookie: false };
   return ensureOwner(request);
 }
 

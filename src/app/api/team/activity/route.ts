@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, ownerFrom, withOwnerCookie } from "@/lib/api";
+import { fail, ok, ownerFrom, withOwnerCookie, ownerForWrite } from "@/lib/api";
 import { repos } from "@/lib/repos";
 
 export const runtime = "nodejs";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const { ownerKey, shouldSetCookie } = ownerFrom(request);
+    const { ownerKey, shouldSetCookie } = ownerForWrite(repos(), request);
     const store = repos();
     const logs = store.approvals.listByOwner(ownerKey, 100);
     const projects = store.projects.listByOwner(ownerKey);

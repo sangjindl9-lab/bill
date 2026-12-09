@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, ownerFrom, readJson, withOwnerCookie } from "@/lib/api";
+import { fail, ok, ownerFrom, readJson, withOwnerCookie, ownerForWrite } from "@/lib/api";
 import { WEBHOOK_EVENTS, webhookCreateSchema } from "@/lib/domain/phase23";
 import { repos } from "@/lib/repos";
 import { readActor, requirePermission } from "@/lib/team/permissions";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const { ownerKey, shouldSetCookie } = ownerFrom(request);
+    const { ownerKey, shouldSetCookie } = ownerForWrite(repos(), request);
     const store = repos();
     const response = ok({
       events: WEBHOOK_EVENTS,
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { ownerKey, shouldSetCookie } = ownerFrom(request);
+    const { ownerKey, shouldSetCookie } = ownerForWrite(repos(), request);
     const actor = readActor(request);
     requirePermission(actor, "manage_settings");
     const body = await readJson(request, webhookCreateSchema);

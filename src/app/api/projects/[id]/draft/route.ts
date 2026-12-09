@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { aiDraftRequestSchema } from "@/lib/domain/types";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { runDraft } from "@/lib/services/aiService";
 
@@ -14,7 +13,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
-    const project = getProjectOrThrow(store, id, readOwner(request));
+    const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, aiDraftRequestSchema);
 
     const photos = store.photos.list(project.id);

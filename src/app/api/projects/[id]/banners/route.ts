@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { fail, ok, readJson } from "@/lib/api";
+import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { readOwner } from "@/lib/security/session";
 import { notFound } from "@/lib/security/errors";
 import { attachBanner } from "@/lib/services/bannerService";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
@@ -20,7 +19,7 @@ const attachSchema = z.object({
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
-    const ownerKey = readOwner(request);
+    const ownerKey = resolveOwnerKey(repos(), request);
     const store = repos();
     const project = getProjectOrThrow(store, id, ownerKey);
     const body = await readJson(request, attachSchema);
