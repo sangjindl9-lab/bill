@@ -7,6 +7,7 @@ import type { Repositories } from "@/lib/repositories";
 import { badRequest, notFound, unprocessable } from "@/lib/security/errors";
 import { createProject, addFact, loadBundle } from "@/lib/services/projectService";
 import { getStorage, type FileStorage } from "@/lib/storage";
+import { assertBatchAllowed } from "@/lib/plans/quota";
 import { guessMapping, parseBatchFile, rowFromMapping } from "./parse";
 import { createNotification } from "@/lib/notifications/service";
 import { dispatchWebhookEvent } from "@/lib/webhooks/service";
@@ -67,6 +68,9 @@ export async function createBatchJob(
   if (table.rows.length > MAX_ROWS) throw badRequest(`한 번에 ${MAX_ROWS}행까지 올릴 수 있습니다.`);
   if (table.rows.length === 0) throw badRequest("데이터 행이 없습니다.");
   if (input.photos.length > MAX_PHOTOS) throw badRequest(`사진은 ${MAX_PHOTOS}장까지 함께 올릴 수 있습니다.`);
+
+  // 일괄 제작도 회원의 이번 달 잔여 건수를 그대로 쓴다. 무료 체험은 막고, 남은 건수보다 많으면 402.
+  assertBatchAllowed(repos, input.ownerKey, table.rows.length);
 
   const mapping = guessMapping(table.headers);
   const jobId = randomUUID();
@@ -195,6 +199,10 @@ export async function runBatchRows(
   const selected = candidates.slice(0, RUN_BATCH_SIZE);
   const processed: string[] = [];
   const errors: RunBatchResult["errors"] = [];
+
+  // 실행 시점에 다시 검사한다: 무료 체험은 불가, 실행할 행 수만큼 잔여 건수가 있어야 한다.
+  // (생성 시점에 잔여가 있었어도 그 사이 다른 프로젝트를 만들었으면 여기서 막힌다)
+  if (selected.length > 0) assertBatchAllowed(repos, ownerKey, selected.length);
 
   repos.batch.updateJob(jobId, { status: "running" });
 

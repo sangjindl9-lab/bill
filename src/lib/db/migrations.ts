@@ -447,6 +447,23 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE projects ADD COLUMN is_sample INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: "012_usage_counters",
+    sql: `
+      -- 프로젝트를 지워도 줄지 않는 월별 사용량 누적 카운터.
+      -- (owner_key, YYYY-MM, kind) 당 한 행. 삭제로 사용 건수를 되돌리는 우회를 막는다.
+      CREATE TABLE IF NOT EXISTS usage_counters (
+        owner_key TEXT NOT NULL,
+        month TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_usage_counters_pk
+        ON usage_counters(owner_key, month, kind);
+      CREATE INDEX IF NOT EXISTS idx_usage_counters_month ON usage_counters(month, kind);
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */
@@ -454,4 +471,6 @@ export const RETENTION_NOTES = {
   originals: "프로젝트 삭제 요청 시 원본·파생본·출력물을 함께 삭제한다.",
   outputs: "출력물은 프로젝트가 삭제될 때까지 보관하며, 생성 시점 스냅샷을 함께 저장한다.",
   aiRuns: "AI 실행·예산 기록은 중복 차감 검증을 위해 프로젝트 삭제 시 함께 삭제한다.",
+  usageCounters:
+    "월별 사용 건수(usage_counters)는 프로젝트를 지워도 남긴다. 삭제를 반복해 무료·유료 건수를 되돌리는 것을 막기 위한 기록이다.",
 };

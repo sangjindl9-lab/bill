@@ -20,18 +20,17 @@ export interface PublicUser {
   id: string;
   email: string;
   name: string;
-  ownerKey: string;
   status: UserStatus;
   createdAt: string;
   lastLoginAt: string | null;
 }
 
+/** 화면·API 응답에 내보내는 회원 정보 — 내부 소유자 키(ownerKey)는 포함하지 않는다. */
 export function toPublicUser(user: User): PublicUser {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
-    ownerKey: user.ownerKey,
     status: user.status,
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,

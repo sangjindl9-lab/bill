@@ -10,8 +10,8 @@ export const DISPOSABLE_EMAIL_MESSAGE =
   "일회용 이메일이나 중복 변형 주소로는 가입할 수 없습니다. 실제 사용 중인 이메일을 입력해 주세요.";
 
 /**
- * 대표적인 일회용·임시 메일 도메인.
- * 실제로 쓰이는 메일 서비스(mail.com, gmail.com 등)는 넣지 않는다.
+ * 대표적인 일회용·임시 메일 도메인(하위 도메인 포함 차단).
+ * 실제로 쓰이는 메일 서비스(gmail.com, naver.com 등)는 넣지 않는다.
  */
 const DISPOSABLE_DOMAINS: readonly string[] = [
   "mailinator.com",
@@ -73,6 +73,60 @@ const DISPOSABLE_DOMAINS: readonly string[] = [
   "trbvm.com",
   "byom.de",
   "mailslurp.com",
+  "1secmail.com",
+  "1secmail.net",
+  "1secmail.org",
+  "1secmail.cc",
+  "1secmail.xyz",
+  "wwjmp.com",
+  "esiix.com",
+  "xojxe.com",
+  "yoggm.com",
+  "mail.tm",
+  "mail.gw",
+  "guerrillamailblock.com",
+  "pokemail.net",
+  "spam.la",
+  "mohmal.im",
+  "mohmal.in",
+  "getairmail.com",
+  "tempsky.com",
+  "tmail.ws",
+  "internxt.com",
+  "tempinbox.com",
+  "fakemail.net",
+  "emailfake.com",
+  "generator.email",
+  "mailtemp.net",
+  "tempemail.co",
+  "tempmailo.com",
+  "mytempemail.com",
+  "throwawaymail.io",
+  "anonbox.net",
+  "incognitomail.com",
+  "mailnull.com",
+  "spamgourmet.com",
+  "trash-mail.com",
+  "wegwerfemail.de",
+  "einrot.com",
+  "jetable.org",
+  "throwam.com",
+  "mailmetrash.com",
+  "tempemailgen.com",
+  "mailsac.io",
+  "tempmailgen.com",
+  "tempmails.net",
+  "tmpmail.net",
+  "tmpmail.org",
+  "mintemail.io",
+  "disposable.email",
+  "getnada.cc",
+  "nada.com",
+  "30minutemail.com",
+  "hourmail.com",
+  "maildu.de",
+  "mailede.com",
+  "crazymailing.com",
 ];
 
 const DISPOSABLE = new Set(DISPOSABLE_DOMAINS);

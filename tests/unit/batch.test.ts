@@ -52,6 +52,8 @@ describe("2차 — 엑셀·CSV 일괄 제작", () => {
   it("중복 SKU·필수값 누락·사진 누락을 검사한다", async () => {
     const { repos } = testContext();
     const ownerKey = `batch-owner-${Date.now()}`;
+    // 일괄 제작은 유료 요청제만 쓸 수 있다(무료 체험은 1건뿐).
+    repos.settings.set(`plan:${ownerKey}`, "pro");
     const { rows } = await createBatchJob(repos, {
       ownerKey,
       name: "검사용",
@@ -70,6 +72,7 @@ describe("2차 — 엑셀·CSV 일괄 제작", () => {
   it("선택한 행만 실행하고 실패 행은 개별 재시도한다", async () => {
     const { repos } = testContext();
     const ownerKey = `batch-owner-${Date.now()}-run`;
+    repos.settings.set(`plan:${ownerKey}`, "pro");
     const { job, rows } = await createBatchJob(repos, {
       ownerKey,
       name: "실행용",

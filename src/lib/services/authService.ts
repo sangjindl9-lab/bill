@@ -15,6 +15,8 @@ import {
   normalizeEmail,
 } from "@/lib/security/emailGuard";
 import { newOwnerKey } from "@/lib/security/session";
+import { isTrialConsumed } from "@/lib/security/trial";
+import { projectsUsedThisMonth } from "@/lib/plans/usage";
 
 /**
  * 회원 가입·로그인·관리자 인증과 회원 관리.
@@ -40,6 +42,23 @@ export function assertSignupEmailAllowed(repos: Repositories, email: string): vo
   if (aliasOwner) {
     throw badRequest(DISPOSABLE_EMAIL_MESSAGE, "email_alias_taken");
   }
+}
+
+/** Google 계정의 이메일도 점(·)·플러스(+)·googlemail.com 정규화로 중복 계정을 막는다. */
+function assertGoogleAliasAllowed(repos: Repositories, email: string): void {
+  const aliasOwner = repos.settings.get(canonicalEmailKey(email));
+  if (!aliasOwner) return;
+  const aliasUser = repos.users.get(aliasOwner);
+  if (!aliasUser) {
+    // 남은 설정만 있고 회원이 없으면 잘못된 기록으로 보고 지운다.
+    repos.settings.remove(canonicalEmailKey(email));
+    return;
+  }
+  if (aliasUser.email === email) return;
+  throw badRequest(
+    `이미 ${aliasUser.email} 계정으로 가입되어 있습니다. 점·플러스로 변형한 같은 메일함은 새 계정을 만들 수 없습니다. 같은 메일함의 원래 주소로 로그인해 주세요.`,
+    "google_email_variant",
+  );
 }
 
 export function signup(
@@ -126,6 +145,9 @@ export function loginWithGoogle(
     createdAt: now,
     lastLoginAt: now,
   };
+  // 이메일 가입과 같은 기준으로 점(·)·플러스(+)·googlemail.com 변형을 본다.
+  // 같은 메일함으로 새 계정을 또 만들면 무료 체험을 두 번 받으므로, 기존 계정 주소로 로그인하게 한다.
+  assertGoogleAliasAllowed(repos, email);
   repos.users.create(user);
   repos.settings.set(canonicalEmailKey(email), user.id);
   repos.settings.set(`plan:${user.ownerKey}`, "free");
@@ -211,10 +233,11 @@ export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
     const stored = repos.settings.get(`plan:${user.ownerKey}`) ?? "free";
     const plan = plans.find((item) => item.id === stored) ?? plans[0];
     const projects = repos.projects.listByOwner(user.ownerKey);
-    const projectsThisMonth = projects.filter((project) => project.createdAt >= start).length;
+    // 이번 달 사용 건수는 지워도 줄지 않는 누적 카운터로 센다(요금제 화면과 같은 기준).
+    const projectsThisMonth = projectsUsedThisMonth(repos, user.ownerKey, now);
     const creditBonus = readCreditBonus(repos, user.ownerKey);
-    // 같은 기기·IP 에서 무료 체험을 마친 계정은 무료 1건을 주지 않는다(운영자 화면에도 그대로 보인다).
-    const trialConsumed = plan.id === "free" && Boolean(repos.settings.get(`trial-consumed:${user.ownerKey}`));
+    // 같은 기기·IP·계정에서 무료 체험을 마친 계정은 무료 1건을 주지 않는다(운영자 화면에도 그대로 보인다).
+    const trialConsumed = plan.id === "free" && isTrialConsumed(repos, user.ownerKey);
     const monthlyFree = trialConsumed ? 0 : plan.monthlyProjects;
     const remaining = Math.max(0, monthlyFree - projectsThisMonth + creditBonus);
     return {

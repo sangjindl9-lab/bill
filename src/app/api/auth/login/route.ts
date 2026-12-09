@@ -8,6 +8,7 @@ import { bindOwnerCookie, clearAdminCookie, setUserCookie } from "@/lib/auth/coo
 import { login, publicUser } from "@/lib/services/authService";
 import { claimGuestWork } from "@/lib/services/claimService";
 import { currentUser } from "@/lib/auth/cookies";
+import { markTrialConsumed, trialSignals, withDeviceCookie } from "@/lib/security/trial";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,6 +45,10 @@ export async function POST(request: NextRequest) {
     bindOwnerCookie(response, request, user.ownerKey);
     // 회원으로 로그인하면 남아 있던 관리자 세션을 지운다(일반 로그인으로 관리자 화면이 열리지 않게).
     clearAdminCookie(response, request);
+    // 로그인할 때도 기기 토큰(ndp_device)을 발급해 두고, 같은 기기·IP 가 이미 무료 체험을 했으면
+    // 이 계정의 무료 1건도 0건으로 기록한다(새 브라우저·다른 IP 로 다시 가입하는 우회 차단).
+    const signals = withDeviceCookie(response, request, trialSignals(request));
+    markTrialConsumed(store, user.ownerKey, signals);
     return response;
   } catch (error) {
     return fail(error);

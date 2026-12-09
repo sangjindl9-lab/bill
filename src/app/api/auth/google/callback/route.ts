@@ -6,6 +6,7 @@ import { bindOwnerCookie, clearAdminCookie, currentUser, setUserCookie } from "@
 import { loginWithGoogle } from "@/lib/services/authService";
 import { claimGuestWork } from "@/lib/services/claimService";
 import { readOwner } from "@/lib/security/session";
+import { HttpError } from "@/lib/security/errors";
 import { markTrialConsumed, trialSignals, withDeviceCookie } from "@/lib/security/trial";
 import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri, publicUrl } from "@/lib/auth/google";
 
@@ -82,7 +83,11 @@ export async function GET(request: NextRequest) {
   let result;
   try {
     result = loginWithGoogle(store, { email: info.email, name: info.name });
-  } catch {
+  } catch (error) {
+    // 점·플러스·googlemail.com 변형으로 같은 메일함의 새 계정(무료 체험 중복)을 만들려는 경우
+    if (error instanceof HttpError && error.code === "google_email_variant") {
+      return failTo(request, "google_email_variant");
+    }
     return failTo(request, "google_login_failed");
   }
   claimGuestWork(store, guestOwnerKey, result.user.ownerKey);

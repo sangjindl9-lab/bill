@@ -22,6 +22,10 @@ import { computeReview } from "@/lib/review";
 import { HttpError, badRequest, conflict, notFound, unprocessable } from "@/lib/security/errors";
 import { getStorage, storageKeys, type FileStorage } from "@/lib/storage";
 import { autoAttachBanners } from "@/lib/services/bannerService";
+import { planOverview } from "@/lib/plans/service";
+import { recordProjectCreated } from "@/lib/plans/usage";
+import { isFreeTrial } from "@/lib/plans/quota";
+import { markAccountTrialUsed } from "@/lib/security/trial";
 
 export interface CreateProjectInput {
   ownerKey: string;
@@ -111,7 +115,23 @@ export async function createProject(
   // 자동 첨부 ON 인 고정 배너를 상단/하단에 붙인다 (실패해도 프로젝트는 만든다).
   await autoAttachBanners(repos, storage, project);
 
+  recordProjectAccounting(repos, project);
+
   return project;
+}
+
+/**
+ * 프로젝트를 실제로 만든 뒤의 사용량 기록.
+ * - 월별 누적 카운터에 남긴다(프로젝트를 지워도 줄지 않는다).
+ * - 무료 체험 회원이면 계정 자체(trial-used)에도 체험 소진을 남긴다(샘플 제외).
+ * 복제(duplicateAsTemplate)처럼 프로젝트를 만드는 다른 경로도 이 함수를 부른다.
+ */
+export function recordProjectAccounting(repos: Repositories, project: Project): void {
+  if (project.isSample) return; // 샘플 체험은 건수에서 제외
+  recordProjectCreated(repos, project.ownerKey);
+  if (isFreeTrial(planOverview(repos, project.ownerKey))) {
+    markAccountTrialUsed(repos, project.ownerKey);
+  }
 }
 
 export function loadBundle(repos: Repositories, project: Project): ProjectBundle {
@@ -290,6 +310,7 @@ export function duplicateAsTemplate(
     } as AnyBlock;
   });
   repos.blocks.replaceAll(project.id, blocks);
+  recordProjectAccounting(repos, project);
   return project;
 }
 

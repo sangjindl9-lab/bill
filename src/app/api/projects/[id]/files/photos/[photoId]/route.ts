@@ -4,7 +4,9 @@ import { repos } from "@/lib/repos";
 import { HttpError, notFound } from "@/lib/security/errors";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { getStorage, storageKeys } from "@/lib/storage";
-import { assertExportAllowed } from "@/lib/plans/access";
+import { assertExportAllowed, exportAllowedFor } from "@/lib/plans/access";
+import { planOverview } from "@/lib/plans/service";
+import { watermarkImage } from "@/lib/plans/watermark";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +54,20 @@ export async function GET(
     if (!buffer) throw notFound("사진 파일이 없습니다.");
     if (!MIME[ext]) throw new HttpError(415, "지원하지 않는 이미지 형식입니다.");
 
+    // 무료 체험에게는 AI 생성 컷·연출 컷을 서버에서 워터마크한 이미지로만 준다.
+    // (?download=1 을 빼고 주소를 새 탭에 열어 원본을 저장하는 우회를 막는다)
+    const isAiAsset = photo.roleSource === "ai" || Boolean(derivativeId);
+    const freeTrial = !exportAllowedFor(planOverview(store, project.ownerKey));
+    const shouldWatermark = freeTrial && isAiAsset && !project.isSample;
+    if (shouldWatermark) {
+      const marked = await watermarkImage(buffer, mime, {
+        cacheKey: derivativeId ? `d:${derivativeId}` : `p:${photo.id}`,
+      });
+      buffer = marked.buffer;
+      mime = marked.mime;
+      ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+    }
+
     const asciiFallback = photo.originalName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'");
 
     return new Response(new Uint8Array(buffer), {
@@ -59,6 +75,7 @@ export async function GET(
         "content-type": mime,
         "cache-control": "private, max-age=0, no-store",
         "content-length": String(buffer.byteLength),
+        ...(shouldWatermark ? { "x-ndp-watermark": "free-trial" } : {}),
         ...(download
           ? {
               "content-disposition": `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(photo.originalName)}`,

@@ -2,12 +2,13 @@ import type { NextRequest } from "next/server";
 import { ZodError, z } from "zod";
 import { fail, ok, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { badRequest, paymentRequired, unauthorized } from "@/lib/security/errors";
+import { badRequest, unauthorized } from "@/lib/security/errors";
 import { createProject } from "@/lib/services/projectService";
 
 import { getStorage } from "@/lib/storage";
 import { currentUser } from "@/lib/auth/cookies";
 import { planOverview } from "@/lib/plans/service";
+import { assertCreateAllowed, isFreeTrial } from "@/lib/plans/quota";
 import { hasUsedTrial, isTrialConsumed, recordTrialUse, trialSignals, withDeviceCookie } from "@/lib/security/trial";
 
 export const runtime = "nodejs";
@@ -53,20 +54,13 @@ export async function POST(request: NextRequest) {
     }
 
     const signals = trialSignals(request);
-    const usage = planOverview(store, member.ownerKey, new Date(), {
+    const overview = planOverview(store, member.ownerKey, new Date(), {
       trialConsumed: isTrialConsumed(store, member.ownerKey) || hasUsedTrial(store, signals),
-    }).usage;
-    if (usage.remaining <= 0) {
-      if (usage.limit === 0 && usage.trialConsumed) {
-        throw paymentRequired(
-          "무료 체험은 같은 기기·IP에서 1회만 제공됩니다. 유료 요금제로 전환하면 바로 만들 수 있습니다.",
-          "trial_already_used",
-        );
-      }
-      throw paymentRequired(
-        `이번 달 포함 건수(${usage.limit}건)를 모두 사용했습니다. 요금제를 올리거나 사용권을 충전하면 계속 만들 수 있습니다.`,
-      );
-    }
+    });
+    // 무료 체험(플랜 free · 보너스 0)일 때만 기기·IP 체험 기록을 남긴다.
+    // 유료 회원의 생성까지 IP 에 남기면 같은 사무실 IP 의 다른 신규 가입자가 오탐으로 막힌다.
+    const freeTrial = isFreeTrial(overview);
+    assertCreateAllowed(overview, 1);
 
     let form: FormData;
     try {
@@ -105,7 +99,8 @@ export async function POST(request: NextRequest) {
 
     const response = ok({ project }, { status: 201 });
     // 이 기기·IP 에서 무료 체험을 썼다는 기록(다음 계정의 무료 1건을 막는다).
-    recordTrialUse(store, withDeviceCookie(response, request, signals));
+    const cookieSignals = withDeviceCookie(response, request, signals);
+    if (freeTrial) recordTrialUse(store, cookieSignals, new Date(), { account: true, ownerKey: member.ownerKey });
     return response;
   } catch (error) {
     return fail(error);

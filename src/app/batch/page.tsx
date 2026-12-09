@@ -151,6 +151,9 @@ export default function BatchPage() {
             표 파일과 SKU 이름의 사진을 올리면 행마다 프로젝트를 만듭니다. 열 연결은 자동으로 추정하며, 실행 전에 중복 SKU·필수값·사진
             누락을 검사합니다.
           </p>
+          <p className="small muted" style={{ marginBottom: 0 }}>
+            일괄 제작은 <strong>유료 요금제</strong>에서만 실행됩니다(무료 체험은 1건). 이번 달 남은 건수보다 많은 행은 실행되지 않습니다.
+          </p>
         </div>
       </div>
 

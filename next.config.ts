@@ -33,15 +33,17 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // 일반 API 는 색인만 막고, 관리자 API 는 더 구체적인 규칙(noindex, nofollow)을 쓴다.
+        // Next 는 같은 헤더를 나중 규칙으로 덮어쓰므로 /api/:path* 를 먼저 둔다.
+        source: "/api/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
         source: "/api/admin/:path*",
         headers: [
           { key: "Cache-Control", value: "no-store" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
-      },
-      {
-        source: "/api/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
     ];
   },

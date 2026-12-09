@@ -4,8 +4,10 @@ import { repos } from "@/lib/repos";
 import { readOwner } from "@/lib/security/session";
 import { badRequest, unauthorized } from "@/lib/security/errors";
 import { createBatchJob, batchSummary } from "@/lib/batch/service";
+import { assertBatchAllowed } from "@/lib/plans/quota";
 import { readActor, requirePermission } from "@/lib/team/permissions";
 import { currentUser } from "@/lib/auth/cookies";
+import { hasUsedTrial, isTrialConsumed, trialSignals } from "@/lib/security/trial";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +39,12 @@ export async function POST(request: NextRequest) {
     requirePermission(actor, "batch_run");
     const { ownerKey, shouldSetCookie } = ownerFrom(request);
 
+    // 무료 체험·잔여 건수 부족은 파일을 받기 전에 402 로 막는다(행 수 검사는 파싱 뒤 service 에서 한 번 더).
+    const store = repos();
+    const trialConsumed =
+      isTrialConsumed(store, ownerKey) || hasUsedTrial(store, trialSignals(request));
+    assertBatchAllowed(store, ownerKey, 1, new Date(), { trialConsumed });
+
     let form: FormData;
     try {
       form = await request.formData();
@@ -58,7 +66,7 @@ export async function POST(request: NextRequest) {
     );
 
     const name = typeof form.get("name") === "string" ? String(form.get("name")) : "";
-    const result = await createBatchJob(repos(), {
+    const result = await createBatchJob(store, {
       ownerKey,
       name,
       fileName: file.name,

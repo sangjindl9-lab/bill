@@ -59,9 +59,13 @@ function ipKey(hash: string): string {
   return `trial-ip:${hash}`;
 }
 
-function trialConsumedKey(ownerKey: string): string {
-  return `trial-consumed:${ownerKey}`;
-}
+/**
+ * 계정 자체의 무료 체험 소진 기록.
+ * 프로젝트를 지우고 새 브라우저·다른 IP 로 다시 로그인해도 무료 1건을 또 받지 못하게 한다.
+ * (예전 키 `trial-consumed:` 도 함께 읽어 기존 계정을 그대로 유지한다)
+ */
+export const TRIAL_USED_PREFIX = "trial-used:";
+const LEGACY_TRIAL_USED_PREFIX = "trial-consumed:";
 
 function ipRecordFresh(value: string, now = Date.now()): boolean {
   const at = Date.parse(value);
@@ -79,16 +83,36 @@ export function hasUsedTrial(repos: Repositories, signals: TrialSignals, now = D
   return false;
 }
 
-/** 무료 체험 프로젝트를 만들었음을 기록한다. */
-export function recordTrialUse(repos: Repositories, signals: TrialSignals, now = new Date()): void {
+/**
+ * 무료 체험 프로젝트를 만들었음을 기록한다. 계정(ownerKey) 기록도 함께 남긴다.
+ * 유료 회원(스타터 이상 · 보너스 크레딧 보유)에게는 이 기록을 남기지 않는다 — 같은 사무실 IP 의
+ * 다른 무료 신규 가입자가 오탐으로 막히지 않게 하기 위해서다.
+ */
+export function recordTrialUse(
+  repos: Repositories,
+  signals: TrialSignals,
+  now = new Date(),
+  options: { account?: boolean; ownerKey?: string } = {},
+): void {
   const at = now.toISOString();
   if (signals.deviceHash) repos.settings.set(deviceKey(signals.deviceHash), at);
   if (signals.ipHash) repos.settings.set(ipKey(signals.ipHash), at);
+  if (options.account && options.ownerKey) markAccountTrialUsed(repos, options.ownerKey, now);
 }
 
 /** 이 계정은 무료 체험분을 이미 받은 것으로 처리되었는지 */
 export function isTrialConsumed(repos: Repositories, ownerKey: string): boolean {
-  return Boolean(repos.settings.get(trialConsumedKey(ownerKey)));
+  return Boolean(
+    repos.settings.get(`${TRIAL_USED_PREFIX}${ownerKey}`) ??
+      repos.settings.get(`${LEGACY_TRIAL_USED_PREFIX}${ownerKey}`),
+  );
+}
+
+/** 계정 자체에 무료 체험 소진을 영구 기록한다(이미 기록되어 있으면 그대로 둔다). */
+export function markAccountTrialUsed(repos: Repositories, ownerKey: string, now = new Date()): boolean {
+  if (isTrialConsumed(repos, ownerKey)) return true;
+  repos.settings.set(`${TRIAL_USED_PREFIX}${ownerKey}`, now.toISOString());
+  return true;
 }
 
 /**
@@ -103,7 +127,7 @@ export function markTrialConsumed(
 ): boolean {
   if (isTrialConsumed(repos, ownerKey)) return true;
   if (!hasUsedTrial(repos, signals, now.getTime())) return false;
-  repos.settings.set(trialConsumedKey(ownerKey), now.toISOString());
+  repos.settings.set(`${TRIAL_USED_PREFIX}${ownerKey}`, now.toISOString());
   return true;
 }
 

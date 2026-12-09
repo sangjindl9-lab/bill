@@ -15,6 +15,8 @@ const OAUTH_ERROR: Record<string, string> = {
   google_token_failed: "Google 인증을 확인하지 못했습니다. 다시 시도해 주세요.",
   google_token_invalid: "Google 인증 정보가 올바르지 않습니다. 다시 시도해 주세요.",
   google_email_unverified: "인증되지 않은 Google 이메일입니다. 다른 계정으로 시도해 주세요.",
+  google_email_variant:
+    "이미 같은 메일함으로 가입한 계정이 있습니다. 점·플러스로 변형한 주소는 새 계정을 만들 수 없습니다. 원래 주소로 로그인해 주세요.",
   google_login_failed: "Google 계정으로 로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
 };
 

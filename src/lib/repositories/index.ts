@@ -274,6 +274,18 @@ export interface SettingsRepository {
   remove(key: string): void;
 }
 
+/**
+ * 월별 사용량 누적 카운터(프로젝트 삭제로 줄지 않는다).
+ * kind 예: "projects" — 이번 달에 만든 프로젝트 수(샘플 제외).
+ */
+export interface UsageCounterRepository {
+  get(ownerKey: string, month: string, kind: string): number;
+  /** 저장된 값보다 작으면 무시한다(한 번 올린 사용량은 줄지 않는다). */
+  raise(ownerKey: string, month: string, kind: string, count: number): number;
+  add(ownerKey: string, month: string, kind: string, amount: number): number;
+  listMonth(month: string, kind: string): { ownerKey: string; count: number }[];
+}
+
 /* ─────────────── 2차: 일괄 제작 · 다국어 ─────────────── */
 
 export interface BatchRepository {
@@ -363,6 +375,7 @@ export interface Repositories {
   users: UserRepository;
   payments: PaymentRepository;
   settings: SettingsRepository;
+  usage: UsageCounterRepository;
   batch: BatchRepository;
   localizations: LocalizationRepository;
   team: TeamRepository;
@@ -1480,6 +1493,47 @@ export class SqliteRepositories implements Repositories {
     remove: (key) => {
       this.db.prepare("DELETE FROM settings WHERE key = ?").run(key);
     },
+  };
+
+  usage: UsageCounterRepository = {
+    get: (ownerKey, month, kind) => {
+      const row = this.db
+        .prepare("SELECT count FROM usage_counters WHERE owner_key = ? AND month = ? AND kind = ?")
+        .get(ownerKey, month, kind) as { count: number } | undefined;
+      return Number(row?.count ?? 0) || 0;
+    },
+    raise: (ownerKey, month, kind, count) => {
+      // GREATEST 처럼: 저장값과 비교해 큰 값만 남긴다.
+      this.db
+        .prepare(
+          `INSERT INTO usage_counters (owner_key, month, kind, count, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(owner_key, month, kind) DO UPDATE SET
+             count = MAX(usage_counters.count, excluded.count),
+             updated_at = excluded.updated_at`,
+        )
+        .run(ownerKey, month, kind, Math.max(0, Math.trunc(count)), now());
+      return this.usage.get(ownerKey, month, kind);
+    },
+    add: (ownerKey, month, kind, amount) => {
+      const delta = Math.trunc(amount);
+      if (delta === 0) return this.usage.get(ownerKey, month, kind);
+      this.db
+        .prepare(
+          `INSERT INTO usage_counters (owner_key, month, kind, count, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(owner_key, month, kind) DO UPDATE SET
+             count = MAX(0, usage_counters.count + excluded.count),
+             updated_at = excluded.updated_at`,
+        )
+        .run(ownerKey, month, kind, delta, now());
+      return this.usage.get(ownerKey, month, kind);
+    },
+    listMonth: (month, kind) =>
+      (this.db
+        .prepare("SELECT owner_key, count FROM usage_counters WHERE month = ? AND kind = ?")
+        .all(month, kind) as { owner_key: string; count: number }[]).map((row) => ({
+        ownerKey: String(row.owner_key),
+        count: Number(row.count) || 0,
+      })),
   };
 }
 
