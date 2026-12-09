@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "@/lib/config";
-import { PLANS, type PlanId } from "@/lib/domain/phase23";
+import { effectivePlans, readAiOps, readOpsSettings, verifyStoredAdminPassword } from "@/lib/services/opsService";
+import { type PlanId } from "@/lib/domain/phase23";
 import { toPublicUser, type PublicUser, type User } from "@/lib/domain/users";
 import { hashPassword, verifyPassword } from "@/lib/auth/tokens";
 import type { Repositories } from "@/lib/repositories";
@@ -42,6 +43,11 @@ export function signup(
   };
   repos.users.create(user);
   repos.settings.set(`plan:${user.ownerKey}`, "free");
+  // 신규 가입 무료 체험 크레딧(관리자 운영 설정)
+  const { signupBonusProjects } = readOpsSettings(repos);
+  if (signupBonusProjects > 0) {
+    repos.settings.set(`credit-bonus:${user.ownerKey}`, String(signupBonusProjects));
+  }
   return user;
 }
 
@@ -70,8 +76,14 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(left, right);
 }
 
-export function verifyAdminCredentials(id: string, password: string): boolean {
-  return safeEqual(id.trim(), config.adminId) && safeEqual(password, config.adminPw);
+export function verifyAdminCredentials(id: string, password: string, repos?: Repositories): boolean {
+  if (!safeEqual(id.trim(), config.adminId)) return false;
+  // 관리자 화면에서 바꿔 저장한 비밀번호가 있으면 그 값으로 확인한다.
+  if (repos) {
+    const stored = verifyStoredAdminPassword(repos, password);
+    if (stored !== null) return stored;
+  }
+  return safeEqual(password, config.adminPw);
 }
 
 /** 관리자 세션 토큰 — 회원 토큰과 섞이지 않도록 접두사를 붙인다. */
@@ -103,6 +115,10 @@ function monthStart(now = new Date()): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 }
 
+function userAiSpend(repos: Repositories, ownerKey: string, monthPrefix: string): number {
+  return repos.aiRuns.sumByOwnerSince(ownerKey, `${monthPrefix}-01`);
+}
+
 export function readCreditBonus(repos: Repositories, ownerKey: string): number {
   const raw = repos.settings.get(`credit-bonus:${ownerKey}`);
   const value = Number(raw ?? 0);
@@ -111,9 +127,11 @@ export function readCreditBonus(repos: Repositories, ownerKey: string): number {
 
 export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
   const start = monthStart(now);
+  const month = start.slice(0, 7);
+  const plans = effectivePlans(repos);
   return repos.users.list().map((user) => {
     const stored = repos.settings.get(`plan:${user.ownerKey}`) ?? "free";
-    const plan = PLANS.find((item) => item.id === stored) ?? PLANS[0];
+    const plan = plans.find((item) => item.id === stored) ?? plans[0];
     const projects = repos.projects.listByOwner(user.ownerKey);
     const projectsThisMonth = projects.filter((project) => project.createdAt >= start).length;
     const creditBonus = readCreditBonus(repos, user.ownerKey);
@@ -132,7 +150,7 @@ export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
       monthlyLimit: plan.monthlyProjects,
       creditBonus,
       remaining,
-      aiSpentKrw: 0,
+      aiSpentKrw: userAiSpend(repos, user.ownerKey, month),
       ownerKey: user.ownerKey,
     };
   });
@@ -173,7 +191,7 @@ export function adminOverview(repos: Repositories, now = new Date()): AdminOverv
   const thisMonth = all.filter((project) => project.createdAt >= start);
 
   const aiCostKrw = repos.budget.sumForMonth(month);
-  const budget = config.monthlyBudgetKrw;
+  const budget = readAiOps(repos).monthlyBudgetKrw;
 
   let aiImagesThisMonth = 0;
   for (const project of thisMonth) {
@@ -229,7 +247,7 @@ export function updateMember(repos: Repositories, memberId: string, patch: Membe
   if (!user) throw notFound("회원을 찾을 수 없습니다.");
 
   if (patch.planId) {
-    const plan = PLANS.find((item) => item.id === patch.planId);
+    const plan = effectivePlans(repos).find((item) => item.id === patch.planId);
     if (!plan) throw badRequest("없는 요금제입니다.");
     repos.settings.set(`plan:${user.ownerKey}`, plan.id);
   }

@@ -74,6 +74,6 @@ export function requireAdmin(request: NextRequest): void {
   if (!isAdmin(request)) throw unauthorized("관리자 로그인이 필요합니다.");
 }
 
-export function adminLoginOk(id: string, password: string): boolean {
-  return verifyAdminCredentials(id, password);
+export function adminLoginOk(id: string, password: string, repos?: Repositories): boolean {
+  return verifyAdminCredentials(id, password, repos);
 }

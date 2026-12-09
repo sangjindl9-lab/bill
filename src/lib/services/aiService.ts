@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { BudgetService } from "@/lib/ai/budget";
 import { keepBannerBlocks } from "@/lib/services/bannerService";
 import { getProvider, type AiProvider, type BlockEditProposal, type DraftInput } from "@/lib/ai/provider";
+import { config, aiEnabled } from "@/lib/config";
 import { generationAvailability } from "@/lib/services/generationService";
-import { config } from "@/lib/config";
+import { readAiOps, syncRuntimeOps } from "@/lib/services/opsService";
 import { getTemplate } from "@/lib/domain/templates";
 import type { AnyBlock, BrandKit, Fact, Photo, Project } from "@/lib/domain/types";
 import type { AiRunRecord, Repositories } from "@/lib/repositories";
@@ -229,21 +230,23 @@ export async function runBlockEdit(
 }
 
 export function aiSettings(repos: Repositories) {
+  syncRuntimeOps(repos);
   const provider = getProvider();
   const budget = new BudgetService(repos);
+  const ops = readAiOps(repos);
   return {
-    mode: config.aiMode,
+    mode: aiEnabled() ? "enabled" : "disabled",
     provider: provider.id,
     model: provider.model,
     externalCalls: provider.external,
-    keyConfigured: Boolean(config.anthropicKey),
-    monthlyBudgetKrw: config.monthlyBudgetKrw,
+    keyConfigured: Boolean(config.anthropicKey) || ops.keySource.openai !== "none" || ops.keySource.gemini !== "none",
+    monthlyBudgetKrw: ops.monthlyBudgetKrw,
     spentKrw: budget.spentKrw(),
     remainingKrw: budget.remainingKrw(),
     priceNote: "비용은 토큰 사용량 기준 추정치이며 실제 청구액과 다를 수 있습니다.",
     providers: provider instanceof Object ? [provider.id] : [],
     /** 새 생성 흐름(사진 분석·카피·착용컷) 사용 가능 여부 */
-    generation: generationAvailability(),
+    generation: generationAvailability(repos),
   };
 }
 
@@ -255,7 +258,7 @@ export function usageSummary(repos: Repositories, projectId?: string) {
   const reservations = repos.budget.listForMonth(month);
   return {
     month,
-    monthlyBudgetKrw: config.monthlyBudgetKrw,
+    monthlyBudgetKrw: readAiOps(repos).monthlyBudgetKrw,
     spentKrw: repos.budget.sumForMonth(month),
     reservations,
     runs: runs.map((run) => ({

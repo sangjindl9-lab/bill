@@ -1,25 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError, apiFetch, formatDate } from "@/lib/client/api";
-import { PAYMENT_STATUS_LABEL, type Payment } from "@/lib/domain/payments";
-
-interface Member {
-  id: string;
-  email: string;
-  name: string;
-  status: string;
-  createdAt: string;
-  lastLoginAt: string | null;
-  planId: string;
-  planName: string;
-  projects: number;
-  projectsThisMonth: number;
-  monthlyLimit: number;
-  creditBonus: number;
-  remaining: number;
-  ownerKey: string;
-}
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, apiFetch } from "@/lib/client/api";
+import type { Payment } from "@/lib/domain/payments";
+import type { AiOpsLimits } from "@/lib/domain/adminOps";
+import type { DashboardView, SystemStatus } from "@/lib/services/adminOpsService";
+import AdminDashboard from "@/components/admin/AdminDashboard";
+import AdminMembers, { type Member } from "@/components/admin/AdminMembers";
+import AdminApiUsage from "@/components/admin/AdminApiUsage";
+import AdminRevenue from "@/components/admin/AdminRevenue";
+import AdminOps from "@/components/admin/AdminOps";
+import AdminPg, { type PgStatusView } from "@/components/admin/AdminPg";
 
 interface Overview {
   stats: {
@@ -36,29 +27,28 @@ interface Overview {
     payments: number;
   };
   members: Member[];
-  recentProjects: { id: string; title: string; memberName: string | null; memberEmail: string | null; status: string; createdAt: string }[];
+  recentProjects: { id: string; title: string; memberEmail: string | null; status: string; createdAt: string }[];
   payments: Payment[];
   plans: { id: string; name: string; monthlyProjects: number; priceKrw: number }[];
-  pg: {
-    provider: "toss" | "portone";
-    providerLabel: string;
-    mode: "test" | "live";
-    modeLabel: string;
-    configured: boolean;
-    statusText: string;
-    clientKeyMasked: string;
-    hasSecretKey: boolean;
-    hasWebhookSecret: boolean;
-    updatedAt: string | null;
-  };
+  pg: PgStatusView;
   paymentPolicy: { notice: string; refund: string; termsVersion: string };
+  dashboard: DashboardView;
+  ai: AiOpsLimits;
+  aiKeys: { openai: { masked: string; source: string }; gemini: { masked: string; source: string } };
+  providerTests: { openai: unknown; gemini: unknown };
+  system: SystemStatus;
 }
 
-type Tab = "dashboard" | "members" | "pg" | "payments";
+type Tab = "dashboard" | "members" | "api" | "revenue" | "ops" | "pg";
 
-function won(value: number): string {
-  return `${value.toLocaleString("ko-KR")}원`;
-}
+const TABS: { key: Tab; label: string }[] = [
+  { key: "dashboard", label: "대시보드" },
+  { key: "revenue", label: "매출·결제" },
+  { key: "api", label: "API·비용 관리" },
+  { key: "members", label: "회원 관리" },
+  { key: "ops", label: "운영 설정" },
+  { key: "pg", label: "PG 연결" },
+];
 
 export default function AdminPage() {
   const [admin, setAdmin] = useState<boolean | null>(null);
@@ -68,10 +58,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
-  const [search, setSearch] = useState("");
-  const [pgForm, setPgForm] = useState({ provider: "toss", mode: "test", clientKey: "", secretKey: "", webhookSecret: "" });
-  const [pgNotice, setPgNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -83,7 +71,6 @@ export default function AdminPage() {
       }
       const overview = await apiFetch<Overview>("/api/admin/overview");
       setData(overview);
-      setPgForm((current) => ({ ...current, provider: overview.pg.provider, mode: overview.pg.mode }));
       setAdmin(true);
       setError(null);
     } catch (err) {
@@ -132,14 +119,13 @@ export default function AdminPage() {
     }
   }
 
-  async function savePg() {
+  async function savePg(form: { provider: string; mode: string; clientKey: string; secretKey: string; webhookSecret: string }) {
     setBusy(true);
-    setPgNotice(null);
+    setNotice(null);
     setError(null);
     try {
-      const result = await apiFetch<{ pg: Overview["pg"] }>("/api/admin/pg", { method: "PUT", body: JSON.stringify(pgForm) });
-      setPgNotice(`${result.pg.statusText}`);
-      setPgForm((current) => ({ ...current, clientKey: "", secretKey: "", webhookSecret: "" }));
+      const result = await apiFetch<{ pg: PgStatusView }>("/api/admin/pg", { method: "PUT", body: JSON.stringify(form) });
+      setNotice(result.pg.statusText);
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "PG 설정을 저장하지 못했습니다.");
@@ -147,17 +133,6 @@ export default function AdminPage() {
       setBusy(false);
     }
   }
-
-  const members = useMemo(() => {
-    if (!data) return [];
-    const keyword = search.trim().toLowerCase();
-    if (!keyword) return data.members;
-    return data.members.filter(
-      (member) => member.email.toLowerCase().includes(keyword) || member.name.toLowerCase().includes(keyword),
-    );
-  }, [data, search]);
-
-  const memberByOwner = useMemo(() => new Map((data?.members ?? []).map((member) => [member.ownerKey, member])), [data]);
 
   if (admin === null) {
     return (
@@ -175,7 +150,7 @@ export default function AdminPage() {
             <span className="brand-mark" aria-hidden="true">누</span>
             <div>
               <strong>관리자 로그인</strong>
-              <p className="small muted">회원·결제·PG 설정은 관리자만 볼 수 있습니다.</p>
+              <p className="small muted">매출·API 사용량·회원·운영 설정은 관리자만 볼 수 있습니다.</p>
             </div>
           </div>
           {loginError && (
@@ -194,6 +169,9 @@ export default function AdminPage() {
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void login();
+                }}
                 data-testid="admin-login-password"
                 autoComplete="current-password"
               />
@@ -207,284 +185,64 @@ export default function AdminPage() {
     );
   }
 
-  const stats = data?.stats;
-
   return (
     <div className="stack admin-shell" data-testid="admin-dashboard">
       <div className="row between" style={{ flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ margin: 0 }}>관리자</h1>
-          <p className="muted small" style={{ margin: "4px 0 0" }}>회원·크레딧·요금제·결제를 한 화면에서 관리합니다.</p>
+          <h1 style={{ margin: 0 }}>관리자 센터</h1>
+          <p className="muted small" style={{ margin: "4px 0 0" }}>
+            매출·결제, AI 사용량과 원가, 회원, 요금제·공지·점검 설정을 한 화면에서 관리합니다.
+          </p>
         </div>
-        <button type="button" className="btn btn-small" onClick={logout}>로그아웃</button>
+        <div className="row" style={{ gap: 8 }}>
+          <a className="btn btn-small" href="/api/health" target="_blank" rel="noreferrer">헬스 체크</a>
+          <button type="button" className="btn btn-small" onClick={logout}>로그아웃</button>
+        </div>
       </div>
 
       {error && <div className="notice notice-danger" role="alert" data-testid="admin-error">{error}</div>}
+      {notice && <div className="notice notice-info small" data-testid="admin-notice">{notice}</div>}
 
-      <div className="admin-tabs" role="tablist">
-        {[
-          ["dashboard", "대시보드"],
-          ["members", "회원 관리"],
-          ["pg", "PG 연결"],
-          ["payments", "결제 내역"],
-        ].map(([key, label]) => (
+      <div className="admin-tabs" role="tablist" aria-label="관리자 메뉴">
+        {TABS.map((item) => (
           <button
             type="button"
-            key={key}
+            key={item.key}
             role="tab"
-            aria-selected={tab === key}
-            className={tab === key ? "is-active" : ""}
-            onClick={() => setTab(key as Tab)}
-            data-testid={`admin-tab-${key}`}
+            aria-selected={tab === item.key}
+            className={tab === item.key ? "is-active" : ""}
+            onClick={() => {
+              setTab(item.key);
+              setNotice(null);
+            }}
+            data-testid={`admin-tab-${item.key}`}
           >
-            {label}
+            {item.label}
           </button>
         ))}
       </div>
 
-      {(tab === "dashboard" || tab === "members") && stats && (
-        <div className="admin-stats" data-testid="admin-stats">
-          <div className="admin-stat">
-            <span>전체 회원</span>
-            <strong>{stats.users}</strong>
-            <em>활성 {stats.activeUsers} · 정지 {stats.suspendedUsers}</em>
-          </div>
-          <div className="admin-stat">
-            <span>전체 프로젝트</span>
-            <strong>{stats.projects}</strong>
-            <em>이번 달 {stats.projectsThisMonth}건</em>
-          </div>
-          <div className="admin-stat">
-            <span>이번 달 AI 생성</span>
-            <strong>{stats.aiImagesThisMonth}</strong>
-            <em>예상 비용 {won(stats.aiCostKrw)}</em>
-          </div>
-          <div className="admin-stat">
-            <span>월 예산 사용률</span>
-            <strong>{stats.budgetPercent}%</strong>
-            <em>상한 {stats.monthlyBudgetKrw > 0 ? won(stats.monthlyBudgetKrw) : "미설정"}</em>
-            <div className="admin-bar"><i style={{ width: `${Math.min(100, stats.budgetPercent)}%` }} /></div>
-          </div>
-          <div className="admin-stat">
-            <span>누적 결제</span>
-            <strong>{won(stats.revenueKrw)}</strong>
-            <em>결제 {stats.payments}건</em>
-          </div>
-        </div>
-      )}
-
       {tab === "dashboard" && data && (
-        <section className="card stack" data-testid="admin-recent">
-          <h2 style={{ margin: 0 }}>최근 생성 프로젝트</h2>
-          <div className="admin-table">
-            <div className="admin-row head">
-              <span>상품</span><span>회원</span><span>상태</span><span>생성</span>
-            </div>
-            {data.recentProjects.map((project) => (
-              <div className="admin-row" key={project.id}>
-                <span><a href={`/projects/${project.id}`}>{project.title}</a></span>
-                <span>{project.memberEmail ?? "게스트"}</span>
-                <span>{project.status}</span>
-                <span className="muted small">{formatDate(project.createdAt)}</span>
-              </div>
-            ))}
-            {data.recentProjects.length === 0 && <p className="muted small">아직 프로젝트가 없습니다.</p>}
-          </div>
-        </section>
+        <AdminDashboard
+          dashboard={data.dashboard}
+          stats={data.stats}
+          providerOrder={data.ai.providerOrder}
+          aiEnabled={data.ai.enabled}
+          budgetKrw={data.ai.monthlyBudgetKrw}
+        />
       )}
 
-      {tab === "members" && (
-        <section className="card stack" data-testid="admin-members">
-          <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
-            <h2 style={{ margin: 0 }}>회원 관리 ({members.length})</h2>
-            <input
-              type="search"
-              placeholder="이메일·이름 검색"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              style={{ maxWidth: 260 }}
-              data-testid="admin-member-search"
-            />
-          </div>
-          <div className="admin-table members">
-            <div className="admin-row head">
-              <span>회원</span><span>요금제</span><span>크레딧</span><span>프로젝트</span><span>상태</span><span>관리</span>
-            </div>
-            {members.map((member) => (
-              <div className="admin-row" key={member.id} data-testid={`member-row-${member.id}`}>
-                <span>
-                  <strong>{member.name}</strong>
-                  <em className="small muted">{member.email}</em>
-                  <em className="small muted">가입 {formatDate(member.createdAt)}</em>
-                </span>
-                <span>
-                  <select
-                    value={member.planId}
-                    onChange={(event) => patchMember(member.id, { planId: event.target.value })}
-                    disabled={busy}
-                    data-testid={`member-plan-${member.id}`}
-                  >
-                    {(data?.plans ?? []).map((plan) => (
-                      <option key={plan.id} value={plan.id}>{plan.name}</option>
-                    ))}
-                  </select>
-                </span>
-                <span>
-                  <strong>{member.remaining}건</strong>
-                  <em className="small muted">월 {member.monthlyLimit} · 보너스 {member.creditBonus}</em>
-                </span>
-                <span>{member.projects}개<em className="small muted">이번 달 {member.projectsThisMonth}</em></span>
-                <span>
-                  <span className={`chip ${member.status === "active" ? "chip-approved" : "chip-block"}`}>
-                    {member.status === "active" ? "활성" : "정지"}
-                  </span>
-                </span>
-                <span className="admin-actions">
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={busy}
-                    onClick={() => patchMember(member.id, { creditDelta: 1 })}
-                    data-testid={`member-credit-plus-${member.id}`}
-                  >
-                    +1
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={busy}
-                    onClick={() => patchMember(member.id, { creditDelta: 10 })}
-                    data-testid={`member-credit-plus10-${member.id}`}
-                  >
-                    +10
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={busy}
-                    onClick={() => patchMember(member.id, { creditDelta: -1 })}
-                    data-testid={`member-credit-minus-${member.id}`}
-                  >
-                    −1
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-small ${member.status === "active" ? "btn-danger" : ""}`}
-                    disabled={busy}
-                    onClick={() => patchMember(member.id, { status: member.status === "active" ? "suspended" : "active" })}
-                    data-testid={`member-suspend-${member.id}`}
-                  >
-                    {member.status === "active" ? "정지" : "활성화"}
-                  </button>
-                </span>
-              </div>
-            ))}
-            {members.length === 0 && <p className="muted small">회원이 없습니다. /login 에서 가입하면 여기에 표시됩니다.</p>}
-          </div>
-        </section>
+      {tab === "revenue" && <AdminRevenue onChanged={load} />}
+
+      {tab === "api" && <AdminApiUsage onChanged={load} />}
+
+      {tab === "members" && data && (
+        <AdminMembers members={data.members} plans={data.plans} busy={busy} onPatch={patchMember} />
       )}
 
-      {tab === "pg" && data && (
-        <section className="card stack" data-testid="admin-pg">
-          <h2 style={{ margin: 0 }}>PG 연결</h2>
-          <div className={`notice ${data.pg.configured ? "notice-ok" : "notice-warn"} small`} data-testid="pg-status">
-            <strong>{data.pg.statusText}</strong>
-            <p style={{ margin: "6px 0 0" }}>
-              {data.pg.configured
-                ? `${data.pg.providerLabel} ${data.pg.modeLabel} · Client ${data.pg.clientKeyMasked} · Secret ${data.pg.hasSecretKey ? "저장됨" : "없음"} · Webhook ${data.pg.hasWebhookSecret ? "저장됨" : "없음"}`
-                : "키를 등록하기 전에는 결제창을 열지 않고, 결제 승인을 흉내 내지 않습니다."}
-            </p>
-          </div>
+      {tab === "ops" && <AdminOps onChanged={load} />}
 
-          {pgNotice && <div className="notice notice-info small" data-testid="pg-notice">{pgNotice}</div>}
-
-          <div className="admin-form">
-            <label className="field">
-              <span>PG사</span>
-              <select value={pgForm.provider} onChange={(event) => setPgForm({ ...pgForm, provider: event.target.value })} data-testid="pg-provider">
-                <option value="toss">토스페이먼츠</option>
-                <option value="portone">포트원(PortOne)</option>
-              </select>
-            </label>
-            <label className="field">
-              <span>모드</span>
-              <select value={pgForm.mode} onChange={(event) => setPgForm({ ...pgForm, mode: event.target.value })} data-testid="pg-mode">
-                <option value="test">테스트 모드</option>
-                <option value="live">실운영 모드</option>
-              </select>
-            </label>
-            <label className="field">
-              <span>Client Key {data.pg.clientKeyMasked && <em className="muted small">저장됨 {data.pg.clientKeyMasked}</em>}</span>
-              <input
-                type="text"
-                value={pgForm.clientKey}
-                onChange={(event) => setPgForm({ ...pgForm, clientKey: event.target.value })}
-                placeholder="새 키를 넣을 때만 입력 (비우면 유지)"
-                data-testid="pg-client-key"
-              />
-            </label>
-            <label className="field">
-              <span>Secret Key</span>
-              <input
-                type="password"
-                value={pgForm.secretKey}
-                onChange={(event) => setPgForm({ ...pgForm, secretKey: event.target.value })}
-                placeholder="비우면 기존 값 유지"
-                data-testid="pg-secret-key"
-              />
-            </label>
-            <label className="field">
-              <span>Webhook Secret</span>
-              <input
-                type="password"
-                value={pgForm.webhookSecret}
-                onChange={(event) => setPgForm({ ...pgForm, webhookSecret: event.target.value })}
-                placeholder="비우면 기존 값 유지"
-                data-testid="pg-webhook-secret"
-              />
-            </label>
-          </div>
-          <div className="row">
-            <button type="button" className="btn btn-primary" onClick={savePg} disabled={busy} data-testid="pg-save">
-              {busy ? "저장 중…" : "PG 설정 저장"}
-            </button>
-            <span className="small muted">키는 저장 후 마스킹되어 표시되고, 화면·로그에 평문으로 남지 않습니다.</span>
-          </div>
-          <div className="notice notice-info small">
-            <strong>웹훅</strong>
-            <p style={{ margin: "6px 0 0" }}>
-              주소: <code>/api/payments/webhook</code> · 서명 헤더 <code>x-ndp-signature</code> = HMAC-SHA256(webhook secret, 본문)
-            </p>
-            <p style={{ margin: "4px 0 0" }}>{data.paymentPolicy.notice}</p>
-          </div>
-        </section>
-      )}
-
-      {tab === "payments" && data && (
-        <section className="card stack" data-testid="admin-payments">
-          <h2 style={{ margin: 0 }}>결제 내역 ({data.payments.length})</h2>
-          <div className="admin-table payments">
-            <div className="admin-row head">
-              <span>주문</span><span>회원</span><span>상품</span><span>금액</span><span>상태</span><span>일시</span>
-            </div>
-            {data.payments.map((payment) => (
-              <div className="admin-row" key={payment.id} data-testid={`payment-row-${payment.orderId}`}>
-                <span className="small">{payment.orderId}</span>
-                <span className="small">{memberByOwner.get(payment.ownerKey)?.email ?? "게스트"}</span>
-                <span className="small">{payment.itemName}</span>
-                <span>{won(payment.amountKrw)}</span>
-                <span>
-                  <span className={`chip ${payment.status === "paid" ? "chip-approved" : payment.status === "failed" ? "chip-block" : "chip-draft"}`}>
-                    {PAYMENT_STATUS_LABEL[payment.status]}
-                  </span>
-                </span>
-                <span className="small muted">{formatDate(payment.paidAt ?? payment.createdAt)}</span>
-              </div>
-            ))}
-            {data.payments.length === 0 && <p className="muted small">결제 내역이 없습니다. PG 미연동 상태에서는 주문이 대기로만 남습니다.</p>}
-          </div>
-        </section>
-      )}
+      {tab === "pg" && data && <AdminPg pg={data.pg} busy={busy} onSave={savePg} />}
     </div>
   );
 }

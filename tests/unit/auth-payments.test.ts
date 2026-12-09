@@ -83,7 +83,12 @@ describe("관리자 회원 관리", () => {
     const overview = adminOverview(repos);
     expect(overview.stats.users).toBeGreaterThanOrEqual(1);
     expect(overview.members.some((member) => member.id === user.id)).toBe(true);
-    expect(overview.stats.revenueKrw).toBe(0);
+    // 같은 워커에서 다른 테스트가 만든 결제가 있을 수 있으므로, 실제 결제 합계와 같은지 본다.
+    const paidSum = repos.payments
+      .listAll(1000)
+      .filter((payment) => payment.status === "paid")
+      .reduce((sum, payment) => sum + payment.amountKrw, 0);
+    expect(overview.stats.revenueKrw).toBe(paidSum);
   });
 });
 

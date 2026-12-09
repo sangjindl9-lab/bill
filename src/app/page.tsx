@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import DetailMock from "@/components/landing/DetailMock";
 import ShowcaseGrid from "@/components/landing/ShowcaseGrid";
-import { PLANS } from "@/lib/domain/phase23";
+import { effectivePlans } from "@/lib/services/opsService";
+import { repos } from "@/lib/repos";
 import { SHOWCASE_ITEMS } from "@/lib/landing/showcases";
 
 export const metadata: Metadata = {
@@ -117,7 +118,11 @@ function won(value: number): string {
   return `${value.toLocaleString("ko-KR")}원`;
 }
 
-export default function LandingPage() {
+export const dynamic = "force-dynamic";
+
+export default async function LandingPage() {
+  // 관리자 운영 설정(요금제 가격·포함 건수)을 랜딩 첫 화면부터 그대로 반영한다.
+  const plans = effectivePlans(repos());
   const hero = SHOWCASE_ITEMS[0];
 
   return (
@@ -344,7 +349,7 @@ export default function LandingPage() {
             <p className="lp-lead">모든 플랜에 수정 0코인 · 크레딧 이월 · 약정 없음이 똑같이 적용됩니다.</p>
           </div>
           <div className="lp-plans" data-testid="landing-pricing">
-            {PLANS.map((plan) => (
+            {plans.map((plan) => (
               <article className={`lp-plan ${plan.recommended ? "is-featured" : ""}`} key={plan.id} data-testid={`landing-plan-${plan.id}`}>
                 <div className="lp-plan-top">
                   <span className="lp-plan-name">{plan.name}</span>

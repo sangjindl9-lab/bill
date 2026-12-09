@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
     return ok({
       generation: readGeneration(project),
       analysis,
-      availability: generationAvailability(),
+      availability: generationAvailability(store),
       steps: STEP_ORDER,
     });
   } catch (error) {

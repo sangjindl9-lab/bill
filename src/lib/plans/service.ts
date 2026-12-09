@@ -1,5 +1,6 @@
-import { CREDIT_PACKS, CREDIT_RULES, PLANS, type CreditPack, type PlanDefinition, type PlanId } from "@/lib/domain/phase23";
+import { CREDIT_RULES, type CreditPack, type PlanDefinition, type PlanId } from "@/lib/domain/phase23";
 import type { Repositories } from "@/lib/repositories";
+import { effectiveCreditPacks, effectivePlans, readAiOps, readOpsSettings } from "@/lib/services/opsService";
 
 /** 예전 요금제 이름으로 저장된 설정은 새 이름으로 읽는다. */
 const LEGACY_PLAN_IDS: Record<string, PlanId> = { trial: "free", starter: "starter", pro: "pro", agency: "agency" };
@@ -35,8 +36,10 @@ export interface PlanOverview {
 }
 
 export function planOverview(repos: Repositories, ownerKey: string, now = new Date()): PlanOverview {
+  const plans = effectivePlans(repos);
+  const ops = readOpsSettings(repos);
   const planId = resolvePlanId(repos.settings.get(`plan:${ownerKey}`));
-  const plan = PLANS.find((item) => item.id === planId) ?? PLANS[0];
+  const plan = plans.find((item) => item.id === planId) ?? plans[0];
   const start = monthStart(now);
   const month = start.slice(0, 7);
 
@@ -56,9 +59,9 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
   const limit = Math.max(1, plan.monthlyProjects);
   const bonus = Number(repos.settings.get(`credit-bonus:${ownerKey}`) ?? 0) || 0;
   return {
-    plans: PLANS,
-    creditPacks: CREDIT_PACKS,
-    creditRules: CREDIT_RULES,
+    plans,
+    creditPacks: effectiveCreditPacks(repos),
+    creditRules: ops.creditRollover ? CREDIT_RULES : CREDIT_RULES.filter((rule) => !rule.includes("이월")),
     currentPlan: plan,
     usage: {
       month,

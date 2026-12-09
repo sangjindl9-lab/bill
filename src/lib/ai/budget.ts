@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { config } from "@/lib/config";
+import { config, effectiveMonthlyBudgetKrw } from "@/lib/config";
 import type { AiRunRecord, BudgetReservation, Repositories } from "@/lib/repositories";
 import { logError } from "@/lib/security/redact";
 
@@ -28,9 +28,14 @@ const MAX_IDEMPOTENCY_KEY = 120;
 export class BudgetService {
   constructor(
     private readonly repos: Repositories,
-    private readonly monthlyBudgetKrw: number = config.monthlyBudgetKrw,
+    private readonly monthlyBudgetKrw?: number,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /** 관리자 화면에서 저장한 월 예산이 있으면 그 값을 쓴다. */
+  private budgetLimit(): number {
+    return this.monthlyBudgetKrw ?? effectiveMonthlyBudgetKrw();
+  }
 
   monthPrefix(): string {
     return this.now().toISOString().slice(0, 7);
@@ -41,7 +46,7 @@ export class BudgetService {
   }
 
   remainingKrw(): number {
-    return Math.max(0, this.monthlyBudgetKrw - this.spentKrw());
+    return Math.max(0, this.budgetLimit() - this.spentKrw());
   }
 
   reserve(input: ReserveInput): ReserveResult {
@@ -70,7 +75,7 @@ export class BudgetService {
       if (dup) return { run: dup, deduped: true as const };
 
       const spent = this.repos.budget.sumForMonth(timestamp.slice(0, 7));
-      const remaining = Math.max(0, this.monthlyBudgetKrw - spent);
+      const remaining = Math.max(0, this.budgetLimit() - spent);
       if (input.estimatedKrw > remaining) {
         const run: AiRunRecord = {
           id: runId,
@@ -86,6 +91,7 @@ export class BudgetService {
           result: null,
           error: `월 예산을 초과했습니다. (남은 예산 ${remaining.toLocaleString("ko-KR")}원)`,
           needsReview: false,
+          durationMs: 0,
           createdAt: timestamp,
           updatedAt: timestamp,
         };
@@ -107,6 +113,7 @@ export class BudgetService {
         result: null,
         error: null,
         needsReview: false,
+        durationMs: 0,
         createdAt: timestamp,
         updatedAt: timestamp,
       };

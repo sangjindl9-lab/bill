@@ -57,4 +57,7 @@ export interface Payment {
   failureReason: string | null;
   createdAt: string;
   paidAt: string | null;
+  /** 관리자 환불 처리 시각·사유 (환불 전에는 null) */
+  refundedAt?: string | null;
+  refundReason?: string | null;
 }

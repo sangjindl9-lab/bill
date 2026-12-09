@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { config, hasImageProvider, hasVisionProvider } from "@/lib/config";
+import { aiEnabled, config, hasGeminiKey, hasImageProvider, hasOpenaiKey, hasVisionProvider } from "@/lib/config";
 import { BudgetService } from "@/lib/ai/budget";
+import { assertAiQuota, readAiOps, syncRuntimeOps } from "@/lib/services/opsService";
 import { generateCut, attemptSummary, type CutKind } from "@/lib/ai/imageGen";
 import { analyzeProductImages, keywordList, type ProductAnalysis } from "@/lib/ai/productAnalysis";
 import { generateSalesCopy, type SalesCopy } from "@/lib/ai/salesCopy";
@@ -168,12 +169,14 @@ export async function runAnalyzeStep(
   project: Project,
   options: { signal?: AbortSignal; storage?: FileStorage; idempotencyKey?: string } = {},
 ): Promise<AnalyzeStepResult> {
+  syncRuntimeOps(repos);
   if (!hasVisionProvider()) {
     throw new HttpError(503, "AI 사진 분석이 꺼져 있습니다. Railway 환경변수(NDP_AI_MODE, GEMINI_API_KEY/OPENAI_API_KEY)를 확인해 주세요.", "ai_disabled");
   }
   const storage = options.storage ?? getStorage();
   const originals = await originalPhotos(repos, storage, project.id);
   if (originals.length === 0) throw new HttpError(422, "상품 사진을 찾지 못했습니다. 사진을 다시 올려 주세요.", "no_photo");
+  assertAiQuota(repos, project.ownerKey);
 
   const state = startStep(readGeneration(project), "analyze");
   saveGeneration(repos, project, state);
@@ -194,6 +197,7 @@ export async function runAnalyzeStep(
       options.signal,
     );
     budget.charge(runId, config.analysisCostKrw, { provider: result.provider, analysis: result.analysis });
+    repos.aiRuns.update(runId, { durationMs: Date.now() - startedAt });
     repos.projects.update(project.id, { aiAnalysis: JSON.stringify(result.analysis) });
     // 판매자가 상품명을 따로 적지 않았으면(파일 이름이 그대로 제목이면) AI가 읽은 이름으로 바꾼다.
     const stem = originals[0].photo.originalName.replace(/\.[^.]+$/, "").trim();
@@ -225,6 +229,7 @@ export async function runAnalyzeStep(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     budget.refund(runId, message);
+    repos.aiRuns.update(runId, { durationMs: Date.now() - startedAt });
     const fresh = repos.projects.get(project.id) ?? project;
     const next = finishStep(readGeneration(fresh), "analyze", { status: "failed", error: message, ms: Date.now() - startedAt });
     saveGeneration(repos, fresh, next);
@@ -305,6 +310,7 @@ export async function runCopyStep(
   project: Project,
   options: { signal?: AbortSignal; analysis?: ProductAnalysis; idempotencyKey?: string } = {},
 ): Promise<CopyStepResult> {
+  syncRuntimeOps(repos);
   if (!hasVisionProvider()) {
     throw new HttpError(503, "AI 카피 생성이 꺼져 있습니다. Railway 환경변수를 확인해 주세요.", "ai_disabled");
   }
@@ -315,6 +321,7 @@ export async function runCopyStep(
     analysis = analyzed.analysis;
   }
 
+  assertAiQuota(repos, project.ownerKey);
   const state = startStep(readGeneration(project), "copy");
   saveGeneration(repos, project, state);
 
@@ -336,6 +343,7 @@ export async function runCopyStep(
       options.signal,
     );
     budget.charge(runId, config.copyCostKrw, { provider: copy.provider });
+    repos.aiRuns.update(runId, { durationMs: Date.now() - startedAt });
 
     const photos = repos.photos.list(project.id);
     const blocks = buildBlocksFromCopy(project, copy, analysis, photos, facts).map((block) => ({
@@ -369,6 +377,7 @@ export async function runCopyStep(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     budget.refund(runId, message);
+    repos.aiRuns.update(runId, { durationMs: Date.now() - startedAt });
     const fresh = repos.projects.get(project.id) ?? project;
     const next = finishStep(readGeneration(fresh), "copy", { status: "failed", error: message, ms: Date.now() - startedAt });
     saveGeneration(repos, fresh, next);
@@ -539,6 +548,7 @@ export async function runCutStep(
   kind: CutKind,
   options: { signal?: AbortSignal; storage?: FileStorage; idempotencyKey?: string; analysis?: ProductAnalysis } = {},
 ): Promise<CutStepResult> {
+  syncRuntimeOps(repos);
   if (!hasImageProvider()) {
     throw new HttpError(503, "AI 착용컷 생성이 꺼져 있습니다. Railway 환경변수(NDP_IMAGE_PROVIDER, GEMINI_API_KEY/OPENAI_API_KEY)를 확인해 주세요.", "image_disabled");
   }
@@ -556,6 +566,7 @@ export async function runCutStep(
   const ext = source.mime === "image/png" ? "png" : source.mime === "image/webp" ? "webp" : "jpg";
   const buffer = await storage.get(storageKeys.original(project.id, source.id, ext));
 
+  assertAiQuota(repos, project.ownerKey);
   const state = startStep(readGeneration(project), kind);
   saveGeneration(repos, project, state);
 
@@ -579,6 +590,7 @@ export async function runCutStep(
       signal: options.signal,
     });
     budget.charge(runId, config.imageCostKrw, { provider: cut.provider, bytes: cut.buffer.byteLength });
+    repos.aiRuns.update(runId, { durationMs: Date.now() - startedAt });
 
     const photoId = randomUUID();
     await storage.put(storageKeys.original(project.id, photoId, "jpg"), cut.buffer);
@@ -627,6 +639,7 @@ export async function runCutStep(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     budget.refund(runId, message);
+    repos.aiRuns.update(runId, { durationMs: Date.now() - startedAt });
     const fresh = repos.projects.get(project.id) ?? project;
     const next = finishStep(readGeneration(fresh), kind, { status: "failed", error: message, ms: Date.now() - startedAt });
     saveGeneration(repos, fresh, next);
@@ -725,17 +738,22 @@ export async function runFullGeneration(
   return { generation: finished, bundle: loadBundle(repos, fresh), done, failed };
 }
 
-export function generationAvailability() {
+export function generationAvailability(repos?: Repositories) {
+  if (repos) syncRuntimeOps(repos);
+  const ops = repos ? readAiOps(repos) : null;
   return {
     vision: hasVisionProvider(),
     image: hasImageProvider(),
+    enabled: aiEnabled(),
     mock: config.aiMock,
+    perUserDailyLimit: ops?.perUserDailyLimit ?? 0,
+    perUserMonthlyLimit: ops?.perUserMonthlyLimit ?? 0,
     providerOrder: ["gemini", "openai"].filter((provider) =>
-      provider === "gemini" ? Boolean(config.geminiKey) : Boolean(config.openaiKey),
+      provider === "gemini" ? hasGeminiKey() : hasOpenaiKey(),
     ),
     textModels: { gemini: config.geminiTextModel, openai: config.openaiTextModel },
     imageModels: { gemini: config.geminiImageModel, openai: config.openaiImageModel },
-    monthlyBudgetKrw: config.monthlyBudgetKrw,
+    monthlyBudgetKrw: ops?.monthlyBudgetKrw ?? config.monthlyBudgetKrw,
   };
 }
 

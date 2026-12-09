@@ -123,6 +123,51 @@ export interface AiRunRepository {
   findByKey(idempotencyKey: string): AiRunRecord | null;
   update(id: string, patch: Partial<AiRunRecord>): void;
   listByProject(projectId: string): AiRunRecord[];
+  countAll(): number;
+  sumChargedSince(fromIso: string): number;
+  countSince(fromIso: string): number;
+  /** 기간별 · 공급자/모델별 집계 (관리자 API 사용량 화면) */
+  dailySeries(fromIso: string): AiRunDailyStat[];
+  breakdownSince(fromIso: string): AiRunBreakdown[];
+  /** 회원 한도 확인: 한 소유자의 기간 내 호출 수 (projects.owner_key 조인) */
+  countByOwnerSince(ownerKey: string, fromIso: string): number;
+  /** 한 소유자의 기간 내 AI 원가 합계 */
+  sumByOwnerSince(ownerKey: string, fromIso: string): number;
+  /** 관리자 호출 로그: 최신순 + 필터 */
+  listRecent(limit: number, filter?: AiRunFilter): AiRunRecord[];
+}
+
+export interface AiRunDailyStat {
+  day: string;
+  runs: number;
+  succeeded: number;
+  failed: number;
+  chargedKrw: number;
+  avgMs: number;
+}
+
+export interface AiRunBreakdown {
+  provider: string;
+  model: string | null;
+  runs: number;
+  succeeded: number;
+  failed: number;
+  chargedKrw: number;
+  avgMs: number;
+}
+
+export interface AiRunFilter {
+  status?: AiRunRecord["status"];
+  provider?: string;
+  model?: string;
+}
+
+export interface AiRunOwnerRow {
+  run: AiRunRecord;
+  projectTitle: string | null;
+  ownerKey: string | null;
+  memberName: string | null;
+  memberEmail: string | null;
 }
 
 export interface AiRunRecord {
@@ -139,6 +184,8 @@ export interface AiRunRecord {
   result: string | null;
   error: string | null;
   needsReview: boolean;
+  /** 호출 시작~종료 소요 시간(ms). 기록 전에는 0 */
+  durationMs: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -183,7 +230,11 @@ export interface PaymentRepository {
   listByOwner(ownerKey: string): Payment[];
   update(
     id: string,
-    patch: Partial<Pick<Payment, "status" | "paymentKey" | "receiptUrl" | "failureReason">> & { paidAt?: string | null },
+    patch: Partial<Pick<Payment, "status" | "paymentKey" | "receiptUrl" | "failureReason">> & {
+      paidAt?: string | null;
+      refundedAt?: string | null;
+      refundReason?: string | null;
+    },
   ): void;
 }
 
@@ -214,6 +265,7 @@ export interface BannerRepository {
 export interface SettingsRepository {
   get(key: string): string | null;
   set(key: string, value: string): void;
+  remove(key: string): void;
 }
 
 /* ─────────────── 2차: 일괄 제작 · 다국어 ─────────────── */
@@ -619,10 +671,10 @@ export class SqliteRepositories implements Repositories {
     insert: (run) => {
       this.db
         .prepare(
-          `INSERT INTO ai_runs (id, project_id, idempotency_key, kind, provider, model, status, scope, estimated_krw, charged_krw, result, error, needs_review, created_at, updated_at)
-           VALUES (@id, @projectId, @idempotencyKey, @kind, @provider, @model, @status, @scope, @estimatedKrw, @chargedKrw, @result, @error, @needsReview, @createdAt, @updatedAt)`,
+          `INSERT INTO ai_runs (id, project_id, idempotency_key, kind, provider, model, status, scope, estimated_krw, charged_krw, result, error, needs_review, duration_ms, created_at, updated_at)
+           VALUES (@id, @projectId, @idempotencyKey, @kind, @provider, @model, @status, @scope, @estimatedKrw, @chargedKrw, @result, @error, @needsReview, @durationMs, @createdAt, @updatedAt)`,
         )
-        .run({ ...run, needsReview: run.needsReview ? 1 : 0 });
+        .run({ ...run, needsReview: run.needsReview ? 1 : 0, durationMs: run.durationMs ?? 0 });
     },
     findByKey: (idempotencyKey) => {
       const row = this.db
@@ -638,6 +690,7 @@ export class SqliteRepositories implements Repositories {
         error: "error",
         needsReview: "needs_review",
         model: "model",
+        durationMs: "duration_ms",
       };
       const fields: string[] = [];
       const values: unknown[] = [];
@@ -655,6 +708,108 @@ export class SqliteRepositories implements Repositories {
       (this.db
         .prepare("SELECT * FROM ai_runs WHERE project_id = ? ORDER BY created_at DESC")
         .all(projectId) as Row[]).map(mapAiRun),
+    countAll: () => {
+      const row = this.db.prepare("SELECT COUNT(*) AS count FROM ai_runs").get() as { count: number };
+      return row.count;
+    },
+    sumChargedSince: (fromIso) => {
+      const row = this.db
+        .prepare("SELECT COALESCE(SUM(charged_krw), 0) AS total FROM ai_runs WHERE status = 'succeeded' AND created_at >= ?")
+        .get(fromIso) as { total: number };
+      return Number(row.total);
+    },
+    countSince: (fromIso) => {
+      const row = this.db.prepare("SELECT COUNT(*) AS count FROM ai_runs WHERE created_at >= ?").get(fromIso) as {
+        count: number;
+      };
+      return row.count;
+    },
+    dailySeries: (fromIso) =>
+      (this.db
+        .prepare(
+          `SELECT substr(created_at, 1, 10) AS day,
+                  COUNT(*) AS runs,
+                  SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END) AS succeeded,
+                  SUM(CASE WHEN status IN ('failed','budget_exceeded') THEN 1 ELSE 0 END) AS failed,
+                  COALESCE(SUM(charged_krw), 0) AS charged_krw,
+                  COALESCE(AVG(CASE WHEN duration_ms > 0 THEN duration_ms END), 0) AS avg_ms
+           FROM ai_runs
+           WHERE created_at >= ?
+           GROUP BY day
+           ORDER BY day ASC`,
+        )
+        .all(fromIso) as Row[]).map((row) => ({
+        day: String(row.day),
+        runs: Number(row.runs),
+        succeeded: Number(row.succeeded),
+        failed: Number(row.failed),
+        chargedKrw: Number(row.charged_krw),
+        avgMs: Math.round(Number(row.avg_ms)),
+      })),
+    breakdownSince: (fromIso) =>
+      (this.db
+        .prepare(
+          `SELECT provider, model,
+                  COUNT(*) AS runs,
+                  SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END) AS succeeded,
+                  SUM(CASE WHEN status IN ('failed','budget_exceeded') THEN 1 ELSE 0 END) AS failed,
+                  COALESCE(SUM(charged_krw), 0) AS charged_krw,
+                  COALESCE(AVG(CASE WHEN duration_ms > 0 THEN duration_ms END), 0) AS avg_ms
+           FROM ai_runs
+           WHERE created_at >= ?
+           GROUP BY provider, model
+           ORDER BY runs DESC`,
+        )
+        .all(fromIso) as Row[]).map((row) => ({
+        provider: String(row.provider),
+        model: row.model ? String(row.model) : null,
+        runs: Number(row.runs),
+        succeeded: Number(row.succeeded),
+        failed: Number(row.failed),
+        chargedKrw: Number(row.charged_krw),
+        avgMs: Math.round(Number(row.avg_ms)),
+      })),
+    countByOwnerSince: (ownerKey, fromIso) => {
+      const row = this.db
+        .prepare(
+          `SELECT COUNT(*) AS count FROM ai_runs r
+           JOIN projects p ON p.id = r.project_id
+           WHERE p.owner_key = ? AND r.created_at >= ?`,
+        )
+        .get(ownerKey, fromIso) as { count: number };
+      return row.count;
+    },
+    sumByOwnerSince: (ownerKey, fromIso) => {
+      const row = this.db
+        .prepare(
+          `SELECT COALESCE(SUM(r.charged_krw), 0) AS total FROM ai_runs r
+           JOIN projects p ON p.id = r.project_id
+           WHERE p.owner_key = ? AND r.created_at >= ?`,
+        )
+        .get(ownerKey, fromIso) as { total: number };
+      return Number(row.total);
+    },
+    listRecent: (limit, filter) => {
+      const where: string[] = [];
+      const values: unknown[] = [];
+      if (filter?.status) {
+        where.push("status = ?");
+        values.push(filter.status);
+      }
+      if (filter?.provider) {
+        where.push("provider = ?");
+        values.push(filter.provider);
+      }
+      if (filter?.model) {
+        where.push("model = ?");
+        values.push(filter.model);
+      }
+      const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+      values.push(Math.max(1, Math.min(500, limit)));
+      return (this.db
+        .prepare(`SELECT * FROM ai_runs ${clause} ORDER BY created_at DESC LIMIT ?`)
+        .all(...values) as Row[]).map(mapAiRun);
+    },
   };
 
   budget: BudgetRepository = {
@@ -1176,6 +1331,8 @@ export class SqliteRepositories implements Repositories {
         receiptUrl: "receipt_url",
         failureReason: "failure_reason",
         paidAt: "paid_at",
+        refundedAt: "refunded_at",
+        refundReason: "refund_reason",
       };
       const fields: string[] = [];
       const values: unknown[] = [];
@@ -1297,6 +1454,9 @@ export class SqliteRepositories implements Repositories {
            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
         )
         .run(key, value, now());
+    },
+    remove: (key) => {
+      this.db.prepare("DELETE FROM settings WHERE key = ?").run(key);
     },
   };
 }
@@ -1588,6 +1748,7 @@ function mapAiRun(row: Row): AiRunRecord {
     result: (row.result as string | null) ?? null,
     error: (row.error as string | null) ?? null,
     needsReview: Number(row.needs_review) === 1,
+    durationMs: Number(row.duration_ms ?? 0),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -1640,6 +1801,8 @@ function mapPayment(row: Row): Payment {
     failureReason: row.failure_reason ? String(row.failure_reason) : null,
     createdAt: String(row.created_at),
     paidAt: row.paid_at ? String(row.paid_at) : null,
+    refundedAt: row.refunded_at ? String(row.refunded_at) : null,
+    refundReason: row.refund_reason ? String(row.refund_reason) : null,
   };
 }
 

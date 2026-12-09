@@ -42,8 +42,8 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
     await page.getByTestId("admin-login-password").fill(ADMIN_PW);
     await page.getByTestId("admin-login-submit").click();
     await expect(page.getByTestId("admin-dashboard")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("admin-stats")).toBeVisible();
-    for (const tab of ["members", "pg", "payments"]) {
+    await expect(page.getByTestId("admin-dashboard-panel")).toBeVisible();
+    for (const tab of ["dashboard", "revenue", "api", "members", "ops", "pg"]) {
       await expect(page.getByTestId(`admin-tab-${tab}`)).toBeVisible();
     }
   });
@@ -106,7 +106,7 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
     await adminLogin(request);
     await syncCookies(page, request);
     await page.goto("/admin");
-    await page.getByTestId("admin-tab-payments").click();
+    await page.getByTestId("admin-tab-revenue").click();
     const paymentRow = page.getByTestId(`payment-row-${orderId}`);
     await expect(paymentRow).toContainText("대기", { timeout: 20_000 });
     await expect(paymentRow).toContainText(buyer.email);
@@ -156,8 +156,8 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
     await adminLogin(request);
     await syncCookies(page, request);
     await page.goto("/admin");
-    await expect(page.getByTestId("admin-recent")).toContainText("관리자 목록 확인 상품", { timeout: 30_000 });
-    await expect(page.getByTestId("admin-recent")).toContainText(member.email);
+    await expect(page.getByTestId("admin-recent-projects")).toContainText("관리자 목록 확인 상품", { timeout: 30_000 });
+    await expect(page.getByTestId("admin-recent-projects")).toContainText(member.email);
 
     const adminCookie = await request.storageState();
     expect(adminCookie.cookies.some((cookie) => cookie.name === "ndp_admin")).toBe(true);

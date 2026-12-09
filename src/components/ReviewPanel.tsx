@@ -25,6 +25,8 @@ const ACTION_LABEL: Record<ApprovalLog["action"], string> = {
   role_change: "역할 변경",
   publish: "게시",
   rollback: "복원",
+  payment_refund: "환불 처리",
+  payment_cancel: "주문 취소",
 };
 
 const CODE_LABEL: Record<ReviewIssue["code"], string> = {

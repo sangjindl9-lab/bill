@@ -1,4 +1,4 @@
-import { config, hasGeminiKey, hasOpenaiKey } from "@/lib/config";
+import { aiFallbackEnabled, config, effectiveProviderOrder, geminiApiKey, hasGeminiKey, hasOpenaiKey, openaiApiKey } from "@/lib/config";
 import { redactSecrets } from "@/lib/security/redact";
 
 /**
@@ -115,7 +115,7 @@ async function geminiTextOnce(opts: {
   try {
     const response = await fetch(`${GEMINI_BASE}/models/${encodeURIComponent(opts.model)}:generateContent`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": config.geminiKey.trim() },
+      headers: { "content-type": "application/json", "x-goog-api-key": geminiApiKey() },
       body: JSON.stringify({
         ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
         contents: [{ role: "user", parts: opts.parts }],
@@ -157,7 +157,7 @@ export async function openaiChat(opts: {
   try {
     const response = await fetch(`${OPENAI_BASE}/chat/completions`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${config.openaiKey.trim()}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${openaiApiKey()}` },
       body: JSON.stringify({
         model: opts.model,
         temperature: opts.temperature ?? 0.6,
@@ -209,7 +209,7 @@ export async function geminiImageEdit(opts: {
   try {
     const response = await fetch(`${GEMINI_BASE}/models/${encodeURIComponent(opts.model)}:generateContent`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": config.geminiKey.trim() },
+      headers: { "content-type": "application/json", "x-goog-api-key": geminiApiKey() },
       body: JSON.stringify({
         contents: [
           {
@@ -266,7 +266,7 @@ export async function openaiImageEdit(opts: {
 
     const response = await fetch(`${OPENAI_BASE}/images/edits`, {
       method: "POST",
-      headers: { authorization: `Bearer ${config.openaiKey.trim()}` },
+      headers: { authorization: `Bearer ${openaiApiKey()}` },
       body: form,
       signal,
     });
@@ -283,7 +283,7 @@ export async function openaiImageEdit(opts: {
 /* ─────────────────────────── 체인 ─────────────────────────── */
 
 export function providerOrder(): ProviderId[] {
-  const first: ProviderId = config.aiProviderOrder === "openai" ? "openai" : "gemini";
+  const first: ProviderId = effectiveProviderOrder() === "openai" ? "openai" : "gemini";
   const second: ProviderId = first === "gemini" ? "openai" : "gemini";
   return [first, second];
 }
@@ -300,7 +300,9 @@ export async function withProviderChain<T>(
   run: (provider: ProviderId) => Promise<{ value: T; model: string }>,
 ): Promise<ChainResult<T>> {
   const attempts: ProviderAttempt[] = [];
-  const order = providerOrder().filter(providerReady);
+  const ready = providerOrder().filter(providerReady);
+  // 폴백을 끄면 우선 공급자 하나만 시도한다.
+  const order = aiFallbackEnabled() ? ready : ready.slice(0, 1);
   if (order.length === 0) {
     throw new ProviderChainError("AI 제공자 키가 설정되지 않았습니다( Gemini·OpenAI 모두 없음 ).", attempts);
   }

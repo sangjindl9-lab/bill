@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AppHeader from "@/components/AppHeader";
+import OpsNotice from "@/components/OpsNotice";
 
 export const metadata: Metadata = {
   title: "누구나 상세 페이지 — 사진 1장으로 2분 만에 완성하는 AI 상세페이지",
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="theme-color" content="#0f5744" />
       </head>
       <body>
+        <OpsNotice />
         <AppHeader />
         <main className="app-main">{children}</main>
         <footer className="app-footer">

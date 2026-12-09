@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const store = repos();
     const user = requireUser(store, request);
     const body = await readJson(request, schema);
-    const item = itemFor(body.itemKind, body.itemId);
+    const item = itemFor(store, body.itemKind, body.itemId);
     const payment = createOrder(store, {
       ownerKey: user.ownerKey,
       userId: user.id,

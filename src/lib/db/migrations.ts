@@ -419,6 +419,20 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, created_at DESC);
     `,
   },
+  {
+    id: "009_admin_ops",
+    sql: `
+      -- 관리자 관제: AI 호출 소요 시간(ms)과 기간별 집계용 인덱스.
+      ALTER TABLE ai_runs ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0;
+      CREATE INDEX IF NOT EXISTS idx_ai_runs_created ON ai_runs(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_ai_runs_provider ON ai_runs(provider, model, created_at DESC);
+
+      -- 환불 처리 시각: 기간별 환불액을 결제 시각이 아니라 환불 시각 기준으로도 볼 수 있게 남긴다.
+      ALTER TABLE payments ADD COLUMN refunded_at TEXT;
+      ALTER TABLE payments ADD COLUMN refund_reason TEXT;
+      CREATE INDEX IF NOT EXISTS idx_payments_paid_at ON payments(paid_at DESC);
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

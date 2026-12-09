@@ -153,14 +153,14 @@ export interface ApprovalLog {
   ownerKey: string;
   actor: string;
   role: TeamRole | "owner";
-  action: "submit" | "approve" | "reject" | "role_change" | "publish" | "rollback";
+  action: "submit" | "approve" | "reject" | "role_change" | "publish" | "rollback" | "payment_refund" | "payment_cancel";
   detail: string | null;
   createdAt: string;
 }
 
 /* ────────────────────────────── 3차: 알림·웹훅 ────────────────────────────── */
 
-export const NOTIFICATION_KINDS = ["review_request", "approved", "rejected", "batch_completed", "publish"] as const;
+export const NOTIFICATION_KINDS = ["review_request", "approved", "rejected", "batch_completed", "publish", "billing"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export interface Notification {

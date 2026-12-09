@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { config } from "@/lib/config";
+import { config, effectiveMonthlyBudgetKrw } from "@/lib/config";
 import {
   EMPTY_PG_CONFIG,
   PG_MODE_LABEL,
@@ -10,10 +10,11 @@ import {
   type PgMode,
   type PgProvider,
 } from "@/lib/domain/payments";
-import { CREDIT_PACKS, PLANS } from "@/lib/domain/phase23";
+import { CREDIT_PACKS } from "@/lib/domain/phase23";
 import type { Repositories } from "@/lib/repositories";
 import { badRequest, conflict, notFound } from "@/lib/security/errors";
 import { hmacHex } from "@/lib/services/authService";
+import { effectivePlans } from "@/lib/services/opsService";
 
 /**
  * PG 연결 설정과 결제.
@@ -130,9 +131,9 @@ export interface OrderInput {
   itemId: string;
 }
 
-export function itemFor(itemKind: PaymentItemKind, itemId: string): { name: string; amountKrw: number } {
+export function itemFor(repos: Repositories, itemKind: PaymentItemKind, itemId: string): { name: string; amountKrw: number } {
   if (itemKind === "plan") {
-    const plan = PLANS.find((item) => item.id === itemId);
+    const plan = effectivePlans(repos).find((item) => item.id === itemId);
     if (!plan) throw badRequest("없는 요금제입니다.");
     if (plan.priceKrw <= 0) throw badRequest("무료 요금제는 결제가 필요하지 않습니다.");
     return { name: `${plan.name} 요금제 (월 ${plan.monthlyProjects}건)`, amountKrw: plan.priceKrw };
@@ -143,7 +144,7 @@ export function itemFor(itemKind: PaymentItemKind, itemId: string): { name: stri
 }
 
 export function createOrder(repos: Repositories, input: OrderInput): Payment {
-  const item = itemFor(input.itemKind, input.itemId);
+  const item = itemFor(repos, input.itemKind, input.itemId);
   const pg = readPgConfig(repos);
   const now = new Date().toISOString();
   const orderId = `NDP-${now.slice(0, 10).replace(/-/g, "")}-${randomUUID().slice(0, 8).toUpperCase()}`;
@@ -346,5 +347,5 @@ export function paymentsForOwner(repos: Repositories, ownerKey: string): Payment
 }
 
 export function budgetSummary(): number {
-  return config.monthlyBudgetKrw;
+  return effectiveMonthlyBudgetKrw();
 }

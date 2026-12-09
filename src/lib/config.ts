@@ -73,26 +73,103 @@ export function hasAnthropicKey(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 }
 
+/**
+ * 관리자 화면에서 저장한 AI 운영 설정으로 환경변수를 덮어쓴다.
+ * DB 값은 프로세스가 시작될 때·저장될 때 이 함수로 반영되므로, 저장 직후 새 요청부터 효력이 있다.
+ */
+type AiProviderOrder = "auto" | "gemini" | "openai";
+let aiEnabledOverride: boolean | null = null;
+let providerOrderOverride: AiProviderOrder | null = null;
+let budgetOverride: number | null = null;
+let fallbackOverride: boolean | null = null;
+const keyOverrides = { openai: "", gemini: "" };
+
+export function applyAiRuntimeOverride(patch: {
+  enabled?: boolean | null;
+  providerOrder?: AiProviderOrder | null;
+  monthlyBudgetKrw?: number | null;
+  fallback?: boolean | null;
+  keys?: { openai?: string; gemini?: string };
+}): void {
+  if (patch.enabled !== undefined) aiEnabledOverride = patch.enabled;
+  if (patch.providerOrder !== undefined) providerOrderOverride = patch.providerOrder;
+  if (patch.monthlyBudgetKrw !== undefined) budgetOverride = patch.monthlyBudgetKrw;
+  if (patch.fallback !== undefined) fallbackOverride = patch.fallback;
+  if (patch.keys?.openai) keyOverrides.openai = patch.keys.openai;
+  if (patch.keys?.gemini) keyOverrides.gemini = patch.keys.gemini;
+}
+
+export function resetAiRuntimeOverride(): void {
+  aiEnabledOverride = null;
+  providerOrderOverride = null;
+  budgetOverride = null;
+  fallbackOverride = null;
+  keyOverrides.openai = "";
+  keyOverrides.gemini = "";
+}
+
+export function aiRuntimeSnapshot(): {
+  enabled: boolean | null;
+  providerOrder: AiProviderOrder | null;
+  monthlyBudgetKrw: number | null;
+  keyFromDb: { openai: boolean; gemini: boolean };
+} {
+  return {
+    enabled: aiEnabledOverride,
+    providerOrder: providerOrderOverride,
+    monthlyBudgetKrw: budgetOverride,
+    keyFromDb: { openai: Boolean(keyOverrides.openai), gemini: Boolean(keyOverrides.gemini) },
+  };
+}
+
+/** AI 생성 가능 여부 — 관리자 설정이 있으면 그 값이 환경변수보다 우선한다. */
+export function aiEnabled(): boolean {
+  return aiEnabledOverride ?? config.aiMode === "enabled";
+}
+
+export function effectiveProviderOrder(): AiProviderOrder {
+  return providerOrderOverride ?? config.aiProviderOrder;
+}
+
+export function effectiveMonthlyBudgetKrw(): number {
+  return budgetOverride ?? config.monthlyBudgetKrw;
+}
+
+/** 우선 공급자 실패 시 다음 공급자로 넘어갈지 (관리자 설정) */
+export function aiFallbackEnabled(): boolean {
+  return fallbackOverride !== false;
+}
+
+/** 실제 호출에 쓰는 키 — 관리자 화면에서 저장한 키가 환경변수보다 우선한다. */
+export function geminiApiKey(): string {
+  return (keyOverrides.gemini || config.geminiKey).trim();
+}
+
+export function openaiApiKey(): string {
+  return (keyOverrides.openai || config.openaiKey).trim();
+}
+
 export function hasGeminiKey(): boolean {
-  return config.geminiKey.trim().length > 0;
+  return (keyOverrides.gemini || config.geminiKey).trim().length > 0;
 }
 
 export function hasOpenaiKey(): boolean {
-  return config.openaiKey.trim().length > 0;
+  return (keyOverrides.openai || config.openaiKey).trim().length > 0;
 }
 
 /** 카피·분석(Vision)을 실제 외부 모델로 돌릴 수 있는지 */
 export function hasVisionProvider(): boolean {
-  if (config.aiMode !== "enabled") return false;
+  if (!aiEnabled()) return false;
   if (config.aiMock) return true;
-  if (config.aiProviderOrder === "gemini") return hasGeminiKey();
-  if (config.aiProviderOrder === "openai") return hasOpenaiKey();
+  const order = effectiveProviderOrder();
+  if (order === "gemini") return hasGeminiKey();
+  if (order === "openai") return hasOpenaiKey();
   return hasGeminiKey() || hasOpenaiKey();
 }
 
 /** 착용·연출·디테일 컷을 실제 생성할 수 있는지 */
 export function hasImageProvider(): boolean {
-  if (config.aiMode !== "enabled") return false;
+  if (!aiEnabled()) return false;
   if (config.aiMock) return true;
   if (config.lifestyleProvider === "local") return false;
   if (config.lifestyleProvider === "gemini") return hasGeminiKey();
