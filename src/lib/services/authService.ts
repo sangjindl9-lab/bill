@@ -1,0 +1,259 @@
+import { randomUUID } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { config } from "@/lib/config";
+import { PLANS, type PlanId } from "@/lib/domain/phase23";
+import { toPublicUser, type PublicUser, type User } from "@/lib/domain/users";
+import { hashPassword, verifyPassword } from "@/lib/auth/tokens";
+import type { Repositories } from "@/lib/repositories";
+import { badRequest, forbidden, notFound, unauthorized } from "@/lib/security/errors";
+import { newOwnerKey } from "@/lib/security/session";
+
+/**
+ * 회원 가입·로그인·관리자 인증과 회원 관리.
+ * - 게스트 흐름은 그대로: 로그인하지 않아도 프로젝트를 만들 수 있다.
+ * - 관리자 계정은 환경변수(ADMIN_ID/ADMIN_PW)로만 둔다.
+ */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function signup(
+  repos: Repositories,
+  input: { email: string; name: string; password: string },
+): User {
+  const email = normalizeEmail(input.email);
+  if (!EMAIL.test(email)) throw badRequest("이메일 형식을 확인해 주세요.");
+  if (input.password.length < 8) throw badRequest("비밀번호는 8자 이상으로 정해 주세요.");
+  if (repos.users.findByEmail(email)) throw badRequest("이미 가입된 이메일입니다.", "email_taken");
+
+  const now = new Date().toISOString();
+  const user: User = {
+    id: randomUUID(),
+    email,
+    name: input.name.trim().slice(0, 40) || email.split("@")[0],
+    passwordHash: hashPassword(input.password),
+    ownerKey: newOwnerKey(),
+    status: "active",
+    createdAt: now,
+    lastLoginAt: now,
+  };
+  repos.users.create(user);
+  repos.settings.set(`plan:${user.ownerKey}`, "free");
+  return user;
+}
+
+export function login(repos: Repositories, input: { email: string; password: string }): User {
+  const user = repos.users.findByEmail(normalizeEmail(input.email));
+  if (!user || !verifyPassword(input.password, user.passwordHash)) {
+    throw unauthorized("이메일 또는 비밀번호가 맞지 않습니다.");
+  }
+  if (user.status === "suspended") {
+    throw forbidden("정지된 계정입니다. 운영자에게 문의해 주세요.");
+  }
+  repos.users.update(user.id, { lastLoginAt: new Date().toISOString() });
+  return { ...user, lastLoginAt: new Date().toISOString() };
+}
+
+export function publicUser(user: User): PublicUser {
+  return toPublicUser(user);
+}
+
+/* ─────────────────────────── 관리자 ─────────────────────────── */
+
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+export function verifyAdminCredentials(id: string, password: string): boolean {
+  return safeEqual(id.trim(), config.adminId) && safeEqual(password, config.adminPw);
+}
+
+/** 관리자 세션 토큰 — 회원 토큰과 섞이지 않도록 접두사를 붙인다. */
+export function adminSubject(): string {
+  return `admin:${config.adminId}`;
+}
+
+/* ─────────────────────────── 회원 관리 ─────────────────────────── */
+
+export interface MemberRow {
+  id: string;
+  email: string;
+  name: string;
+  status: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  planId: PlanId;
+  planName: string;
+  projects: number;
+  projectsThisMonth: number;
+  monthlyLimit: number;
+  creditBonus: number;
+  remaining: number;
+  aiSpentKrw: number;
+  ownerKey: string;
+}
+
+function monthStart(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+export function readCreditBonus(repos: Repositories, ownerKey: string): number {
+  const raw = repos.settings.get(`credit-bonus:${ownerKey}`);
+  const value = Number(raw ?? 0);
+  return Number.isFinite(value) ? value : 0;
+}
+
+export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
+  const start = monthStart(now);
+  return repos.users.list().map((user) => {
+    const stored = repos.settings.get(`plan:${user.ownerKey}`) ?? "free";
+    const plan = PLANS.find((item) => item.id === stored) ?? PLANS[0];
+    const projects = repos.projects.listByOwner(user.ownerKey);
+    const projectsThisMonth = projects.filter((project) => project.createdAt >= start).length;
+    const creditBonus = readCreditBonus(repos, user.ownerKey);
+    const remaining = Math.max(0, plan.monthlyProjects - projectsThisMonth + creditBonus);
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      status: user.status,
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt,
+      planId: plan.id,
+      planName: plan.name,
+      projects: projects.length,
+      projectsThisMonth,
+      monthlyLimit: plan.monthlyProjects,
+      creditBonus,
+      remaining,
+      aiSpentKrw: 0,
+      ownerKey: user.ownerKey,
+    };
+  });
+}
+
+export interface AdminOverview {
+  stats: {
+    users: number;
+    activeUsers: number;
+    suspendedUsers: number;
+    projects: number;
+    projectsThisMonth: number;
+    aiImagesThisMonth: number;
+    aiCostKrw: number;
+    monthlyBudgetKrw: number;
+    budgetPercent: number;
+    revenueKrw: number;
+    payments: number;
+  };
+  members: MemberRow[];
+  recentProjects: {
+    id: string;
+    title: string;
+    ownerKey: string;
+    memberName: string | null;
+    memberEmail: string | null;
+    status: string;
+    createdAt: string;
+  }[];
+}
+
+export function adminOverview(repos: Repositories, now = new Date()): AdminOverview {
+  const start = monthStart(now);
+  const month = start.slice(0, 7);
+  const users = repos.users.list();
+  const byOwner = new Map(users.map((user) => [user.ownerKey, user]));
+  const all = users.flatMap((user) => repos.projects.listByOwner(user.ownerKey));
+  const thisMonth = all.filter((project) => project.createdAt >= start);
+
+  const aiCostKrw = repos.budget.sumForMonth(month);
+  const budget = config.monthlyBudgetKrw;
+
+  let aiImagesThisMonth = 0;
+  for (const project of thisMonth) {
+    aiImagesThisMonth += repos.photos.list(project.id).filter((photo) => photo.roleSource === "ai").length;
+  }
+
+  const recentProjects = [...all]
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .slice(0, 12)
+    .map((project) => {
+      const user = byOwner.get(project.ownerKey) ?? null;
+      return {
+        id: project.id,
+        title: project.title,
+        ownerKey: project.ownerKey,
+        memberName: user?.name ?? null,
+        memberEmail: user?.email ?? null,
+        status: project.status,
+        createdAt: project.createdAt,
+      };
+    });
+
+  const payments = repos.payments.listAll();
+  const revenueKrw = payments.filter((payment) => payment.status === "paid").reduce((sum, payment) => sum + payment.amountKrw, 0);
+
+  return {
+    stats: {
+      users: users.length,
+      activeUsers: users.filter((user) => user.status === "active").length,
+      suspendedUsers: users.filter((user) => user.status === "suspended").length,
+      projects: all.length,
+      projectsThisMonth: thisMonth.length,
+      aiImagesThisMonth,
+      aiCostKrw,
+      monthlyBudgetKrw: budget,
+      budgetPercent: budget > 0 ? Math.min(100, Math.round((aiCostKrw / budget) * 100)) : 0,
+      revenueKrw,
+      payments: payments.length,
+    },
+    members: memberRows(repos, now),
+    recentProjects,
+  };
+}
+
+export interface MemberPatch {
+  planId?: string;
+  creditDelta?: number;
+  status?: "active" | "suspended";
+}
+
+export function updateMember(repos: Repositories, memberId: string, patch: MemberPatch): MemberRow {
+  const user = repos.users.get(memberId);
+  if (!user) throw notFound("회원을 찾을 수 없습니다.");
+
+  if (patch.planId) {
+    const plan = PLANS.find((item) => item.id === patch.planId);
+    if (!plan) throw badRequest("없는 요금제입니다.");
+    repos.settings.set(`plan:${user.ownerKey}`, plan.id);
+  }
+
+  if (typeof patch.creditDelta === "number" && patch.creditDelta !== 0) {
+    const delta = Math.trunc(patch.creditDelta);
+    if (Math.abs(delta) > 1000) throw badRequest("크레딧은 한 번에 1,000건까지 조정할 수 있습니다.");
+    const current = readCreditBonus(repos, user.ownerKey);
+    repos.settings.set(`credit-bonus:${user.ownerKey}`, String(current + delta));
+  }
+
+  if (patch.status) {
+    repos.users.update(user.id, { status: patch.status });
+    if (patch.status === "suspended") {
+      // 기존 브라우저 쿠키로도 접근하지 못하도록 소유자 키를 새로 발급한다.
+      repos.users.update(user.id, { ownerKey: newOwnerKey() });
+    }
+  }
+
+  const row = memberRows(repos).find((member) => member.id === memberId);
+  if (!row) throw notFound("회원을 찾을 수 없습니다.");
+  return row;
+}
+
+export function hmacHex(secret: string, body: string): string {
+  return createHmac("sha256", secret).update(body).digest("hex");
+}

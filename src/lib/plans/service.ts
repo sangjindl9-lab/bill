@@ -28,6 +28,8 @@ export interface PlanOverview {
     outputs: number;
     batchRows: number;
     aiSpentKrw: number;
+    /** 관리자·결제로 더한 크레딧 */
+    bonus: number;
   };
   billing: { enabled: boolean; message: string; overagePolicy: string };
 }
@@ -52,6 +54,7 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
 
   const used = projects;
   const limit = Math.max(1, plan.monthlyProjects);
+  const bonus = Number(repos.settings.get(`credit-bonus:${ownerKey}`) ?? 0) || 0;
   return {
     plans: PLANS,
     creditPacks: CREDIT_PACKS,
@@ -61,11 +64,12 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
       month,
       projects: used,
       limit: plan.monthlyProjects,
-      remaining: Math.max(0, plan.monthlyProjects - used),
+      remaining: Math.max(0, plan.monthlyProjects - used + bonus),
       percent: Math.min(100, Math.round((used / limit) * 100)),
       outputs,
       batchRows,
       aiSpentKrw: repos.budget.sumForMonth(month),
+      bonus,
     },
     billing: {
       enabled: false,

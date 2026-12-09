@@ -376,6 +376,49 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_fixed_banners_owner ON fixed_banners(owner_key, order_index, created_at);
     `,
   },
+  {
+    id: "007_users",
+    sql: `
+      -- 로그인 회원. 비로그인(게스트) 흐름은 그대로 두고, 로그인하면 이 owner_key 로 프로젝트를 묶는다.
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        owner_key TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL,
+        last_login_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at DESC);
+    `,
+  },
+  {
+    id: "008_payments",
+    sql: `
+      -- PG 결제 주문·내역. 키 자체는 settings(pg:config)에 두고 화면에는 마스킹만 보여 준다.
+      CREATE TABLE IF NOT EXISTS payments (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL UNIQUE,
+        owner_key TEXT NOT NULL,
+        user_id TEXT,
+        item_kind TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        item_name TEXT NOT NULL,
+        amount_krw INTEGER NOT NULL,
+        provider TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        payment_key TEXT,
+        receipt_url TEXT,
+        failure_reason TEXT,
+        created_at TEXT NOT NULL,
+        paid_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_payments_owner ON payments(owner_key, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, created_at DESC);
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

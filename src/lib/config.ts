@@ -61,6 +61,12 @@ export const config = {
   translateProvider: process.env.NDP_TRANSLATE_PROVIDER === "external" ? ("external" as const) : ("local" as const),
   translateEndpoint: process.env.NDP_TRANSLATE_ENDPOINT || "",
   translateKey: process.env.NDP_TRANSLATE_API_KEY || "",
+
+  /** ── 관리자 · 회원 세션 ── */
+  // 운영에서는 Railway 환경변수로 주입한다. 코드에는 기본값만 두고 화면·로그에 노출하지 않는다.
+  adminId: process.env.ADMIN_ID || "admin",
+  adminPw: process.env.ADMIN_PW || "ddr3rdmix6014!",
+  authSecret: process.env.NDP_AUTH_SECRET || "ndp-dev-secret-change-in-production",
 };
 
 export function hasAnthropicKey(): boolean {

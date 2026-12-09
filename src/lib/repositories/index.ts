@@ -14,6 +14,8 @@ import type {
   Version,
 } from "@/lib/domain/types";
 import type { BannerPosition, FixedBanner } from "@/lib/domain/banners";
+import type { User, UserStatus } from "@/lib/domain/users";
+import type { Payment, PaymentStatus } from "@/lib/domain/payments";
 import type {
   ApprovalLog,
   BatchJob,
@@ -173,6 +175,30 @@ export interface BrandKitRepository {
   update(id: string, patch: Partial<BrandKit>): void;
 }
 
+export interface PaymentRepository {
+  create(payment: Payment): void;
+  getByOrderId(orderId: string): Payment | null;
+  get(id: string): Payment | null;
+  listAll(limit?: number): Payment[];
+  listByOwner(ownerKey: string): Payment[];
+  update(
+    id: string,
+    patch: Partial<Pick<Payment, "status" | "paymentKey" | "receiptUrl" | "failureReason">> & { paidAt?: string | null },
+  ): void;
+}
+
+export interface UserRepository {
+  create(user: User): void;
+  get(id: string): User | null;
+  findByEmail(email: string): User | null;
+  findByOwnerKey(ownerKey: string): User | null;
+  list(): User[];
+  update(
+    id: string,
+    patch: Partial<Pick<User, "name" | "email" | "passwordHash" | "ownerKey" | "status">> & { lastLoginAt?: string | null },
+  ): void;
+}
+
 export interface BannerRepository {
   create(banner: FixedBanner): void;
   get(ownerKey: string, id: string): FixedBanner | null;
@@ -275,6 +301,8 @@ export interface Repositories {
   outputs: OutputRepository;
   brandKits: BrandKitRepository;
   banners: BannerRepository;
+  users: UserRepository;
+  payments: PaymentRepository;
   settings: SettingsRepository;
   batch: BatchRepository;
   localizations: LocalizationRepository;
@@ -1118,6 +1146,94 @@ export class SqliteRepositories implements Repositories {
 
   transaction = <T,>(fn: () => T): T => this.db.transaction(fn)();
 
+  payments: PaymentRepository = {
+    create: (payment) => {
+      this.db
+        .prepare(
+          `INSERT INTO payments (id, order_id, owner_key, user_id, item_kind, item_id, item_name, amount_krw, provider, mode, status, payment_key, receipt_url, failure_reason, created_at, paid_at)
+           VALUES (@id, @orderId, @ownerKey, @userId, @itemKind, @itemId, @itemName, @amountKrw, @provider, @mode, @status, @paymentKey, @receiptUrl, @failureReason, @createdAt, @paidAt)`,
+        )
+        .run(payment);
+    },
+    getByOrderId: (orderId) => {
+      const row = this.db.prepare("SELECT * FROM payments WHERE order_id = ?").get(orderId) as Row | undefined;
+      return row ? mapPayment(row) : null;
+    },
+    get: (id) => {
+      const row = this.db.prepare("SELECT * FROM payments WHERE id = ?").get(id) as Row | undefined;
+      return row ? mapPayment(row) : null;
+    },
+    listAll: (limit = 200) =>
+      (this.db.prepare("SELECT * FROM payments ORDER BY created_at DESC LIMIT ?").all(limit) as Row[]).map(mapPayment),
+    listByOwner: (ownerKey) =>
+      (this.db
+        .prepare("SELECT * FROM payments WHERE owner_key = ? ORDER BY created_at DESC LIMIT 100")
+        .all(ownerKey) as Row[]).map(mapPayment),
+    update: (id, patch) => {
+      const map: Record<string, string> = {
+        status: "status",
+        paymentKey: "payment_key",
+        receiptUrl: "receipt_url",
+        failureReason: "failure_reason",
+        paidAt: "paid_at",
+      };
+      const fields: string[] = [];
+      const values: unknown[] = [];
+      for (const [key, column] of Object.entries(map)) {
+        if (!(key in patch)) continue;
+        fields.push(`${column} = ?`);
+        values.push((patch as Record<string, unknown>)[key] ?? null);
+      }
+      if (fields.length === 0) return;
+      values.push(id);
+      this.db.prepare(`UPDATE payments SET ${fields.join(", ")} WHERE id = ?`).run(...values);
+    },
+  };
+
+  users: UserRepository = {
+    create: (user) => {
+      this.db
+        .prepare(
+          `INSERT INTO users (id, email, name, password_hash, owner_key, status, created_at, last_login_at)
+           VALUES (@id, @email, @name, @passwordHash, @ownerKey, @status, @createdAt, @lastLoginAt)`,
+        )
+        .run({ ...user, lastLoginAt: user.lastLoginAt ?? null });
+    },
+    get: (id) => {
+      const row = this.db.prepare("SELECT * FROM users WHERE id = ?").get(id) as Row | undefined;
+      return row ? mapUser(row) : null;
+    },
+    findByEmail: (email) => {
+      const row = this.db.prepare("SELECT * FROM users WHERE email = ?").get(email.toLowerCase()) as Row | undefined;
+      return row ? mapUser(row) : null;
+    },
+    findByOwnerKey: (ownerKey) => {
+      const row = this.db.prepare("SELECT * FROM users WHERE owner_key = ?").get(ownerKey) as Row | undefined;
+      return row ? mapUser(row) : null;
+    },
+    list: () => (this.db.prepare("SELECT * FROM users ORDER BY created_at ASC").all() as Row[]).map(mapUser),
+    update: (id, patch) => {
+      const map: Record<string, string> = {
+        name: "name",
+        email: "email",
+        passwordHash: "password_hash",
+        ownerKey: "owner_key",
+        status: "status",
+        lastLoginAt: "last_login_at",
+      };
+      const fields: string[] = [];
+      const values: unknown[] = [];
+      for (const [key, column] of Object.entries(map)) {
+        if (!(key in patch)) continue;
+        fields.push(`${column} = ?`);
+        values.push((patch as Record<string, unknown>)[key] ?? null);
+      }
+      if (fields.length === 0) return;
+      values.push(id);
+      this.db.prepare(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`).run(...values);
+    },
+  };
+
   banners: BannerRepository = {
     create: (banner) => {
       this.db
@@ -1503,6 +1619,40 @@ function mapOutput(row: Row): OutputRecord {
     channelVersion: String(row.channel_version),
     snapshot: JSON.parse(String(row.snapshot)) as ProjectSnapshot,
     createdAt: String(row.created_at),
+  };
+}
+
+function mapPayment(row: Row): Payment {
+  return {
+    id: String(row.id),
+    orderId: String(row.order_id),
+    ownerKey: String(row.owner_key),
+    userId: row.user_id ? String(row.user_id) : null,
+    itemKind: String(row.item_kind) === "credit" ? "credit" : "plan",
+    itemId: String(row.item_id),
+    itemName: String(row.item_name),
+    amountKrw: Number(row.amount_krw),
+    provider: String(row.provider),
+    mode: String(row.mode),
+    status: String(row.status) as PaymentStatus,
+    paymentKey: row.payment_key ? String(row.payment_key) : null,
+    receiptUrl: row.receipt_url ? String(row.receipt_url) : null,
+    failureReason: row.failure_reason ? String(row.failure_reason) : null,
+    createdAt: String(row.created_at),
+    paidAt: row.paid_at ? String(row.paid_at) : null,
+  };
+}
+
+function mapUser(row: Row): User {
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    name: String(row.name),
+    passwordHash: String(row.password_hash),
+    ownerKey: String(row.owner_key),
+    status: (String(row.status) === "suspended" ? "suspended" : "active") as UserStatus,
+    createdAt: String(row.created_at),
+    lastLoginAt: row.last_login_at ? String(row.last_login_at) : null,
   };
 }
 

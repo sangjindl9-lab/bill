@@ -18,6 +18,7 @@ interface PlanResponse {
     outputs: number;
     batchRows: number;
     aiSpentKrw: number;
+    bonus?: number;
   };
   billing: { enabled: boolean; message: string; overagePolicy: string };
 }
@@ -79,6 +80,9 @@ export default function PlansPage() {
               <h2 style={{ margin: 0 }}>플랜 비교</h2>
               <span className="small muted">월 기준 · 부가세 포함</span>
             </div>
+            <p className="small muted" style={{ margin: 0 }} data-testid="plans-pg-note">
+              결제 연동 전(PG 미연동)에는 결제창이 열리지 않습니다. 결제 확인 화면에서 현재 상태를 정직하게 안내하고, 승인 전에는 크레딧이 늘지 않습니다.
+            </p>
             <div className="plan-grid">
               {data.plans.map((plan) => {
                 const unit = unitPrice(plan);
@@ -110,14 +114,19 @@ export default function PlansPage() {
                         <li key={feature}>{feature}</li>
                       ))}
                     </ul>
-                    <button
-                      type="button"
-                      className={`btn ${plan.recommended ? "btn-primary" : ""}`}
-                      disabled
-                      title="결제 연동 전입니다"
-                    >
-                      {current ? "사용 중" : "결제 연동 전"}
-                    </button>
+                    {current || plan.priceKrw === 0 ? (
+                      <button type="button" className="btn" disabled>
+                        {current ? "사용 중" : "무료 체험"}
+                      </button>
+                    ) : (
+                      <a
+                        className={`btn ${plan.recommended ? "btn-primary" : ""}`}
+                        href={`/checkout?kind=plan&id=${plan.id}`}
+                        data-testid={`plan-cta-${plan.id}`}
+                      >
+                        이 요금제로 결제
+                      </a>
+                    )}
                   </article>
                 );
               })}
@@ -150,7 +159,9 @@ export default function PlansPage() {
                       {won(pack.priceKrw)} · 건당 약 {won(Math.round(pack.priceKrw / pack.count))}
                     </div>
                   </div>
-                  <span className="chip chip-draft">결제 연동 전</span>
+                  <a className="btn btn-small" href={`/checkout?kind=credit&id=${pack.id}`} data-testid={`credit-cta-${pack.count}`}>
+                    충전하기
+                  </a>
                 </div>
               ))}
             </div>

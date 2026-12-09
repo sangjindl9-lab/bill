@@ -1,0 +1,166 @@
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { createProjectViaApi, getBundle, syncCookies } from "./helpers";
+
+const ADMIN_ID = process.env.ADMIN_ID ?? "admin";
+const ADMIN_PW = process.env.ADMIN_PW ?? "ddr3rdmix6014!";
+
+async function adminLogin(request: APIRequestContext) {
+  const response = await request.post("/api/admin/login", { data: { id: ADMIN_ID, password: ADMIN_PW } });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+async function signupMember(request: APIRequestContext, label: string): Promise<{ id: string; email: string; ownerKey: string }> {
+  const email = `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
+  const response = await request.post("/api/auth/signup", {
+    data: { email, name: "검증 회원", password: "password123" },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const body = (await response.json()) as { user: { id: string; ownerKey: string } };
+  return { id: body.user.id, email, ownerKey: body.user.ownerKey };
+}
+
+async function overview(request: APIRequestContext) {
+  const response = await request.get("/api/admin/overview");
+  expect(response.status(), await response.text()).toBe(200);
+  return response.json();
+}
+
+test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
+  test("관리자 로그인 없이는 /admin 과 /api/admin 이 막힌다", async ({ page, request }) => {
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-login")).toBeVisible({ timeout: 30_000 });
+
+    const blocked = await request.get("/api/admin/overview");
+    expect(blocked.status()).toBe(401);
+
+    await page.getByTestId("admin-login-id").fill("admin");
+    await page.getByTestId("admin-login-password").fill("wrong-password");
+    await page.getByTestId("admin-login-submit").click();
+    await expect(page.getByTestId("admin-login-error")).toBeVisible({ timeout: 20_000 });
+
+    await page.getByTestId("admin-login-id").fill(ADMIN_ID);
+    await page.getByTestId("admin-login-password").fill(ADMIN_PW);
+    await page.getByTestId("admin-login-submit").click();
+    await expect(page.getByTestId("admin-dashboard")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("admin-stats")).toBeVisible();
+    for (const tab of ["members", "pg", "payments"]) {
+      await expect(page.getByTestId(`admin-tab-${tab}`)).toBeVisible();
+    }
+  });
+
+  test("회원 크레딧·요금제·정지가 반영되고, 결제는 PG 미연동을 정직하게 알린다", async ({ page, request }) => {
+    const member = await signupMember(request, "member");
+    await createProjectViaApi(request, { title: "회원 프로젝트" });
+
+    await adminLogin(request);
+    await syncCookies(page, request);
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-dashboard")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("admin-tab-members").click();
+
+    const row = page.getByTestId(`member-row-${member.id}`);
+    await expect(row).toContainText(member.email, { timeout: 20_000 });
+
+    await page.getByTestId(`member-credit-plus10-${member.id}`).click();
+    await expect
+      .poll(async () => {
+        const data = await overview(request);
+        return data.members.find((item: { id: string }) => item.id === member.id)?.creditBonus;
+      }, { timeout: 30_000 })
+      .toBe(10);
+    await expect(row).toContainText("10건");
+
+    await page.getByTestId(`member-plan-${member.id}`).selectOption("starter");
+    await expect
+      .poll(async () => {
+        const data = await overview(request);
+        return data.members.find((item: { id: string }) => item.id === member.id)?.planId;
+      }, { timeout: 30_000 })
+      .toBe("starter");
+
+    await page.getByTestId(`member-suspend-${member.id}`).click();
+    await expect
+      .poll(async () => {
+        const data = await overview(request);
+        return data.members.find((item: { id: string }) => item.id === member.id)?.status;
+      }, { timeout: 30_000 })
+      .toBe("suspended");
+
+    // 정지된 계정은 로그인할 수 없다.
+    const relogin = await request.post("/api/auth/login", { data: { email: member.email, password: "password123" } });
+    expect(relogin.status()).toBe(403);
+    await page.getByTestId(`member-suspend-${member.id}`).click(); // 다시 활성화
+
+    // 결제 화면: PG 미연동이면 결제창을 열지 않고, 주문은 대기로만 남는다.
+    const buyer = await signupMember(request, "buyer");
+    await syncCookies(page, request);
+    await page.goto("/checkout?kind=plan&id=starter");
+    await expect(page.getByTestId("checkout-summary")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("checkout-total")).toContainText("19,900원");
+    await page.getByTestId("checkout-agree").check();
+    await page.getByTestId("checkout-pay").click();
+    await expect(page.getByTestId("checkout-notice")).toContainText("PG 연동 준비 중", { timeout: 30_000 });
+    const orderId = (await page.getByTestId("checkout-order-id").innerText()).replace("주문번호:", "").trim();
+    expect(orderId).toContain("NDP-");
+
+    await adminLogin(request);
+    await syncCookies(page, request);
+    await page.goto("/admin");
+    await page.getByTestId("admin-tab-payments").click();
+    const paymentRow = page.getByTestId(`payment-row-${orderId}`);
+    await expect(paymentRow).toContainText("대기", { timeout: 20_000 });
+    await expect(paymentRow).toContainText(buyer.email);
+
+    // 미연동 상태에서는 결제해도 크레딧·요금제가 바뀌지 않는다.
+    const data = await overview(request);
+    const buyerRow = data.members.find((item: { id: string }) => item.id === buyer.id);
+    expect(buyerRow.planId).toBe("free");
+    expect(buyerRow.creditBonus).toBe(0);
+  });
+
+  test("PG 키를 저장하면 마스킹된 상태로 '키 저장됨'이 되고 secret 은 화면에 남지 않는다", async ({ page, request }) => {
+    await adminLogin(request);
+    await syncCookies(page, request);
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-dashboard")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("admin-tab-pg").click();
+
+    await page.getByTestId("pg-provider").selectOption("toss");
+    await page.getByTestId("pg-mode").selectOption("test");
+    await page.getByTestId("pg-client-key").fill("test_ck_verification_123456");
+    await page.getByTestId("pg-secret-key").fill("test_sk_verification_secret_9876");
+    await page.getByTestId("pg-webhook-secret").fill("whsec_verification");
+    await page.getByTestId("pg-save").click();
+
+    await expect(page.getByTestId("pg-status")).toContainText("키 저장됨", { timeout: 30_000 });
+    await expect(page.getByTestId("pg-status")).toContainText("****");
+    const html = await page.content();
+    expect(html).not.toContain("test_sk_verification_secret_9876");
+
+    const status = await request.get("/api/admin/pg");
+    const body = (await status.json()) as { pg: { clientKeyMasked: string; hasSecretKey: boolean } };
+    expect(body.pg.hasSecretKey).toBe(true);
+    expect(body.pg.clientKeyMasked).toContain("*");
+
+    // 정리: 검증용 키를 지워 미연동 상태로 되돌린다.
+    const cleared = await request.put("/api/admin/pg", {
+      data: { clientKey: "-", secretKey: "-", webhookSecret: "-" },
+    });
+    expect(cleared.status()).toBe(200);
+    expect(((await cleared.json()) as { pg: { configured: boolean } }).pg.configured).toBe(false);
+  });
+
+  test("회원 프로젝트가 관리자 최근 목록에 보인다", async ({ page, request }) => {
+    const member = await signupMember(request, "recent");
+    const created = await createProjectViaApi(request, { title: "관리자 목록 확인 상품" });
+    await adminLogin(request);
+    await syncCookies(page, request);
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-recent")).toContainText("관리자 목록 확인 상품", { timeout: 30_000 });
+    await expect(page.getByTestId("admin-recent")).toContainText(member.email);
+
+    const adminCookie = await request.storageState();
+    expect(adminCookie.cookies.some((cookie) => cookie.name === "ndp_admin")).toBe(true);
+    await getBundle(request, created.id);
+  });
+});

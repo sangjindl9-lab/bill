@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/client/api";
+import type { PublicUser } from "@/lib/domain/users";
 import { usePathname } from "next/navigation";
 import CreditBadge from "@/components/CreditBadge";
 import NotificationBell from "@/components/NotificationBell";
@@ -20,6 +22,7 @@ const MENU_EXTRA = [
   { href: "/integrations", label: "연동·웹훅" },
   { href: "/settings/brand", label: "브랜드 키트" },
   { href: "/settings/ai", label: "AI 설정·사용량" },
+  { href: "/admin", label: "관리자" },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -30,9 +33,16 @@ function isActive(pathname: string, href: string): boolean {
 export default function AppHeader() {
   const pathname = usePathname() ?? "/";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [user, setUser] = useState<PublicUser | null>(null);
 
   useEffect(() => {
     setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    apiFetch<{ user: PublicUser | null }>("/api/auth/me")
+      .then((data) => setUser(data.user))
+      .catch(() => setUser(null));
   }, [pathname]);
 
   return (
@@ -63,6 +73,16 @@ export default function AppHeader() {
 
         <div className="app-header-actions">
           <CreditBadge />
+          {user ? (
+            <a className="header-guide" href="/workspace" data-testid="header-account" title={user.email}>
+              <span className="header-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
+              <span className="guide-text">{user.name}</span>
+            </a>
+          ) : (
+            <a className="header-guide" href="/login" data-testid="header-login">
+              <span className="guide-text">로그인</span>
+            </a>
+          )}
           <a className="header-guide" href="/guide" aria-label="사용 설명서" data-testid="header-guide">
             <span aria-hidden="true">📖</span>
             <span className="guide-text">사용 설명서</span>
