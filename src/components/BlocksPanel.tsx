@@ -51,6 +51,101 @@ function stringsOf(value: unknown): string[] {
   return [];
 }
 
+interface BannerItem {
+  id: string;
+  name: string;
+  position: "top" | "bottom";
+  autoAttach: boolean;
+  imageUrl: string;
+}
+
+/** 보관함의 고정 배너를 클릭 한 번으로 프로젝트 상단/하단에 붙인다. */
+function BannerAttachPanel({
+  projectId,
+  onBundle,
+  notify,
+}: {
+  projectId: string;
+  onBundle: (bundle: ProjectBundle) => void;
+  notify: (message: string, error?: boolean) => void;
+}) {
+  const [banners, setBanners] = useState<BannerItem[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiFetch<{ banners: BannerItem[] }>("/api/banners")
+      .then((data) => setBanners(data.banners))
+      .catch(() => setBanners([]));
+  }, []);
+
+  async function attach(banner: BannerItem, position: "top" | "bottom") {
+    setBusy(`${banner.id}-${position}`);
+    try {
+      const data = await apiFetch<{ bundle: ProjectBundle }>(`/api/projects/${projectId}/banners`, {
+        method: "POST",
+        body: JSON.stringify({ bannerId: banner.id, position }),
+      });
+      onBundle(data.bundle);
+      notify(`'${banner.name}' 배너를 ${position === "top" ? "맨 위" : "맽 아래"}에 붙였습니다.`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "배너를 붙이지 못했습니다.", true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (banners === null) return null;
+
+  return (
+    <div className="card stack" style={{ padding: 14 }} data-testid="banner-attach-panel">
+      <div className="row between">
+        <h3 style={{ margin: 0 }}>고정 배너</h3>
+        <a className="small" href="/banners">
+          보관함 관리 →
+        </a>
+      </div>
+      {banners.length === 0 ? (
+        <p className="small muted">
+          저장한 배너가 없습니다. <a href="/banners">고정 배너</a>에서 이벤트·공지·배송 안내 이미지를 올려 두면 여기서
+          바로 붙일 수 있습니다.
+        </p>
+      ) : (
+        banners.map((banner) => (
+          <div className="row between" key={banner.id} style={{ gap: 8, flexWrap: "wrap" }} data-testid={`banner-row-${banner.id}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={banner.imageUrl}
+              alt={banner.name}
+              style={{ width: 84, height: 40, objectFit: "cover", borderRadius: 6, border: "1px solid rgba(0,0,0,0.08)" }}
+            />
+            <span className="small" style={{ flex: "1 1 120px", minWidth: 100 }}>
+              {banner.name}
+            </span>
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={busy !== null}
+              onClick={() => attach(banner, "top")}
+              data-testid={`attach-banner-top-${banner.id}`}
+            >
+              상단에 첨부
+            </button>
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={busy !== null}
+              onClick={() => attach(banner, "bottom")}
+              data-testid={`attach-banner-bottom-${banner.id}`}
+            >
+              하단에 첨부
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="field">
@@ -205,7 +300,9 @@ export default function BlocksPanel(props: Props) {
     return (
       <div className="stack">
         <h2 style={{ margin: 0 }}>블록 편집</h2>
-        {draftPanel}
+        <BannerAttachPanel projectId={props.projectId} onBundle={props.onBundle} notify={props.notify} />
+
+      {draftPanel}
         <p className="small muted">왼쪽에서 블록을 선택하거나 아래에서 블록을 추가하세요.</p>
       </div>
     );
@@ -214,7 +311,7 @@ export default function BlocksPanel(props: Props) {
   const heroData = data as { heading?: string; subheading?: string; badge?: string; imagePhotoId?: string | null };
   const hookData = data as { eyebrow?: string; title?: string; body?: string; bullets?: string[]; detailTitle?: string; detailBody?: string };
   const pointsData = data as { title?: string; items?: { title: string; body: string; photoId?: string | null; tag?: string }[] };
-  const galleryData = data as { title?: string; items?: { photoId: string | null; caption: string }[] };
+  const galleryData = data as { title?: string; kicker?: string; items?: { photoId: string | null; caption: string }[] };
   const usageData = data as { title?: string; steps?: string[]; note?: string };
   const specData = data as { title?: string; rows?: { label: string; value: string }[]; showOptions?: boolean };
   const componentsData = data as { title?: string; items?: string[]; cautions?: string[] };
@@ -281,6 +378,8 @@ export default function BlocksPanel(props: Props) {
           재검수 필요: {block.recheckReason}
         </div>
       )}
+
+      <BannerAttachPanel projectId={props.projectId} onBundle={props.onBundle} notify={props.notify} />
 
       {draftPanel}
 
@@ -446,10 +545,63 @@ export default function BlocksPanel(props: Props) {
           </>
         )}
 
+        {block.type === "banner" && (
+          <>
+            <Field label="이미지">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={
+                  (block.data as { imagePhotoId?: string | null }).imagePhotoId
+                    ? `/api/projects/${props.projectId}/files/photos/${(block.data as { imagePhotoId?: string | null }).imagePhotoId}`
+                    : ""
+                }
+                alt={(block.data as { name?: string }).name ?? "고정 배너"}
+                style={{ width: "100%", borderRadius: 8, border: "1px solid rgba(0,0,0,0.08)", display: "block" }}
+              />
+            </Field>
+            <Field label="배너 이름">
+              <input
+                type="text"
+                value={(block.data as { name?: string }).name ?? ""}
+                onChange={(event) => set({ name: event.target.value })}
+                data-ndp-field="name"
+              />
+            </Field>
+            <Field label="링크 (선택 — 누르면 이동)">
+              <input
+                type="url"
+                value={(block.data as { linkUrl?: string }).linkUrl ?? ""}
+                placeholder="https://..."
+                onChange={(event) => set({ linkUrl: event.target.value })}
+                data-ndp-field="linkUrl"
+              />
+            </Field>
+            <Field label="삽입 위치">
+              <select
+                value={(block.data as { position?: string }).position ?? "bottom"}
+                onChange={(event) => set({ position: event.target.value })}
+              >
+                <option value="top">상단 고정</option>
+                <option value="bottom">하단 고정</option>
+              </select>
+            </Field>
+            <p className="small muted">배너는 페이지 폭에 꽉 차게 나옵니다. 글자는 이미지에 포함되어 있어야 합니다.</p>
+          </>
+        )}
+
         {block.type === "gallery" && (
           <>
             <Field label="제목">
               <input type="text" value={galleryData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="영문 배지">
+              <input
+                type="text"
+                value={galleryData.kicker ?? ""}
+                onChange={(event) => set({ kicker: event.target.value })}
+                data-ndp-field="kicker"
+                placeholder="LOOKBOOK · IN USE · DAILY · IN SPACE"
+              />
             </Field>
             {(galleryData.items ?? []).map((item, index) => (
               <div className="item-card" key={index}>

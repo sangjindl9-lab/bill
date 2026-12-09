@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BudgetService } from "@/lib/ai/budget";
+import { keepBannerBlocks } from "@/lib/services/bannerService";
 import { getProvider, type AiProvider, type BlockEditProposal, type DraftInput } from "@/lib/ai/provider";
 import { generationAvailability } from "@/lib/services/generationService";
 import { config } from "@/lib/config";
@@ -115,7 +116,7 @@ export async function runDraft(
       projectId: project.id,
       updatedAt: new Date().toISOString(),
     }));
-    repos.blocks.replaceAll(project.id, withIds);
+    repos.blocks.replaceAll(project.id, keepBannerBlocks(repos, project, withIds));
     budget.charge(reserved.run.id, estimate, { blocks: withIds });
     logInfo("draft_completed", { projectId: project.id, provider: provider.id, blocks: withIds.length });
     return {

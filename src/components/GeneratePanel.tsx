@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/client/api";
 import type { ProjectBundle } from "@/lib/domain/types";
+import { buildCategoryPlan } from "@/lib/domain/productCategory";
 
 type StepId = "analyze" | "copy" | "hero" | "usage" | "detail";
 
@@ -29,12 +30,19 @@ interface Analysis {
   category: string;
   productType: string;
   wearable: boolean;
+  categoryKey?: "fashion" | "automotive" | "electronics" | "health" | "beauty" | "home" | "other" | null;
+  mainProduct: string;
   colors: string[];
   materials: string[];
   details: string[];
+  styleKeywords: string[];
   targetCustomer: string;
   usageScenes: string[];
   sellingPoints: string[];
+  cautions: string[];
+  sizeHint: string;
+  subjectType: "fashion" | "living" | "digital" | "other";
+  notes: string[];
 }
 
 interface Availability {
@@ -299,7 +307,7 @@ export default function GeneratePanel({
               <strong>{analysis.productNameKo}</strong>
             </div>
             <div className="muted">
-              {analysis.category} · {analysis.productType} · {analysis.wearable ? "착용/소지형" : "생활/사용형"}
+              {analysis.category} · {analysis.productType} · {buildCategoryPlan(analysis).categoryLabel}
             </div>
             {analysis.colors.length > 0 && <div className="muted">색상: {analysis.colors.join(", ")}</div>}
             {analysis.materials.length > 0 && <div className="muted">겉보기 소재: {analysis.materials.join(", ")}</div>}

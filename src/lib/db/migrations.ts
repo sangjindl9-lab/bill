@@ -355,6 +355,27 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_ai_command_runs_project ON ai_command_runs(project_id, created_at DESC);
     `,
   },
+  {
+    id: "006_fixed_banners",
+    sql: `
+      -- 쇼핑몰 공통 고정 배너(이벤트·공지·배송 안내 등) 보관함
+      CREATE TABLE IF NOT EXISTS fixed_banners (
+        id TEXT PRIMARY KEY,
+        owner_key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        position TEXT NOT NULL DEFAULT 'bottom',
+        auto_attach INTEGER NOT NULL DEFAULT 1,
+        order_index INTEGER NOT NULL DEFAULT 0,
+        mime TEXT NOT NULL,
+        width INTEGER NOT NULL DEFAULT 0,
+        height INTEGER NOT NULL DEFAULT 0,
+        bytes INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_fixed_banners_owner ON fixed_banners(owner_key, order_index, created_at);
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

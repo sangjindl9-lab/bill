@@ -24,6 +24,14 @@ export const MOCK_ANALYSIS: ProductAnalysis = {
   cautions: ["물세탁은 피해 주세요"],
   sizeHint: "A4 노트북이 들어가는 미디엄 사이즈",
   subjectType: "fashion",
+  categoryKey: "fashion",
+  galleryKicker: "LOOKBOOK",
+  galleryTitle: "착용·연출 컷",
+  usageTitle: "착용·보관 안내",
+  textCandidates: [
+    { kind: "brand", label: "브랜드", value: "MOCK BAG" },
+    { kind: "model", label: "모델명", value: "TOTE-01" },
+  ],
   notes: ["테스트용 고정 분석 결과입니다."],
 };
 

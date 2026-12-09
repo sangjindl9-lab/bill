@@ -22,7 +22,7 @@ const DERIVATIVE_ACTIONS: { kind: string; label: string; params: Record<string, 
 ];
 
 export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle, notify }: Props) {
-  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(bundle.photos[0]?.id ?? null);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(bundle.photos.find((item) => item.role !== "banner")?.id ?? null);
   const [derivativeId, setDerivativeId] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
   const [stagedMode, setStagedMode] = useState<"remove_bg" | "studio_solid" | "studio_gradient">("studio_solid");
@@ -39,7 +39,8 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
       .catch(() => setProviders([{ id: "local_sharp", label: "로컬 Sharp(무료)", external: false, estimatedKrw: 0 }]));
   }, []);
 
-  const photo = bundle.photos.find((item) => item.id === selectedPhotoId) ?? bundle.photos[0] ?? null;
+  const photos = bundle.photos.filter((item) => item.role !== "banner");
+  const photo = photos.find((item) => item.id === selectedPhotoId) ?? photos[0] ?? null;
   const photosDerivatives = bundle.derivatives.filter((item) => item.photoId === photo?.id);
   const activeDerivative = photosDerivatives.find((item) => item.id === derivativeId) ?? null;
 
@@ -190,11 +191,11 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
     <div className="stack" data-testid="photos-panel">
       <div className="row between">
         <h2 style={{ margin: 0 }}>사진 작업실</h2>
-        <span className="small muted">{bundle.photos.length}/2장</span>
+        <span className="small muted">{photos.length}/2장</span>
       </div>
 
       <div className="thumb-grid">
-        {bundle.photos.map((item) => (
+        {photos.map((item) => (
           <button
             type="button"
             key={item.id}
@@ -218,7 +219,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
           </button>
         ))}
 
-        {bundle.photos.length < 2 && (
+        {photos.length < 2 && (
           <label className="thumb" style={{ display: "grid", placeItems: "center", height: 140, cursor: "pointer" }}>
             <span className="small">사진 추가</span>
             <input
@@ -255,7 +256,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
           <span className="small muted">{photo ? photo.originalName : "사진을 선택하세요"}</span>
         </div>
         <div className="stack small" data-testid="gif-list">
-          {bundle.photos
+          {photos
             .filter((item) => item.mime === "image/gif")
             .map((item) => (
               <div className="row between" key={item.id}>
@@ -267,7 +268,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
                 </a>
               </div>
             ))}
-          {bundle.photos.every((item) => item.mime !== "image/gif") && (
+          {photos.every((item) => item.mime !== "image/gif") && (
             <span className="muted">아직 만든 GIF가 없습니다.</span>
           )}
         </div>

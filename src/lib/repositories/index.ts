@@ -13,6 +13,7 @@ import type {
   ProjectStatus,
   Version,
 } from "@/lib/domain/types";
+import type { BannerPosition, FixedBanner } from "@/lib/domain/banners";
 import type {
   ApprovalLog,
   BatchJob,
@@ -172,6 +173,18 @@ export interface BrandKitRepository {
   update(id: string, patch: Partial<BrandKit>): void;
 }
 
+export interface BannerRepository {
+  create(banner: FixedBanner): void;
+  get(ownerKey: string, id: string): FixedBanner | null;
+  listByOwner(ownerKey: string): FixedBanner[];
+  update(
+    ownerKey: string,
+    id: string,
+    patch: Partial<Pick<FixedBanner, "name" | "position" | "autoAttach" | "orderIndex">>,
+  ): void;
+  remove(ownerKey: string, id: string): void;
+}
+
 export interface SettingsRepository {
   get(key: string): string | null;
   set(key: string, value: string): void;
@@ -261,6 +274,7 @@ export interface Repositories {
   budget: BudgetRepository;
   outputs: OutputRepository;
   brandKits: BrandKitRepository;
+  banners: BannerRepository;
   settings: SettingsRepository;
   batch: BatchRepository;
   localizations: LocalizationRepository;
@@ -1104,6 +1118,55 @@ export class SqliteRepositories implements Repositories {
 
   transaction = <T,>(fn: () => T): T => this.db.transaction(fn)();
 
+  banners: BannerRepository = {
+    create: (banner) => {
+      this.db
+        .prepare(
+          `INSERT INTO fixed_banners (id, owner_key, name, position, auto_attach, order_index, mime, width, height, bytes, created_at, updated_at)
+           VALUES (@id, @ownerKey, @name, @position, @autoAttach, @orderIndex, @mime, @width, @height, @bytes, @createdAt, @updatedAt)`,
+        )
+        .run({
+          ...banner,
+          autoAttach: banner.autoAttach ? 1 : 0,
+        });
+    },
+    get: (ownerKey, id) => {
+      const row = this.db
+        .prepare("SELECT * FROM fixed_banners WHERE owner_key = ? AND id = ?")
+        .get(ownerKey, id) as Row | undefined;
+      return row ? mapBanner(row) : null;
+    },
+    listByOwner: (ownerKey) =>
+      (this.db
+        .prepare("SELECT * FROM fixed_banners WHERE owner_key = ? ORDER BY order_index ASC, created_at ASC")
+        .all(ownerKey) as Row[]).map(mapBanner),
+    update: (ownerKey, id, patch) => {
+      const map: Record<string, string> = {
+        name: "name",
+        position: "position",
+        autoAttach: "auto_attach",
+        orderIndex: "order_index",
+      };
+      const fields: string[] = [];
+      const values: unknown[] = [];
+      for (const [key, column] of Object.entries(map)) {
+        if (!(key in patch)) continue;
+        fields.push(`${column} = ?`);
+        const value = (patch as Record<string, unknown>)[key];
+        values.push(key === "autoAttach" ? (value ? 1 : 0) : value);
+      }
+      if (fields.length === 0) return;
+      fields.push("updated_at = ?");
+      values.push(now(), ownerKey, id);
+      this.db
+        .prepare(`UPDATE fixed_banners SET ${fields.join(", ")} WHERE owner_key = ? AND id = ?`)
+        .run(...values);
+    },
+    remove: (ownerKey, id) => {
+      this.db.prepare("DELETE FROM fixed_banners WHERE owner_key = ? AND id = ?").run(ownerKey, id);
+    },
+  };
+
   settings: SettingsRepository = {
     get: (key) => {
       const row = this.db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as
@@ -1440,6 +1503,23 @@ function mapOutput(row: Row): OutputRecord {
     channelVersion: String(row.channel_version),
     snapshot: JSON.parse(String(row.snapshot)) as ProjectSnapshot,
     createdAt: String(row.created_at),
+  };
+}
+
+function mapBanner(row: Row): FixedBanner {
+  return {
+    id: String(row.id),
+    ownerKey: String(row.owner_key),
+    name: String(row.name),
+    position: (String(row.position) === "top" ? "top" : "bottom") as BannerPosition,
+    autoAttach: Number(row.auto_attach) === 1,
+    orderIndex: Number(row.order_index),
+    mime: String(row.mime),
+    width: Number(row.width),
+    height: Number(row.height),
+    bytes: Number(row.bytes),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
   };
 }
 

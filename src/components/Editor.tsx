@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch, newIdempotencyKey } from "@/lib/client/api";
 import {
   AI_CUT_LABEL,
+  PHOTO_ROLE_LABEL,
   BLOCK_LABEL,
   BLOCK_TYPES,
   PROJECT_STATUS_LABEL,
@@ -35,8 +36,8 @@ const PRIMARY_TABS: { id: Tab; label: string }[] = [
 /** 더보기 안에 접어 두는 부가 기능 */
 const SECONDARY_TABS: { id: Tab; label: string }[] = [
   { id: "generate", label: "AI 생성 다시" },
-  { id: "facts", label: "사실 카드" },
-  { id: "review", label: "검수" },
+  { id: "facts", label: "상품 정보" },
+  { id: "review", label: "확인할 정보" },
   { id: "locale", label: "다국어" },
   { id: "publish", label: "게시" },
 ];
@@ -674,9 +675,32 @@ export default function Editor({ projectId }: { projectId: string }) {
                 </button>
               )}
               {bundle.review.blockingCount > 0 && (
-                <span className="chip chip-block" data-testid="blocking-count">
+                <button
+                  type="button"
+                  className="chip chip-block"
+                  data-testid="blocking-count"
+                  onClick={() => {
+                    setTab("review");
+                    setMobileView("panel");
+                  }}
+                  title="눌러서 확인할 정보를 엽니다"
+                >
                   막는 항목 {bundle.review.blockingCount}
-                </span>
+                </button>
+              )}
+              {bundle.review.warningCount > 0 && (
+                <button
+                  type="button"
+                  className="chip chip-warn"
+                  data-testid="warning-count"
+                  onClick={() => {
+                    setTab("review");
+                    setMobileView("panel");
+                  }}
+                  title="눌러서 확인할 정보를 엽니다"
+                >
+                  확인 {bundle.review.warningCount}
+                </button>
               )}
             </div>
           </div>
@@ -690,6 +714,18 @@ export default function Editor({ projectId }: { projectId: string }) {
               title="말로 문구·색상·배치를 한 번에 바꿉니다"
             >
               AI에게 명령하기
+            </button>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => {
+                setTab("facts");
+                setMobileView("panel");
+              }}
+              data-testid="quick-facts"
+              title="사진 속 글자(OCR) 후보를 승인·사용 안 함으로 정리합니다"
+            >
+              상품 정보
             </button>
             <button
               type="button"
@@ -725,9 +761,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                         <span>
                           {photo.roleSource === "ai"
                             ? AI_CUT_LABEL[photo.aiCutKind ?? ""] ?? "AI 컷"
-                            : photo.role === "hero"
-                              ? "대표컷"
-                              : photo.role}
+                            : PHOTO_ROLE_LABEL[photo.role]}
                         </span>
                       </div>
                     </div>

@@ -1,18 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { config, hasImageProvider, hasVisionProvider } from "@/lib/config";
 import { BudgetService } from "@/lib/ai/budget";
-import { generateCut, attemptSummary, CUT_LABEL, type CutKind } from "@/lib/ai/imageGen";
+import { generateCut, attemptSummary, type CutKind } from "@/lib/ai/imageGen";
 import { analyzeProductImages, keywordList, type ProductAnalysis } from "@/lib/ai/productAnalysis";
 import { generateSalesCopy, type SalesCopy } from "@/lib/ai/salesCopy";
+import { buildCategoryPlan, cutLabel } from "@/lib/domain/productCategory";
 import type { ProviderAttempt } from "@/lib/ai/providers";
 import { createBlock } from "@/lib/domain/blocks";
+import { definitionFor } from "@/lib/domain/facts";
 import { getTemplate } from "@/lib/domain/templates";
-import { AI_CUT_LABEL, type AnyBlock, type Fact, type Photo, type Project } from "@/lib/domain/types";
+import { type AnyBlock, type Fact, type Photo, type Project } from "@/lib/domain/types";
 import type { Repositories } from "@/lib/repositories";
 import { HttpError, paymentRequired } from "@/lib/security/errors";
 import { logInfo } from "@/lib/security/redact";
 import { getStorage, storageKeys, type FileStorage } from "@/lib/storage";
 import { loadBundle } from "@/lib/services/projectService";
+import { keepBannerBlocks } from "@/lib/services/bannerService";
 
 /**
  * '사진 1장 → 완성된 상세페이지' 한 번의 생성 흐름.
@@ -134,7 +137,7 @@ function reserveBudget(
 }
 
 async function originalPhotos(repos: Repositories, storage: FileStorage, projectId: string): Promise<{ photo: Photo; buffer: Buffer }[]> {
-  const photos = repos.photos.list(projectId).filter((photo) => photo.roleSource !== "ai");
+  const photos = repos.photos.list(projectId).filter((photo) => photo.roleSource !== "ai" && photo.role !== "banner");
   const out: { photo: Photo; buffer: Buffer }[] = [];
   for (const photo of photos) {
     const ext = photo.mime === "image/png" ? "png" : photo.mime === "image/webp" ? "webp" : "jpg";
@@ -146,7 +149,7 @@ async function originalPhotos(repos: Repositories, storage: FileStorage, project
 }
 
 function heroSourcePhoto(photos: Photo[]): Photo | null {
-  const originals = photos.filter((photo) => photo.roleSource !== "ai");
+  const originals = photos.filter((photo) => photo.roleSource !== "ai" && photo.role !== "banner");
   return originals.find((photo) => photo.role === "hero") ?? originals[0] ?? null;
 }
 
@@ -200,13 +203,14 @@ export async function runAnalyzeStep(
     seedFactsFromAnalysis(repos, project, result.analysis);
 
     const fresh = repos.projects.get(project.id) ?? project;
+    const plan = buildCategoryPlan(result.analysis);
     const next = finishStep(readGeneration(fresh), "analyze", {
       status: "done",
       provider: result.provider,
       model: result.model,
       ms: Date.now() - startedAt,
       attempts: result.attempts,
-      note: `${result.analysis.productType} · ${result.analysis.wearable ? "착용/소지형" : "생활/사용형"}`,
+      note: `${result.analysis.productType} · ${plan.categoryLabel}${plan.includePerson ? " · 모델 컷" : " · 제품 장면 컷"}`,
     });
     saveGeneration(repos, fresh, next);
     logInfo("ai_analyze_done", { projectId: project.id, provider: result.provider });
@@ -229,7 +233,7 @@ export async function runAnalyzeStep(
 }
 
 /** 분석 결과에서 확인 가능한 값만 사실 카드로 넣는다. (숫자·인증은 만들지 않는다) */
-function seedFactsFromAnalysis(repos: Repositories, project: Project, analysis: ProductAnalysis): void {
+export function seedFactsFromAnalysis(repos: Repositories, project: Project, analysis: ProductAnalysis): void {
   const existing = repos.facts.list(project.id);
   const has = (kind: string) => existing.some((fact) => fact.kind === kind);
   const now = new Date().toISOString();
@@ -258,6 +262,32 @@ function seedFactsFromAnalysis(repos: Repositories, project: Project, analysis: 
   add("color", "색상", analysis.colors.join(", "), "approved", "AI 사진 분석(사진에서 보이는 색)");
   add("material", "소재(사진 기준)", analysis.materials.join(", "), "unverified", "사진에서 보이는 질감 기준 — 실제 소재표와 대조해 승인해 주세요.");
   add("size", "사이즈(사진 기준)", analysis.sizeHint, "unverified", "사진 비율 기준 추정 — 실제 치수로 바꿔 주세요.");
+
+  // 사진에 인쇄된 글자(OCR)는 '후보'로만 넣는다. 승인 전에는 페이지에 쓰이지 않는다.
+  const known = repos.facts.list(project.id);
+  const seen = new Set(known.map((fact) => `${fact.kind}|${fact.value.trim()}`));
+  for (const candidate of analysis.textCandidates ?? []) {
+    const value = candidate.value.trim().slice(0, 80);
+    if (!value) continue;
+    const key = `${candidate.kind}|${value}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    repos.facts.insert({
+      id: randomUUID(),
+      projectId: project.id,
+      kind: candidate.kind,
+      label: candidate.label.trim() || definitionFor(candidate.kind)?.label || candidate.kind,
+      value,
+      unit: null,
+      source: "ocr",
+      evidence: "사진 속 글자(OCR)에서 읽은 후보 — 승인하기 전에는 페이지에 쓰이지 않습니다.",
+      status: "unverified",
+      previousValue: null,
+      conflictValue: null,
+      updatedAt: now,
+      createdAt: now,
+    });
+  }
 }
 
 /* ─────────────────────────── 단계 2: 카피·블록 ─────────────────────────── */
@@ -314,7 +344,8 @@ export async function runCopyStep(
       projectId: project.id,
       updatedAt: new Date().toISOString(),
     }));
-    repos.blocks.replaceAll(project.id, blocks);
+    // 이미 붙어 있던 고정 배너(상단·하단)는 AI 초안을 새로 만들어도 유지한다.
+    repos.blocks.replaceAll(project.id, keepBannerBlocks(repos, project, blocks));
 
     const fresh = repos.projects.get(project.id) ?? project;
     const next = finishStep(readGeneration(fresh), "copy", {
@@ -359,7 +390,8 @@ export function buildBlocksFromCopy(
   facts: Fact[],
 ): AnyBlock[] {
   const template = getTemplate(project.templateId);
-  const originals = photos.filter((photo) => photo.roleSource !== "ai");
+  const plan = buildCategoryPlan(analysis);
+  const originals = photos.filter((photo) => photo.roleSource !== "ai" && photo.role !== "banner");
   const cuts = photos.filter((photo) => photo.roleSource === "ai");
   const byKind = (kind: CutKind) => cuts.find((photo) => photo.aiCutKind === kind) ?? null;
   const heroPhoto = byKind("hero") ?? heroSourcePhoto(photos);
@@ -402,7 +434,7 @@ export function buildBlocksFromCopy(
       case "points":
         push("points", (block) => {
           const data = block.data as Extract<AnyBlock, { type: "points" }>["data"];
-          data.title = template.labels.points;
+          data.title = plan.pointsTitle || template.labels.points;
           const cutPhotos = [detailCut, usageCut, heroPhoto].filter(Boolean) as Photo[];
           data.items = copy.points.slice(0, 4).map((point, index) => ({
             title: point.title,
@@ -415,10 +447,11 @@ export function buildBlocksFromCopy(
       case "gallery":
         push("gallery", (block) => {
           const data = block.data as Extract<AnyBlock, { type: "gallery" }>["data"];
-          data.title = template.labels.gallery;
+          data.title = plan.galleryTitle || template.labels.gallery;
+          data.kicker = plan.galleryKicker;
           const aiItems = cuts.map((photo) => ({
             photoId: photo.id,
-            caption: AI_CUT_LABEL[photo.aiCutKind ?? ""] ?? CUT_LABEL[photo.aiCutKind as CutKind] ?? "AI 연출컷",
+            caption: `AI ${cutLabel((photo.aiCutKind ?? "hero") as CutKind, plan)}`,
           }));
           const originalItems = originals.map((photo) => ({ photoId: photo.id, caption: `${analysis.productType} 원본 사진` }));
           data.items = [...aiItems, ...originalItems].slice(0, 8);
@@ -427,7 +460,7 @@ export function buildBlocksFromCopy(
       case "usage":
         push("usage", (block) => {
           const data = block.data as Extract<AnyBlock, { type: "usage" }>["data"];
-          data.title = copy.usage.title || (analysis.wearable ? "착용·스타일링" : "사용 방법");
+          data.title = copy.usage.title || plan.usageTitle;
           data.steps = copy.usage.steps.length > 0 ? copy.usage.steps : copy.hook.bullets;
           data.note = copy.styling.body ? `${copy.styling.title ? `${copy.styling.title} · ` : ""}${copy.styling.body}` : "";
         });
@@ -537,9 +570,11 @@ export async function runCutStep(
 
   const startedAt = Date.now();
   try {
+    const plan = buildCategoryPlan(analysis);
     const cut = await generateCut({
       kind,
       analysis,
+      plan,
       product: { buffer, mime: source.mime, filename: source.originalName || `product.${ext}` },
       signal: options.signal,
     });
@@ -552,7 +587,7 @@ export async function runCutStep(
     repos.photos.insert({
       id: photoId,
       projectId: project.id,
-      originalName: `${CUT_LABEL[kind]}.jpg`,
+      originalName: `${cut.label}.jpg`,
       mime: "image/jpeg",
       width: cut.width,
       height: cut.height,
@@ -567,7 +602,7 @@ export async function runCutStep(
       aiCutKind: kind,
     });
 
-    attachCutToBlocks(repos, project, kind, photoId);
+    attachCutToBlocks(repos, project, kind, photoId, analysis);
     const fresh = repos.projects.get(project.id) ?? project;
     const next = finishStep(readGeneration(fresh), kind, {
       status: "done",
@@ -600,12 +635,13 @@ export async function runCutStep(
 }
 
 /** 만든 컷을 대표 이미지·특장점·갤러리에 자동으로 붙인다. */
-function attachCutToBlocks(repos: Repositories, project: Project, kind: CutKind, photoId: string): void {
+function attachCutToBlocks(repos: Repositories, project: Project, kind: CutKind, photoId: string, analysis: ProductAnalysis): void {
   const blocks = repos.blocks.list(project.id);
+  const plan = buildCategoryPlan(analysis);
   const photos = repos.photos.list(project.id);
   const cuts = photos.filter((photo) => photo.roleSource === "ai");
   const cutOf = (target: CutKind) => cuts.find((photo) => photo.aiCutKind === target) ?? null;
-  const originals = photos.filter((photo) => photo.roleSource !== "ai");
+  const originals = photos.filter((photo) => photo.roleSource !== "ai" && photo.role !== "banner");
 
   const updated = blocks.map((block) => {
     if (block.type === "hero" && kind === "hero") {
@@ -619,7 +655,7 @@ function attachCutToBlocks(repos: Repositories, project: Project, kind: CutKind,
         .filter((photo): photo is Photo => Boolean(photo))
         .map((photo) => ({
           photoId: photo.id,
-          caption: AI_CUT_LABEL[photo.aiCutKind ?? ""] ?? CUT_LABEL[photo.aiCutKind as CutKind] ?? "AI 연출컷",
+          caption: `AI ${cutLabel((photo.aiCutKind ?? "hero") as CutKind, plan)}`,
         }));
       const originalItems = originals.map((photo) => ({ photoId: photo.id, caption: "상품 원본 사진" }));
       return { ...block, data: { ...data, items: [...aiItems, ...originalItems].slice(0, 8) } } as AnyBlock;

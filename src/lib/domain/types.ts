@@ -30,7 +30,7 @@ export const FACT_SOURCES = [
 ] as const;
 export type FactSource = (typeof FACT_SOURCES)[number];
 
-export const FACT_STATUSES = ["unverified", "conflict", "approved"] as const;
+export const FACT_STATUSES = ["unverified", "conflict", "approved", "rejected"] as const;
 export type FactStatus = (typeof FACT_STATUSES)[number];
 
 export const FACT_SOURCE_LABEL: Record<FactSource, string> = {
@@ -45,6 +45,7 @@ export const FACT_STATUS_LABEL: Record<FactStatus, string> = {
   unverified: "미확인",
   conflict: "충돌",
   approved: "승인",
+  rejected: "사용 안 함",
 };
 
 export interface Fact {
@@ -73,6 +74,7 @@ export const PHOTO_ROLES = [
   "label",
   "detail",
   "usage",
+  "banner",
 ] as const;
 export type PhotoRole = (typeof PHOTO_ROLES)[number];
 
@@ -84,6 +86,7 @@ export const PHOTO_ROLE_LABEL: Record<PhotoRole, string> = {
   label: "라벨",
   detail: "디테일",
   usage: "사용컷",
+  banner: "고정 배너",
 };
 
 export type PhotoWarningCode =
@@ -162,6 +165,7 @@ export const BLOCK_TYPES = [
   "spec", // 옵션·스펙표
   "components", // 구성품·주의사항
   "faq", // FAQ·배송/교환
+  "banner", // 고정 배너 (이벤트·공지·안내 이미지)
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -174,6 +178,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   spec: "옵션·스펙표",
   components: "구성품·주의사항",
   faq: "FAQ·배송/교환",
+  banner: "고정 배너",
 };
 
 /**
@@ -214,8 +219,20 @@ const pointsDataSchema = z.object({
     .default([]),
 });
 
+const bannerDataSchema = z.object({
+  /** 프로젝트에 복사된 배너 이미지 (photos.role = 'banner') */
+  imagePhotoId: z.string().nullable().default(null),
+  name: z.string().max(60).default(""),
+  linkUrl: z.string().max(500).default(""),
+  position: z.enum(["top", "bottom"]).default("bottom"),
+  /** 보관함 배너 id — 같은 배너를 두 번 붙이지 않기 위한 표시 */
+  bannerId: z.string().max(60).default(""),
+});
+
 const galleryDataSchema = z.object({
   title: z.string().max(80).default(""),
+  /** 섹션 위 영문 배지 — 상품 성격에 맞게 (LOOKBOOK, IN USE, DAILY …) */
+  kicker: z.string().max(24).optional(),
   items: z
     .array(
       z.object({
@@ -273,6 +290,7 @@ export const BLOCK_DATA_SCHEMAS = {
   spec: specDataSchema,
   components: componentsDataSchema,
   faq: faqDataSchema,
+  banner: bannerDataSchema,
 } as const;
 
 export type BlockData = {
@@ -284,6 +302,7 @@ export type BlockData = {
   spec: z.infer<typeof specDataSchema>;
   components: z.infer<typeof componentsDataSchema>;
   faq: z.infer<typeof faqDataSchema>;
+  banner: z.infer<typeof bannerDataSchema>;
 };
 
 export const blockStyleSchema = z.object({
@@ -437,7 +456,8 @@ export interface ReviewIssue {
     | "photo_quality"
     | "recheck_needed"
     | "missing_photo"
-    | "banned_word";
+    | "banned_word"
+    | "candidate_fact";
   message: string;
   blockId?: string;
   factId?: string;
@@ -506,6 +526,8 @@ export const factUpdateSchema = z.object({
   source: z.enum(FACT_SOURCES).optional(),
   evidence: z.string().max(300).nullable().optional(),
   approve: z.boolean().optional(),
+  /** 후보를 "사용 안 함" 으로 내린다 */
+  reject: z.boolean().optional(),
 });
 
 export const blockPatchSchema = z.object({

@@ -1,6 +1,6 @@
 import { findPlaceholders, findUnexplainedClaims, REQUIRED_FACT_KINDS, definitionFor } from "@/lib/domain/facts";
 import { blockPlainText } from "@/lib/domain/blocks";
-import { BLOCK_LABEL } from "@/lib/domain/types";
+import { BLOCK_LABEL, FACT_SOURCE_LABEL } from "@/lib/domain/types";
 import type {
   AnyBlock,
   BrandKit,
@@ -48,6 +48,45 @@ export function computeReview(
         targetTab: "facts",
       });
     }
+  }
+
+  // 2-1) 같은 항목에 서로 다른 값이 2개 이상 (예: 사진 속 모델명이 여러 개)
+  const activeFacts = facts.filter((fact) => fact.status !== "rejected");
+  const byKind = new Map<string, Fact[]>();
+  for (const fact of activeFacts) {
+    const list = byKind.get(fact.kind) ?? [];
+    list.push(fact);
+    byKind.set(fact.kind, list);
+  }
+  for (const [kind, list] of byKind) {
+    if (list.length < 2) continue;
+    const values = Array.from(new Set(list.map((fact) => fact.value.trim()).filter(Boolean)));
+    if (values.length < 2) continue;
+    // 이미 충돌 상태로 보고된 항목이면 중복해서 세지 않는다.
+    if (list.some((fact) => fact.status === "conflict")) continue;
+    const label = definitionFor(kind as Fact["kind"])?.label ?? list[0].label;
+    issues.push({
+      key: `collision:${kind}`,
+      severity: "block",
+      code: "fact_conflict",
+      message: `${label} 값이 서로 다릅니다 — 사진 속 글자(OCR): ${values.join(" / ")} · 하나를 승인하고 나머지는 사용 안 함으로 정리해 주세요.`,
+      factId: list[0].id,
+      targetTab: "facts",
+    });
+  }
+
+  // 2-2) 승인 전 후보는 참고로 알려 준다 (페이지에는 쓰이지 않음)
+  for (const fact of facts) {
+    if (fact.status !== "unverified") continue;
+    if (fact.source !== "ocr" && fact.source !== "ai_suggestion") continue;
+    issues.push({
+      key: `candidate:${fact.id}`,
+      severity: "warn",
+      code: "candidate_fact",
+      message: `${fact.label} 후보 확인 필요 — ${FACT_SOURCE_LABEL[fact.source]}: ${fact.value} · 승인하기 전에는 페이지에 쓰이지 않습니다.`,
+      factId: fact.id,
+      targetTab: "facts",
+    });
   }
 
   // 3) 사진

@@ -77,4 +77,6 @@ export const storageKeys = {
     `projects/${projectId}/outputs/${outputId}-${filename}`,
   brandLogo: (ownerKey: string, kitId: string, ext: string) =>
     `brand/${ownerKey}/${kitId}.${ext}`,
+  banner: (ownerKey: string, bannerId: string, ext: string) =>
+    `banners/${ownerKey}/${bannerId}.${ext}`,
 };

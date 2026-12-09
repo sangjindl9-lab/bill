@@ -226,6 +226,38 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ── 새로워진 3가지 ── */}
+      <section className="lp-section tight" data-testid="landing-features" style={{ paddingTop: 0 }}>
+        <div className="lp-wrap">
+          <div className="lp-feature-band">
+            <article>
+              <span className="lp-kicker">Fit to product</span>
+              <h3>상품에 맞는 장면만</h3>
+              <p>
+                타이어는 차량에 장착된 모습, 비타민은 아침 식탁, 가방은 모델 착용. 카테고리마다 장면·섹션 이름이
+                달라집니다. 주방에서 타이어를 들고 서는 그림은 나오지 않습니다.
+              </p>
+            </article>
+            <article>
+              <span className="lp-kicker">Fixed banners</span>
+              <h3>늘 쓰는 배너는 한 번만</h3>
+              <p>
+                이벤트·배송 안내·브랜드 인트로를 올려 두면 새 상세페이지에 자동으로 붙습니다. 에디터에서 상단·하단에
+                한 번 더 붙일 수도 있습니다.
+              </p>
+            </article>
+            <article>
+              <span className="lp-kicker">Read the label</span>
+              <h3>사진 속 글자는 후보로</h3>
+              <p>
+                사진에 인쇄된 브랜드·모델명·규격을 읽어 후보로 올립니다. 값이 갈리면 충돌로 알려 주고, 승인한 값만
+                페이지에 씁니다.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       {/* ── 강점 ── */}
       <section className="lp-section tight" id="strengths" style={{ background: "#fbf8f3", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
         <div className="lp-wrap">

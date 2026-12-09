@@ -23,6 +23,7 @@ const STATUS_CHIP: Record<Fact["status"], string> = {
   approved: "chip chip-approved",
   unverified: "chip chip-draft",
   conflict: "chip chip-block",
+  rejected: "chip",
 };
 
 export default function FactsPanel({ bundle, busy, onAdd, onUpdate }: Props) {
@@ -54,9 +55,10 @@ export default function FactsPanel({ bundle, busy, onAdd, onUpdate }: Props) {
 
   return (
     <div className="stack" data-testid="facts-panel">
-      <h2 style={{ margin: 0 }}>상품 원본 카드</h2>
+      <h2 style={{ margin: 0 }}>상품 정보</h2>
       <p className="small muted">
-        승인한 값만 상세페이지에 쓰입니다. 사진에서 읽은 값은 후보일 뿐이며, 근거 없는 수치·인증은 만들지 않습니다.
+        승인한 값만 상세페이지에 쓰입니다. 사진에 인쇄된 글자(OCR)에서 읽은 값은 <b>후보</b>일 뿐이며, <b>승인</b>해야
+        확정됩니다. 필요 없는 후보는 <b>사용 안 함</b>으로 내려 주세요.
       </p>
 
       <div className="fact-row" data-testid="fact-form">
@@ -129,7 +131,14 @@ export default function FactsPanel({ bundle, busy, onAdd, onUpdate }: Props) {
                   {fact.label}
                   {definitionFor(fact.kind)?.required && <span className="chip chip-block" style={{ marginLeft: 6 }}>필수</span>}
                 </span>
-                <span className={STATUS_CHIP[fact.status]}>{FACT_STATUS_LABEL[fact.status]}</span>
+                <span className="row" style={{ gap: 6 }}>
+                  {fact.source === "ocr" && (
+                    <span className="chip" style={{ background: "rgba(47,125,225,0.12)", color: "#1f4d8f" }} data-testid={`ocr-badge-${fact.kind}`}>
+                      사진 속 글자(OCR)
+                    </span>
+                  )}
+                  <span className={STATUS_CHIP[fact.status]}>{FACT_STATUS_LABEL[fact.status]}</span>
+                </span>
               </div>
 
               {fact.status === "conflict" ? (
@@ -195,6 +204,16 @@ export default function FactsPanel({ bundle, busy, onAdd, onUpdate }: Props) {
                       data-testid={`approve-fact-${fact.kind}`}
                     >
                       {fact.status === "approved" ? (changed ? "승인값 변경" : "승인 유지") : "승인"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={busy !== null}
+                      onClick={() => onUpdate(fact.id, { value: current, reject: true })}
+                      data-testid={`reject-fact-${fact.kind}`}
+                      title="이 후보를 페이지·검수에서 뺍니다"
+                    >
+                      {fact.status === "rejected" ? "되돌리기" : "사용 안 함"}
                     </button>
                   </div>
                 </>

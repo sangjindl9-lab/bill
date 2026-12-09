@@ -9,6 +9,7 @@ const MAIN_NAV = [
   { href: "/", label: "홈" },
   { href: "/workspace", label: "작업실" },
   { href: "/new", label: "새 상품" },
+  { href: "/banners", label: "고정 배너" },
   { href: "/batch", label: "일괄 제작" },
   { href: "/plans", label: "요금제" },
 ];

@@ -12,6 +12,7 @@ import {
   type OpenAIPart,
 } from "./providers";
 import type { ProductAnalysis } from "./productAnalysis";
+import { buildCategoryPlan } from "@/lib/domain/productCategory";
 
 /**
  * 한국 쇼핑몰(쿠팡·스마트스토어·무신사) 톤의 세일즈 카피를 만든다.
@@ -196,6 +197,7 @@ export interface CopyResult extends SalesCopy {
 
 function buildUserPrompt(input: CopyInput): string {
   const { analysis } = input;
+  const plan = buildCategoryPlan(analysis);
   const sellerNotes = input.facts
     .filter((fact) => fact.status === "approved" && ["description", "price", "name", "brand"].includes(fact.kind))
     .map((fact) => `- ${fact.label}: ${fact.value}${fact.unit ? ` ${fact.unit}` : ""}`)
@@ -203,6 +205,8 @@ function buildUserPrompt(input: CopyInput): string {
   return [
     `상품명(판매자 입력): ${input.productTitle}`,
     `카테고리: ${analysis.category} / ${analysis.productType}`,
+    `상품 성격: ${plan.categoryLabel}`,
+    `사용 장면 지침: ${plan.copyGuidance}`,
     `대상 고객: ${analysis.targetCustomer}`,
     `색상: ${analysis.colors.join(", ") || "-"}`,
     `겉보기 소재: ${analysis.materials.join(", ") || "-"}`,
@@ -220,9 +224,10 @@ function buildUserPrompt(input: CopyInput): string {
     input.brandKit ? `브랜드 톤: ${input.brandKit.tone || "담백함"} / 금칙어: ${input.brandKit.bannedWords.join(", ") || "없음"}` : "브랜드 키트 없음",
     "",
     "위 정보로 상세페이지 카피 JSON 을 만들어 주세요.",
-    analysis.wearable
-      ? "착용·소지하는 상품입니다. 착용 장면과 스타일링을 구체적으로 씁니다."
-      : "생활/디지털 상품입니다. 실제로 쓰는 손동작과 공간 배치를 구체적으로 씁니다.",
+    `섹션 제목 제안: 사용법 「${plan.usageTitle}」 / 갤러리 「${plan.galleryTitle}」 — 상품 성격에 맞게 다듬어도 좋다.`,
+    plan.includePerson
+      ? "사람이 착용·소지하는 상품입니다. 착용 장면과 스타일링을 구체적으로 씁니다."
+      : "사람이 제품을 들어 보이는 장면 대신, 실제 사용 환경(장착·설치·섭취·사용 공간)을 구체적으로 씁니다.",
   ].join("\n");
 }
 

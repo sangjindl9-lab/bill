@@ -28,7 +28,7 @@ export function emptyDataFor(type: BlockType): AnyBlock["data"] {
     case "points":
       return { title: "이런 점이 좋아요", items: [] };
     case "gallery":
-      return { title: "자세히 보기", items: [] };
+      return { title: "자세히 보기", kicker: "", items: [] };
     case "usage":
       return { title: "사용 방법", steps: [] };
     case "spec":
@@ -37,6 +37,8 @@ export function emptyDataFor(type: BlockType): AnyBlock["data"] {
       return { title: "구성품과 주의사항", items: [], cautions: [] };
     case "faq":
       return { title: "배송·교환 안내", items: [], shipping: "", exchange: "" };
+    case "banner":
+      return { imagePhotoId: null, name: "고정 배너", linkUrl: "", position: "bottom", bannerId: "" };
     default:
       return { title: "블록", items: [] };
   }
@@ -117,5 +119,7 @@ export function blockSummary(block: AnyBlock): string {
       return `${block.data.title} · 구성 ${block.data.items.length}개`;
     case "faq":
       return `${block.data.title} · ${block.data.items.length}문항`;
+    case "banner":
+      return `${block.data.name || "고정 배너"} · ${block.data.position === "top" ? "상단" : "하단"}`;
   }
 }

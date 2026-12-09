@@ -20,6 +20,7 @@ import type { Repositories } from "@/lib/repositories";
 import { computeReview } from "@/lib/review";
 import { HttpError, badRequest, conflict, notFound, unprocessable } from "@/lib/security/errors";
 import { getStorage, storageKeys, type FileStorage } from "@/lib/storage";
+import { autoAttachBanners } from "@/lib/services/bannerService";
 
 export interface CreateProjectInput {
   ownerKey: string;
@@ -106,6 +107,9 @@ export async function createProject(
       createdAt: new Date().toISOString(),
     });
   }
+
+  // 자동 첨부 ON 인 고정 배너를 상단/하단에 붙인다 (실패해도 프로젝트는 만든다).
+  await autoAttachBanners(repos, storage, project);
 
   return project;
 }
@@ -306,8 +310,10 @@ export function addFact(repos: Repositories, project: Project, input: FactInput)
     (fact) => fact.kind === input.kind && fact.label === input.label,
   );
   const timestamp = new Date().toISOString();
+  // 사진 속 글자(OCR) 후보는 같은 항목에 서로 다른 값이 있을 수 있으므로 덮어쓰지 않고 각각 남긴다.
+  const keepAsCandidate = input.source === "ocr" && existing !== undefined && existing.value !== input.value;
 
-  if (existing) {
+  if (existing && !keepAsCandidate) {
     if (existing.status === "approved" && existing.value !== input.value) {
       // 승인값은 덮어쓰지 않는다. 충돌로 남겨 사람이 비교·선택하게 한다.
       repos.facts.update(project.id, existing.id, {
@@ -381,7 +387,14 @@ export function updateFact(
   repos: Repositories,
   project: Project,
   factId: string,
-  patch: { value: string; unit?: string | null; source?: Fact["source"]; evidence?: string | null; approve?: boolean },
+  patch: {
+    value: string;
+    unit?: string | null;
+    source?: Fact["source"];
+    evidence?: string | null;
+    approve?: boolean;
+    reject?: boolean;
+  },
 ): { fact: Fact; recheckedBlocks: string[] } {
   const existing = repos.facts.get(project.id, factId);
   if (!existing) throw notFound("사실 항목을 찾지 못했습니다.");
@@ -391,6 +404,14 @@ export function updateFact(
   if (!nextValue) throw badRequest("값을 입력해 주세요.");
 
   const rechecked: string[] = [];
+
+  // 후보를 "사용 안 함" 으로 내린다 — 페이지·검수에서 빠진다.
+  if (patch.reject) {
+    repos.facts.update(project.id, factId, { value: nextValue, status: "rejected" });
+    const rejected = repos.facts.get(project.id, factId);
+    if (!rejected) throw notFound("사실 항목을 찾지 못했습니다.");
+    return { fact: rejected, recheckedBlocks: [] };
+  }
 
   if (patch.approve) {
     if (existing.status === "conflict" && existing.conflictValue) {
@@ -426,8 +447,21 @@ export function updateFact(
       unit: patch.unit ?? existing.unit,
       source: patch.source ?? existing.source,
       evidence: patch.evidence ?? existing.evidence,
-      status: existing.status === "approved" ? "unverified" : existing.status,
+      status: existing.status === "approved" || existing.status === "rejected" ? "unverified" : existing.status,
     });
+  }
+
+  // 같은 항목(모델명 등)의 다른 후보는 승인과 동시에 "사용 안 함" 으로 내려
+  // 승인값이 두 개로 갈라지거나 충돌 표시가 남지 않게 한다.
+  if (patch.approve) {
+    for (const other of repos.facts.list(project.id)) {
+      if (other.id === factId || other.kind !== existing.kind) continue;
+      // 사진·AI 후보만 자동으로 내린다. 판매자가 직접 넣은 값은 건드리지 않는다.
+      if (other.source !== "ocr" && other.source !== "ai_suggestion") continue;
+      if (other.status === "rejected") continue;
+      if (other.value.trim() === nextValue) continue;
+      repos.facts.update(project.id, other.id, { value: other.value, status: "rejected" });
+    }
   }
 
   const updated = repos.facts.get(project.id, factId);
@@ -443,7 +477,7 @@ export async function addPhoto(
   project: Project,
   file: { name: string; buffer: Buffer },
 ): Promise<Photo> {
-  const existing = repos.photos.list(project.id);
+  const existing = repos.photos.list(project.id).filter((photo) => photo.role !== "banner");
   if (existing.length >= MAX_PHOTOS) throw badRequest(`사진은 ${MAX_PHOTOS}장까지 올릴 수 있습니다.`);
   if (file.buffer.byteLength > config.maxUploadBytes) {
     throw new HttpError(413, `사진 한 장은 ${Math.round(config.maxUploadBytes / 1024 / 1024)}MB 이하만 올릴 수 있습니다.`);

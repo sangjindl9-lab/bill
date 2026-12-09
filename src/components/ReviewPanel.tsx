@@ -37,6 +37,7 @@ const CODE_LABEL: Record<ReviewIssue["code"], string> = {
   recheck_needed: "재검수 필요",
   missing_photo: "사진 누락",
   banned_word: "금칙어",
+  candidate_fact: "확인 후보",
 };
 
 function summariseDiff(
@@ -107,12 +108,45 @@ export default function ReviewPanel({ projectId, bundle, busy, onAction, onResto
     }
   }
   const { review } = bundle;
+  const blockingIssues = review.issues.filter((issue) => issue.severity === "block");
+  const warningIssues = review.issues.filter((issue) => issue.severity === "warn");
+
+  function renderIssue(issue: ReviewIssue) {
+    const dismissed = review.dismissed.includes(issue.key) && issue.severity === "warn";
+    return (
+      <div className={`issue ${issue.severity}`} key={issue.key} data-testid={`issue-${issue.code}`}>
+        <div className="issue-head">
+          <strong>{CODE_LABEL[issue.code]}</strong>
+          <span className={`chip ${issue.severity === "block" ? "chip-block" : "chip-warn"}`}>
+            {issue.severity === "block" ? "막음" : dismissed ? "숨김" : "권고"}
+          </span>
+        </div>
+        <span className="muted">{issue.message}</span>
+        <div className="row">
+          <button type="button" className="btn btn-small" onClick={() => onJump(issue)}>
+            해당 위치로
+          </button>
+          {issue.severity === "warn" && !dismissed && (
+            <button
+              type="button"
+              className="btn btn-small btn-ghost"
+              onClick={() => onAction("dismiss", { key: issue.key })}
+              data-testid={`dismiss-${issue.code}`}
+            >
+              숨기기
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const compareVersion = bundle.versions.find((version) => version.id === compareId) ?? null;
   const diff = compareVersion ? summariseDiff(compareVersion, bundle) : null;
 
   return (
     <div className="stack" data-testid="review-panel">
-      <h2 style={{ margin: 0 }}>검수판</h2>
+      <h2 style={{ margin: 0 }}>확인할 정보</h2>
 
       <div className="row">
         <span className="chip chip-block">막는 항목 {review.blockingCount}</span>
@@ -228,35 +262,12 @@ export default function ReviewPanel({ projectId, bundle, busy, onAction, onResto
       )}
 
       <div className="stack" data-testid="issue-list">
-        {review.issues.map((issue) => {
-          const dismissed = review.dismissed.includes(issue.key) && issue.severity === "warn";
-          return (
-            <div className={`issue ${issue.severity}`} key={issue.key} data-testid={`issue-${issue.code}`}>
-              <div className="issue-head">
-                <strong>{CODE_LABEL[issue.code]}</strong>
-                <span className={`chip ${issue.severity === "block" ? "chip-block" : "chip-warn"}`}>
-                  {issue.severity === "block" ? "막음" : dismissed ? "숨김" : "권고"}
-                </span>
-              </div>
-              <span className="muted">{issue.message}</span>
-              <div className="row">
-                <button type="button" className="btn btn-small" onClick={() => onJump(issue)}>
-                  해당 위치로
-                </button>
-                {issue.severity === "warn" && !dismissed && (
-                  <button
-                    type="button"
-                    className="btn btn-small btn-ghost"
-                    onClick={() => onAction("dismiss", { key: issue.key })}
-                    data-testid={`dismiss-${issue.code}`}
-                  >
-                    숨기기
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
+        <h3>판매용으로 내보내기 전에 해결할 것 ({blockingIssues.length})</h3>
+        {blockingIssues.length === 0 && <p className="small muted">막는 항목이 없습니다.</p>}
+        {blockingIssues.map((issue) => renderIssue(issue))}
+        <h3>참고 ({warningIssues.length})</h3>
+        {warningIssues.length === 0 && <p className="small muted">참고할 항목이 없습니다.</p>}
+        {warningIssues.map((issue) => renderIssue(issue))}
       </div>
 
       <div className="stack">

@@ -57,7 +57,7 @@ export async function createMotionGif(
   options: MotionOptions = {},
 ): Promise<{ photo: Photo; frames: number; width: number; height: number }> {
   const photos = repos.photos.list(project.id);
-  const picked = (photoIds.length > 0 ? photos.filter((photo) => photoIds.includes(photo.id)) : photos.filter((photo) => photo.role !== "hero").slice(0, 2));
+  const picked = (photoIds.length > 0 ? photos.filter((photo) => photoIds.includes(photo.id)) : photos.filter((photo) => photo.role !== "hero" && photo.role !== "banner").slice(0, 2));
   if (picked.length === 0) throw badRequest("GIF로 만들 사진을 선택해 주세요.");
   if (picked.length > 4) throw badRequest("GIF는 사진 4장까지 묶을 수 있습니다.");
 

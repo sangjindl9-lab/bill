@@ -154,6 +154,12 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .shot-grid .shot img { aspect-ratio: 1 / 1; object-fit: cover; }
     .shot-grid .shot figcaption { left: ${px(12)}px; bottom: ${px(12)}px; font-size: calc(${px(11)}px * var(--fs, 1)); }
 
+    /* 4-2. 고정 배너 (이벤트·공지·브랜드 이미지) — 페이지 폭에 꽉 차게 */
+    .ndp-banner { padding: 0; background: #ffffff; }
+    .ndp-banner figure { margin: 0; }
+    .ndp-banner img { display: block; width: 100%; height: auto; }
+    .ndp-banner a { display: block; }
+
     /* 5. 사용법 */
     .ndp-usage { padding: ${px(84)}px ${px(56)}px; background: #ffffff; }
     .step-list { list-style: none; margin: 0; padding: 0; }
@@ -482,10 +488,11 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
       return blockShell(block, `${head}${rows}`, "ndp-points", px);
     }
     case "gallery": {
+      const kicker = block.data.kicker?.trim() || "GALLERY";
       if (block.data.items.length === 0) {
-        return blockShell(block, `<div class="section-head"><span class="kicker">LOOKBOOK</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">사진을 추가해 주세요</div>`, "ndp-gallery", px);
+        return blockShell(block, `<div class="section-head"><span class="kicker">${escapeHtml(kicker)}</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">사진을 추가해 주세요</div>`, "ndp-gallery", px);
       }
-      const head = `<div class="section-head"><span class="kicker">LOOKBOOK</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>`;
+      const head = `<div class="section-head"><span class="kicker">${escapeHtml(kicker)}</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>`;
       const figures = block.data.items.map((item, index) => {
         const image = photoSrc(input, item.photoId);
         const shot = `<figure class="shot">
@@ -529,6 +536,18 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
         : "";
       const empty = !list && !cautions ? `<div class="ndp-empty">구성품·주의사항을 입력해 주세요</div>` : "";
       return blockShell(block, `<div class="section-head"><span class="kicker">WHAT'S IN</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${list}${cautions}${empty}`, "ndp-components", px);
+    }
+    case "banner": {
+      const image = photoSrc(input, block.data.imagePhotoId);
+      const label = block.data.name || "고정 배너";
+      if (!image) {
+        return blockShell(block, `<div class="ndp-empty">배너 이미지를 붙여 주세요</div>`, "ndp-banner", px);
+      }
+      const figure = `<figure>${imageTag(image, label)}</figure>`;
+      const inner = block.data.linkUrl
+        ? `<a href="${escapeHtml(block.data.linkUrl)}" target="_blank" rel="noopener">${figure}</a>`
+        : figure;
+      return blockShell(block, inner, "ndp-banner", px);
     }
     case "faq": {
       const qa = block.data.items

@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { config } from "@/lib/config";
 import { redactSecrets } from "@/lib/security/redact";
+import { buildCategoryPlan, cutLabel, type CategoryPlan } from "@/lib/domain/productCategory";
 import type { ProductAnalysis } from "./productAnalysis";
 import {
   geminiImageEdit,
@@ -15,12 +16,19 @@ import {
  * 업로드한 실제 상품 사진을 입력으로 OpenAI/Gemini 이미지 편집을 호출해
  * 같은 제품이 유지된 착용·사용컷, 상황 연출컷, 디테일 컷을 만든다.
  * 1순위 Gemini → 실패 시 OpenAI 자동 폴백.
+ *
+ * 장면은 상품 성격(productCategory)에 따라 달라진다.
+ *  - 타이어·자동차 부품: 차량에 장착된 모습 (사람이 실내에서 들고 서는 장면 금지)
+ *  - 전자제품: 실제 설치 공간에서 작동하는 모습
+ *  - 비타민·건강식품: 밝은 식탁·주방에서 섭취 준비 장면
+ *  - 패션: 모델이 착용·소지한 모습
  */
 
 export type CutKind = "hero" | "usage" | "detail";
 
+/** 카테고리를 모를 때 쓰는 기본 라벨 (plan 이 있으면 cutLabel 사용) */
 export const CUT_LABEL: Record<CutKind, string> = {
-  hero: "메인 착용·사용 연출컷",
+  hero: "메인 사용 연출컷",
   usage: "상황별 활용컷",
   detail: "디테일 클로즈업컷",
 };
@@ -31,6 +39,8 @@ export interface CutInput {
   product: { buffer: Buffer; mime: string; filename: string };
   /** 같은 프로젝트에서 이미 만든 컷 설명 (장면이 겹치지 않게) */
   avoidScenes?: string[];
+  /** 카테고리 계획 (없으면 분석 결과로 만든다) */
+  plan?: CategoryPlan;
   signal?: AbortSignal;
 }
 
@@ -47,16 +57,15 @@ export interface CutResult {
   notes: string[];
 }
 
-function sceneFor(input: CutInput): string {
-  const scenes = input.analysis.usageScenes;
-  const index = input.kind === "hero" ? 0 : input.kind === "usage" ? 1 : 2;
-  const picked = scenes[index] ?? scenes[0] ?? "";
-  return picked || (input.analysis.wearable ? "일상 외출" : "집 안에서 사용");
+function planOf(input: CutInput): CategoryPlan {
+  return input.plan ?? buildCategoryPlan(input.analysis);
 }
 
 export function buildCutPrompt(input: CutInput): string {
   const { analysis, kind } = input;
+  const plan = planOf(input);
   const product = analysis.mainProduct;
+
   const preserve = [
     `Use the exact product shown in the input photo: ${product}.`,
     "Reproduce it faithfully — same silhouette, proportions, color, material texture, hardware, stitching and label placement.",
@@ -64,34 +73,54 @@ export function buildCutPrompt(input: CutInput): string {
     "Do not include any text, watermark, price tag, or extra copies of the product.",
   ].join(" ");
 
-  const koreanModel = "a Korean model in her late twenties with natural makeup and realistic skin texture";
+  const framing = [
+    `The product is a ${analysis.productType || plan.categoryLabel} — show it the way it is really used in everyday life, not held up for a display shot.`,
+    `Scene rules: ${plan.forbidden}`,
+  ].join(" ");
 
   if (kind === "hero") {
-    if (analysis.wearable) {
+    if (plan.includePerson) {
+      if (analysis.wearable) {
+        const person = plan.person || "a Korean model in her late twenties with natural makeup and realistic skin texture";
+        return [
+          preserve,
+          `Create a premium editorial lifestyle photograph: ${person}, naturally wearing or carrying this exact product while ${plan.heroScene}, waist-up composition, soft natural daylight, shallow depth of field, candid relaxed pose, warm neutral color grading.`,
+          "Ultra realistic commercial photography for a Korean online store detail page, vertical 3:4 framing, sharp focus on the product.",
+          framing,
+        ].join(" ");
+      }
+      const person = plan.person || "a single hand and forearm of a Korean adult, only the hand in frame";
       return [
         preserve,
-        `Create a premium editorial lifestyle photograph: ${koreanModel} naturally wearing or carrying this exact product while ${sceneFor(input)}, waist-up composition, soft natural daylight, shallow depth of field, candid relaxed pose, warm neutral color grading.`,
-        "Ultra realistic commercial photography for a Korean online store detail page, vertical 3:4 framing, sharp focus on the product.",
+        `Create a premium lifestyle photograph: ${person} using this exact product by hand — ${plan.heroScene}, natural indoor daylight, clean modern Korean interior, waist-up composition, shallow depth of field.`,
+        "Ultra realistic commercial photography, vertical 3:4 framing, sharp focus on the product in use.",
+        framing,
       ].join(" ");
     }
     return [
       preserve,
-      `Create a premium lifestyle photograph: ${koreanModel} holding and using this exact product by hand while ${sceneFor(input)}, natural indoor daylight, clean modern Korean home interior, waist-up composition, shallow depth of field.`,
-      "Ultra realistic commercial photography, vertical 3:4 framing, sharp focus on the product in her hands.",
+      `Create a premium commercial lifestyle photograph of this exact product in the place where it is really used: ${plan.heroScene}.`,
+      "The product is the clear hero of the frame, realistic scale and perspective, soft natural light, shallow depth of field, vertical 3:4 framing.",
+      "No people, no hands.",
+      framing,
     ].join(" ");
   }
 
   if (kind === "usage") {
+    const personLine = plan.includePerson
+      ? `with ${plan.person || "a Korean model"} using it naturally`
+      : "with no people and no hands";
     return [
       preserve,
-      `Create a second, different lifestyle photograph in another setting: the same product ${analysis.wearable ? "being used or worn" : "being used"} while ${sceneFor(input)}, mid-shot, ${analysis.wearable ? "walking outdoors in a quiet city street" : "on a tidy desk or kitchen counter"}, soft overcast daylight, natural candid moment, realistic proportions.`,
-      "Premium commercial lifestyle photography, vertical 3:4 framing, product clearly visible and in focus, different angle and scene from a hero shot.",
+      `Create a second, different lifestyle photograph in another realistic setting: the same product in use, ${personLine}, while ${plan.usageScene}, mid-shot, different angle and setting from the first photo, natural light, realistic proportions.`,
+      "Premium commercial lifestyle photography, vertical 3:4 framing, product clearly visible and in focus.",
+      framing,
     ].join(" ");
   }
 
   return [
     preserve,
-    `Create a studio macro close-up product photograph of this exact product: ${analysis.details.slice(0, 3).join(", ") || "texture, stitching and finish"}.`,
+    `Create an extreme macro close-up product photograph of this exact product: ${plan.detailScene}.`,
     "Camera very close, 45-degree angle, seamless warm off-white studio background, soft shadow, crisp detail on material texture and craftsmanship.",
     "Square 1:1 framing, high-end e-commerce detail cut, no model, no hands, no text.",
   ].join(" ");
@@ -117,7 +146,9 @@ export async function generateCut(input: CutInput): Promise<CutResult> {
   if (config.lifestyleProvider === "local" || config.lifestyleProvider === "external") {
     throw new Error("AI 착용컷 생성이 꺼져 있습니다(NDP_IMAGE_PROVIDER=local).");
   }
-  const prompt = buildCutPrompt(input);
+  const plan = planOf(input);
+  const label = cutLabel(input.kind, plan);
+  const prompt = buildCutPrompt({ ...input, plan });
   if (config.aiMock) {
     const { mockCutImage } = await import("./mock");
     const image = await mockCutImage(input.kind);
@@ -127,7 +158,7 @@ export async function generateCut(input: CutInput): Promise<CutResult> {
       provider: "mock",
       model: "mock",
       prompt,
-      label: CUT_LABEL[input.kind],
+      label,
       attempts: [{ provider: "gemini", model: "mock", ok: true, ms: 1 }],
       notes: ["테스트용 고정 이미지(NDP_AI_MOCK=1)입니다."],
     };
@@ -158,7 +189,7 @@ export async function generateCut(input: CutInput): Promise<CutResult> {
         provider: provider === "gemini" ? `gemini_${model}` : `openai_${model}`,
         model,
         prompt,
-        label: CUT_LABEL[input.kind],
+        label,
         attempts,
         notes: [],
       };

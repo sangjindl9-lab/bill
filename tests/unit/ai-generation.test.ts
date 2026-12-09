@@ -108,14 +108,25 @@ describe("AI 이미지 프롬프트", () => {
     expect(prompt).toContain("wearing or carrying");
   });
 
-  it("생활용품은 손 사용·공간 배치 장면으로 바꾼다", () => {
+  it("생활용품은 사람 없이 실제 사용 공간에 놓인 장면으로 바꾼다", () => {
     const prompt = buildCutPrompt({
       ...base,
       kind: "hero",
-      analysis: { ...analysis, wearable: false, productType: "텀블러", usageScenes: ["사무실 책상"] },
+      analysis: {
+        ...analysis,
+        wearable: false,
+        category: "생활용품 > 텀블러",
+        productType: "텀블러",
+        productNameKo: "스테인리스 텀블러",
+        mainProduct: "matte stainless steel tumbler with a black lid",
+        categoryKey: "home",
+        usageScenes: ["사무실 책상"],
+      },
     });
-    expect(prompt).toContain("holding and using");
+    expect(prompt).toContain("in the room of a real Korean home");
+    expect(prompt).toContain("No people, no hands");
     expect(prompt).not.toContain("wearing or carrying");
+    expect(prompt).not.toContain("Korean model");
   });
 
   it("디테일 컷은 모델·텍스트 없이 근접 촬영을 지시한다", () => {
