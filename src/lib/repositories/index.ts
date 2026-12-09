@@ -44,7 +44,10 @@ export interface ProjectRepository {
   update(
     id: string,
     patch: Partial<
-      Pick<Project, "title" | "status" | "channelPresetId" | "brandKitId" | "dismissedIssues" | "aiAnalysis" | "aiGeneration" | "palette">
+      Pick<
+        Project,
+        "title" | "status" | "templateId" | "channelPresetId" | "brandKitId" | "dismissedIssues" | "aiAnalysis" | "aiGeneration" | "palette"
+      >
     > & { approvedAt?: string | null; downloadedAt?: string | null },
   ): void;
   remove(id: string): void;
@@ -96,6 +99,8 @@ export interface VersionRepository {
 export interface AiCommandSnapshot {
   palette: PaletteOverride | null;
   blocks: AnyBlock[];
+  /** 템플릿 전체 교체 명령이었으면 되돌릴 때 함께 복구한다 */
+  templateId?: string | null;
 }
 
 export interface AiCommandRun {
@@ -418,6 +423,7 @@ export class SqliteRepositories implements Repositories {
       const map: Record<string, string> = {
         title: "title",
         status: "status",
+        templateId: "template_id",
         channelPresetId: "channel_preset_id",
         brandKitId: "brand_kit_id",
         dismissedIssues: "dismissed_issues",
@@ -446,8 +452,8 @@ export class SqliteRepositories implements Repositories {
     insert: (photo) => {
       this.db
         .prepare(
-          `INSERT INTO photos (id, project_id, original_name, mime, width, height, bytes, role, role_source, warnings, order_index, created_at, provider, source_photo_id, ai_cut_kind)
-           VALUES (@id, @projectId, @originalName, @mime, @width, @height, @bytes, @role, @roleSource, @warnings, @orderIndex, @createdAt, @provider, @sourcePhotoId, @aiCutKind)`,
+          `INSERT INTO photos (id, project_id, original_name, mime, width, height, bytes, role, role_source, warnings, order_index, created_at, provider, source_photo_id, ai_cut_kind, phash)
+           VALUES (@id, @projectId, @originalName, @mime, @width, @height, @bytes, @role, @roleSource, @warnings, @orderIndex, @createdAt, @provider, @sourcePhotoId, @aiCutKind, @phash)`,
         )
         .run({
           ...photo,
@@ -455,6 +461,7 @@ export class SqliteRepositories implements Repositories {
           provider: photo.provider ?? "",
           sourcePhotoId: photo.sourcePhotoId ?? null,
           aiCutKind: photo.aiCutKind ?? null,
+          phash: photo.phash ?? null,
         });
     },
     list: (projectId) =>
@@ -1514,6 +1521,7 @@ function mapPhoto(row: Row): Photo {
     provider: (row.provider as string | null) ?? null,
     sourcePhotoId: (row.source_photo_id as string | null) ?? null,
     aiCutKind: (row.ai_cut_kind as string | null) ?? null,
+    phash: (row.phash as string | null) ?? null,
   };
 }
 

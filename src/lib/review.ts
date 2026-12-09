@@ -95,7 +95,7 @@ export function computeReview(
       key: "photo:none",
       severity: "block",
       code: "missing_photo",
-      message: "상품 사진이 없습니다. 사진 1~2장을 올려 주세요.",
+      message: "상품 사진이 없습니다. 사진 1~4장을 올려 주세요.",
       targetTab: "photos",
     });
   }

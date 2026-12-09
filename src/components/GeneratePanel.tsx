@@ -5,7 +5,7 @@ import { ApiError, apiFetch } from "@/lib/client/api";
 import type { ProjectBundle } from "@/lib/domain/types";
 import { buildCategoryPlan } from "@/lib/domain/productCategory";
 
-type StepId = "analyze" | "copy" | "hero" | "usage" | "detail";
+type StepId = "analyze" | "copy" | "hero" | "usage" | "detail" | "extra";
 
 interface StepState {
   status: "pending" | "running" | "done" | "failed" | "skipped";
@@ -55,12 +55,13 @@ interface Availability {
   monthlyBudgetKrw: number;
 }
 
-const STEPS: { id: StepId; no: number; title: string; hint: string }[] = [
-  { id: "analyze", no: 1, title: "사진 분석", hint: "제품 종류·색·소재·디테일·타깃 고객 파악" },
-  { id: "copy", no: 2, title: "세일즈 카피 · 구성", hint: "헤드라인·후킹·특장점·스펙·FAQ" },
-  { id: "hero", no: 3, title: "메인 착용·사용 연출컷", hint: "모델이 제품을 착용/사용하는 화보 컷" },
-  { id: "usage", no: 4, title: "상황별 활용컷", hint: "다른 장면에서 실제로 쓰는 모습" },
-  { id: "detail", no: 5, title: "디테일 클로즈업컷", hint: "소재·마감·포인트를 살린 근접 컷" },
+const STEPS: { id: StepId; no: number; title: string; hint: string; credit: number }[] = [
+  { id: "analyze", no: 1, title: "사진 분석", hint: "제품 종류·색·소재·디테일·타깃 고객 파악", credit: 0 },
+  { id: "copy", no: 2, title: "세일즈 카피 · 구성", hint: "헤드라인·후킹·특장점·스펙·FAQ", credit: 0 },
+  { id: "hero", no: 3, title: "메인 사용·착용컷", hint: "제품이 실제로 쓰이는 대표 장면", credit: 1 },
+  { id: "usage", no: 4, title: "상황 연출컷", hint: "다른 장소·각도에서 쓰는 두 번째 장면", credit: 1 },
+  { id: "detail", no: 5, title: "디테일 클로즈업컷", hint: "원본을 확대 크롭해 만드는 접사 컷", credit: 1 },
+  { id: "extra", no: 6, title: "추가 연출컷", hint: "패키지·구성·탑뷰 등 네 번째로 다른 장면", credit: 1 },
 ];
 
 const STATUS_LABEL: Record<string, string> = {
@@ -152,12 +153,21 @@ export default function GeneratePanel({
   const runAll = useCallback(
     async (steps?: StepId[]) => {
       const target = steps ?? STEPS.map((step) => step.id);
+      const failed: string[] = [];
       for (const step of target) {
         const ok = await runStep(step);
-        if (!ok && (step === "analyze" || step === "copy")) return;
+        if (!ok) failed.push(STEPS.find((item) => item.id === step)?.title ?? step);
+        if (!ok && (step === "analyze" || step === "copy")) break;
       }
       await load();
-      notify("AI 상세페이지를 만들었습니다. 미리보기에서 확인하세요.");
+      if (failed.length > 0) {
+        notify(
+          `일부 단계가 실패했습니다: ${failed.join(", ")}. 성공한 컷으로 페이지는 완성됐고, 위 단계의 ‘다시’로 마저 만들 수 있습니다.`,
+          true,
+        );
+      } else {
+        notify("AI 상세페이지를 만들었습니다. 미리보기에서 확인하세요.");
+      }
     },
     [runStep, load, notify],
   );
@@ -248,6 +258,11 @@ export default function GeneratePanel({
                       {state.provider} · {Math.round((state.ms ?? 0) / 100) / 10}초
                     </div>
                   )}
+                  {state.note && state.status === "done" && (
+                    <div className="small muted" style={{ marginTop: 2 }}>
+                      {state.note.slice(0, 120)}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -257,6 +272,11 @@ export default function GeneratePanel({
                   data-testid={`generate-rerun-${step.id}`}
                 >
                   {state.status === "done" ? "다시" : "실행"}
+                  {step.credit > 0 && (
+                    <span className="small" style={{ display: "block", marginTop: 2, color: "#64748b" }}>
+                      {step.credit}크레딧
+                    </span>
+                  )}
                 </button>
               </div>
             );

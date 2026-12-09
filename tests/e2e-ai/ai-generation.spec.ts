@@ -10,7 +10,7 @@ import { MOCK_ANALYSIS } from "@/lib/ai/mock";
 
 const PHOTO = path.join(process.cwd(), "samples", "tumbler-front.png");
 
-test("사진 1장·텍스트 입력 없이 5단계가 모두 완료되고 AI 컷 3장이 붙는다", async ({ request }) => {
+test("사진 1장·텍스트 입력 없이 6단계가 모두 완료되고 AI 컷 4장이 붙는다", async ({ request }) => {
   const created = await request.post("/api/projects", {
     multipart: {
       photos: { name: "tumbler-front.png", mimeType: "image/png", buffer: fs.readFileSync(PHOTO) },
@@ -22,7 +22,7 @@ test("사진 1장·텍스트 입력 없이 5단계가 모두 완료되고 AI 컷
   expect(created.status(), await created.text()).toBe(201);
   const { project } = (await created.json()) as { project: { id: string; title: string } };
 
-  for (const step of ["analyze", "copy", "hero", "usage", "detail"] as const) {
+  for (const step of ["analyze", "copy", "hero", "usage", "detail", "extra"] as const) {
     const response = await request.post(`/api/projects/${project.id}/generate`, {
       data: { step, idempotencyKey: `${step}-${Date.now()}-${Math.random()}` },
     });
@@ -31,15 +31,24 @@ test("사진 1장·텍스트 입력 없이 5단계가 모두 완료되고 AI 컷
 
   const bundle = (await (await request.get(`/api/projects/${project.id}`)).json()) as {
     project: { title: string };
-    photos: { id: string; roleSource: string; aiCutKind?: string | null }[];
+    photos: {
+      id: string;
+      roleSource: string;
+      aiCutKind?: string | null;
+      warnings?: { code: string; message: string }[];
+    }[];
     blocks: { type: string; data: Record<string, unknown> }[];
     review: { blockingCount: number };
   };
 
-  // 사진 1장 + AI 컷 3장
-  expect(bundle.photos.length).toBe(4);
-  expect(bundle.photos.filter((photo) => photo.roleSource === "ai").length).toBe(3);
-  expect(bundle.photos.map((photo) => photo.aiCutKind).filter(Boolean).sort()).toEqual(["detail", "hero", "usage"]);
+  // 사진 1장 + AI 컷 4장
+  expect(bundle.photos.length).toBe(5);
+  expect(bundle.photos.filter((photo) => photo.roleSource === "ai").length).toBe(4);
+  expect(bundle.photos.map((photo) => photo.aiCutKind).filter(Boolean).sort()).toEqual(["detail", "extra", "hero", "usage"]);
+
+  // 네 컷은 서로 다른 그림이어야 한다(지문이 겹치면 중복 컷으로 표시된다)
+  const cutPhotos = bundle.photos.filter((photo) => photo.roleSource === "ai");
+  expect(cutPhotos.every((photo) => !(photo.warnings ?? []).some((warning) => warning.code === "duplicate_cut"))).toBe(true);
 
   // 사진만 올렸는데 상품명이 파일명이 아니라 AI가 읽은 이름으로 바뀐다
   expect(bundle.project.title).toBe(MOCK_ANALYSIS.productNameKo);
@@ -57,14 +66,23 @@ test("사진 1장·텍스트 입력 없이 5단계가 모두 완료되고 AI 컷
 
   const points = bundle.blocks.find((block) => block.type === "points") as unknown as { data: { items: { photoId?: string }[] } };
   expect(points.data.items.length).toBe(3);
-  expect(points.data.items.some((item) => item.photoId && aiPhotoIds.includes(item.photoId))).toBe(true);
+  // 특장점에는 올린 원본 사진을 쓰고, AI 컷은 갤러리에 남긴다(같은 사진을 두 블록에 쓰지 않는다).
+  const gallery = bundle.blocks.find((block) => block.type === "gallery") as unknown as {
+    data: { items: { photoId: string | null }[] };
+  };
+  const galleryIds = gallery.data.items.map((item) => item.photoId);
+  expect(galleryIds).not.toContain(hero?.data.imagePhotoId as string);
+  expect(galleryIds.filter((id) => id && aiPhotoIds.includes(id)).length).toBe(3);
+  const allIds = [hero?.data.imagePhotoId, ...points.data.items.map((item) => item.photoId), ...galleryIds].filter(Boolean);
+  expect(new Set(allIds).size).toBe(allIds.length);
 
   // 미리보기 HTML 에 AI 카피와 세로형 레이아웃이 들어간다
   const preview = await request.get(`/api/projects/${project.id}/preview`);
   const html = await preview.text();
   expect(html).toContain("ndp-page");
   expect(html).toContain(MOCK_ANALYSIS.productNameKo.length > 0 ? "가방" : "");
-  expect(html).toContain("AI 착용");
+  expect(html).toContain("AI ");
+  expect(html).toContain("연출컷");
   expect(html).not.toContain("ndp-footer");
 
   // 검수를 막는 필수 사실(SKU·상품명·카테고리)은 자동으로 채워 둔다
@@ -79,7 +97,7 @@ test("AI 화면에서 사진 1장만 올리면 자동 생성이 끝까지 진행
   await page.waitForURL(/\/projects\/[0-9a-f-]{20,}\?auto=1/, { timeout: 60_000 });
 
   await expect(page.getByTestId("generate-panel")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId("generate-progress")).toHaveText("5/5 완료", { timeout: 180_000 });
+  await expect(page.getByTestId("generate-progress")).toHaveText("6/6 완료", { timeout: 240_000 });
   await expect(page.getByTestId("generate-step-detail")).toContainText("완료");
 
   const frame = page.frameLocator("[data-testid=preview-frame]");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/client/api";
 import { BLOCK_LABEL, type ProjectBundle } from "@/lib/domain/types";
 
@@ -29,6 +29,8 @@ interface CommandResponse {
   model: string;
   costKrw: number;
   createdAt: string;
+  credit?: string;
+  suggestions?: { id: string; name: string; description: string }[];
   bundle: ProjectBundle;
 }
 
@@ -49,6 +51,8 @@ const CHIPS: { label: string; command: string }[] = [
   { label: "문장 전체 짧게", command: "문장 전체 짧게" },
   { label: "사용법을 스펙표 위로", command: "사용법 섹션을 스펙표 위로 올려줘" },
   { label: "FAQ 숨기기", command: "FAQ 섹션을 숨겨줘" },
+  { label: "패션잡화 템플릿으로", command: "패션잡화 템플릿으로 전체 디자인을 바꿔줘" },
+  { label: "다른 템플릿으로", command: "다른 템플릿으로 변경해줘" },
 ];
 
 const KIND_LABEL: Record<CommandChange["kind"], string> = {
@@ -63,8 +67,20 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
   const [target, setTarget] = useState<string>("all");
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [last, setLast] = useState<CommandResponse | null>(null);
   const [log, setLog] = useState<{ text: string; changes: CommandChange[] }[]>([]);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsed(0);
+      return;
+    }
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   const palette = bundle.project.palette ?? null;
   const providerText = useMemo(() => {
@@ -77,6 +93,8 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
     const clean = text.trim();
     if (clean.length < 2 || busy) return;
     setBusy(true);
+    setErrorText(null);
+    setInstruction(clean);
     try {
       const response = await apiFetch<CommandResponse>(`/api/projects/${projectId}/ai-command`, {
         method: "POST",
@@ -85,9 +103,13 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
       onBundle(response.bundle);
       setLast(response);
       setLog((items) => [{ text: `“${clean}” → ${response.message}`, changes: response.changes }, ...items].slice(0, 6));
-      setInstruction("");
+      if (response.changes.length === 0) {
+        setErrorText(response.message);
+      }
     } catch (error) {
-      notify(error instanceof ApiError ? error.message : "AI 명령을 실행하지 못했습니다.", true);
+      const message = error instanceof ApiError ? error.message : "AI 명령을 실행하지 못했습니다.";
+      setErrorText(message);
+      notify(message, true);
     } finally {
       setBusy(false);
     }
@@ -161,28 +183,93 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
         ))}
       </div>
 
-      <div className="row" style={{ alignItems: "flex-start" }}>
+      <div className="row" style={{ alignItems: "flex-start", gap: 8 }}>
         <textarea
           value={instruction}
           onChange={(event) => setInstruction(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void run(instruction);
           }}
-          placeholder="예: 사용법 섹션을 스펙표 위로 올리고 FAQ는 숨겨줘"
+          placeholder="예: 사용법 섹션을 스펙표 위로 올리고 FAQ는 숨겨줘 / 다른 템플릿으로 바꿔줘"
           rows={2}
-          style={{ flex: 1 }}
+          style={{ flex: 1, minWidth: 0 }}
           data-testid="chat-input"
+          disabled={busy}
         />
-        <button
-          type="button"
-          className="btn btn-primary btn-small"
-          onClick={() => void run(instruction)}
-          disabled={busy || instruction.trim().length < 2}
-          data-testid="chat-run"
-        >
-          {busy ? "실행 중…" : "명령 실행"}
-        </button>
+        <div className="stack" style={{ gap: 4, alignItems: "stretch" }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => void run(instruction)}
+            disabled={busy || instruction.trim().length < 2}
+            data-testid="chat-run"
+            aria-busy={busy}
+          >
+            {busy ? `적용 중… ${elapsed}초` : "명령 실행"}
+          </button>
+          <span className="small muted" style={{ textAlign: "center" }} data-testid="chat-credit-badge">
+            0크레딧
+          </span>
+        </div>
       </div>
+
+      {busy && (
+        <div className="notice notice-info small" data-testid="chat-progress">
+          명령을 적용하는 중입니다({elapsed}초). 문구·색감·배치를 고치고 있어요. 이미지는 만들지 않으므로{" "}
+          <strong>크레딧은 쓰지 않습니다</strong>.
+        </div>
+      )}
+
+      {errorText && !busy && (
+        <div className="notice notice-warn small" data-testid="chat-noop" role="status">
+          {errorText}
+          {last?.suggestions?.length ? " 아래 템플릿 후보를 눌러 보세요." : ""}
+        </div>
+      )}
+
+      {last && !busy && (
+        <div className="stack" data-testid="chat-result" style={{ gap: 8 }}>
+          <div className="notice notice-info small">
+            <strong>적용 완료</strong> · 변경 {last.changes.length}곳
+            <div style={{ marginTop: 4 }}>{last.message}</div>
+          </div>
+          {last.changes.length > 0 && (
+            <ul className="small" style={{ margin: 0, paddingLeft: 18 }} data-testid="chat-change-list">
+              {last.changes.slice(0, 8).map((change, index) => (
+                <li key={`${change.kind}-${change.blockId ?? "all"}-${index}`}>
+                  <strong style={{ color: "#2563eb" }}>{KIND_LABEL[change.kind]}</strong> · {change.label} — {change.detail}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="small muted" data-testid="chat-credit-summary">
+            {last.credit ?? "이번 작업: 크레딧 0 (이미지 생성 없음)"} · {providerText}
+          </div>
+          {last.suggestions && last.suggestions.length > 0 && (
+            <div className="row" style={{ flexWrap: "wrap", gap: 6 }} data-testid="chat-suggestions">
+              <span className="small muted">템플릿 후보</span>
+              {last.suggestions.map((suggestion) => (
+                <button
+                  type="button"
+                  key={suggestion.id}
+                  className="chip chip-draft"
+                  disabled={busy}
+                  onClick={() => void run(`${suggestion.name} 템플릿으로 전체 디자인을 바꿔줘`)}
+                  title={suggestion.description}
+                  data-testid={`chat-template-${suggestion.id}`}
+                >
+                  {suggestion.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {last.changes.length > 0 && (
+            <button type="button" className="btn btn-small" onClick={() => void undo()} disabled={busy} data-testid="chat-undo">
+              직전 명령 되돌리기
+            </button>
+          )}
+        </div>
+      )}
 
       {palette && (
         <div className="row small" style={{ gap: 6, flexWrap: "wrap" }} data-testid="chat-palette">
@@ -203,27 +290,6 @@ export default function ChatPanel({ projectId, bundle, selectedBlockId, onBundle
               <span className="muted">{palette[key]}</span>
             </span>
           ))}
-        </div>
-      )}
-
-      {last && (
-        <div className="stack" data-testid="chat-result">
-          <div className="notice notice-info small">{last.message}</div>
-          <div className="small muted">
-            {last.changes.length}가지 변경 · {providerText}
-          </div>
-          {last.changes.length > 0 && (
-            <ul className="small" style={{ margin: 0, paddingLeft: 18 }} data-testid="chat-change-list">
-              {last.changes.map((change, index) => (
-                <li key={`${change.kind}-${change.blockId ?? "all"}-${index}`}>
-                  <strong style={{ color: "#2563eb" }}>{KIND_LABEL[change.kind]}</strong> · {change.label} — {change.detail}
-                </li>
-              ))}
-            </ul>
-          )}
-          <button type="button" className="btn btn-small" onClick={() => void undo()} disabled={busy} data-testid="chat-undo">
-            직전 명령 되돌리기
-          </button>
         </div>
       )}
 

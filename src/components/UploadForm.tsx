@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/client/api";
 
-const MAX_FILES = 2;
+const MAX_FILES = 4;
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
 interface UploadFormProps {
@@ -114,7 +114,7 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
       <div className="page-head">
         <div>
           <h1>새 상품</h1>
-          <p className="muted">사진 1장만 올리면 AI가 모델 착용컷·연출컷·디테일컷과 판매 문구까지 만들어 드려요.</p>
+          <p className="muted">사진 1~4장을 올리면 AI가 사용·연출·디테일·추가 컷 4장과 판매 문구까지 만들어 드려요.</p>
         </div>
         <a className="btn" href="/workspace">
           작업실로
@@ -146,7 +146,7 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
             data-testid="dropzone"
           >
             <strong>사진을 끌어다 놓거나 눌러서 선택하세요</strong>
-            <span className="muted small">JPG · PNG · WebP, 1~2장, 한 장 15MB 이하</span>
+            <span className="muted small">JPG · PNG · WebP, 최대 4장, 한 장 15MB 이하</span>
             <input
               ref={inputRef}
               type="file"
@@ -179,7 +179,7 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
           )}
 
             <div className="notice notice-info small">
-              사진을 올리면 AI가 상품을 읽고 착용·연출·디테일 컷 3장과 세일즈 카피를 만들어 상세페이지를 완성합니다.
+              사진을 올리면 AI가 상품을 읽고 사용·연출·디테일·추가 컷 4장과 세일즈 카피를 만들어 상세페이지를 완성합니다.
               만들어진 페이지는 편집·검수 후 JPG/PNG·HTML로 내려받을 수 있어요.
             </div>
           </div>

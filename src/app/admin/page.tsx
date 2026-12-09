@@ -217,6 +217,10 @@ export default function AdminPage() {
           <p className="muted small" style={{ margin: "4px 0 0" }}>
             매출·결제, AI 사용량과 원가, 회원, 요금제·공지·점검 설정을 한 화면에서 관리합니다.
           </p>
+          <p className="small muted" style={{ margin: "6px 0 0" }} data-testid="admin-session-notice">
+            이 브라우저에 관리자 세션이 남아 있습니다(마지막 로그인 후 45분 뒤 자동 만료). 공용 PC라면 지금
+            <strong> 로그아웃</strong>해 주세요. 공개 사이트 메뉴에는 관리자 항목이 보이지 않습니다.
+          </p>
         </div>
 
       {error && <div className="notice notice-danger" role="alert" data-testid="admin-error">{error}</div>}

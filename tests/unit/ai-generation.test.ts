@@ -95,10 +95,11 @@ describe("AI 이미지 프롬프트", () => {
   };
 
   it("모든 컷에 '원본 제품 유지' 지시가 들어간다", () => {
-    for (const kind of ["hero", "usage", "detail"] as const) {
+    for (const kind of ["hero", "usage", "detail", "extra"] as const) {
       const prompt = buildCutPrompt({ ...base, kind });
       expect(prompt).toContain("exact product shown in the input photo");
       expect(prompt.toLowerCase()).toContain("do not redesign");
+      expect(prompt).toContain("must not look like a copy of the input photo");
     }
   });
 
@@ -134,6 +135,25 @@ describe("AI 이미지 프롬프트", () => {
     expect(prompt).toContain("macro close-up");
     expect(prompt).toContain("no model");
     expect(prompt).toContain("no text");
+  });
+
+  it("네 컷의 프롬프트가 서로 다르고 카메라 지시가 겹치지 않는다", () => {
+    const prompts = (["hero", "usage", "detail", "extra"] as const).map((kind) => buildCutPrompt({ ...base, kind }));
+    expect(new Set(prompts).size).toBe(4);
+    expect(prompts[0]).toContain("eye level");
+    expect(prompts[1]).toContain("different position and distance");
+    expect(prompts[2]).toContain("extreme close-up");
+    expect(prompts[3]).toContain("top-down");
+  });
+
+  it("추가 연출컷은 카테고리에 맞는 네 번째 장면(패키지·구성)을 쓴다", () => {
+    const prompt = buildCutPrompt({
+      ...base,
+      kind: "extra",
+      analysis: { ...analysis, categoryKey: "electronics", category: "전자제품", productType: "무선 충전기" },
+    });
+    expect(prompt).toContain("retail box");
+    expect(prompt).toContain("what-is-in-the-box");
   });
 });
 
@@ -228,9 +248,11 @@ describe("AI 블록 구성", () => {
     const points = byType("points") as Extract<AnyBlock, { type: "points" }>;
     expect(points.data.items.length).toBe(3);
 
+    // 히어로에 쓴 사진은 다른 블록에서 다시 쓰지 않는다.
     const gallery = byType("gallery") as Extract<AnyBlock, { type: "gallery" }>;
-    expect(gallery.data.items[0].photoId).toBe("ai-hero-cut");
-    expect(gallery.data.items[0].caption).toContain("AI");
+    expect(gallery.data.items.map((item) => item.photoId)).not.toContain("ai-hero-cut");
+    const usedIds = [hero.data.imagePhotoId, ...points.data.items.map((item) => item.photoId)].filter(Boolean);
+    expect(new Set(usedIds).size).toBe(usedIds.length);
 
     const spec = byType("spec") as Extract<AnyBlock, { type: "spec" }>;
     expect(spec.data.rows.some((row) => row.label === "판매가" && row.value.includes("39,000"))).toBe(true);

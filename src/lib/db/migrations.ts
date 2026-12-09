@@ -433,6 +433,13 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_payments_paid_at ON payments(paid_at DESC);
     `,
   },
+  {
+    id: "010_photo_phash",
+    sql: `
+      -- 사진 지문(퍼셉추얼 해시). 같은 사진·거의 같은 사진이 페이지에 두 번 들어가지 않게 한다.
+      ALTER TABLE photos ADD COLUMN phash TEXT;
+    `,
+  },
 ];
 
 /** 문서화용: 삭제·보존 정책은 docs/DATA_RETENTION.md 참고 */

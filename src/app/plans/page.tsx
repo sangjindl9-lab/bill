@@ -12,6 +12,7 @@ interface PlanResponse {
   usage: {
     month: string;
     projects: number;
+    extraCredits?: number;
     limit: number;
     remaining: number;
     percent: number;
@@ -37,6 +38,14 @@ export default function PlansPage() {
   const [data, setData] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [guest, setGuest] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    apiFetch<{ user: unknown | null }>("/api/auth/me")
+      .then((auth) => setGuest(!auth.user))
+      .catch(() => setGuest(true));
+  }, []);
+
   useEffect(() => {
     apiFetch<PlanResponse>("/api/plans")
       .then(setData)
@@ -49,7 +58,7 @@ export default function PlansPage() {
         <div>
           <h1>요금제</h1>
           <p className="muted">
-            상품 사진 1~2장으로 AI 상세페이지를 만드는 기준입니다. 모든 금액은 부가세 포함이고, 언제든 해지할 수 있습니다.
+            상품 사진 1~4장으로 AI 상세페이지를 만드는 기준입니다. 모든 금액은 부가세 포함이고, 언제든 해지할 수 있습니다.
             자동 결제는 없습니다.
           </p>
         </div>
@@ -57,19 +66,33 @@ export default function PlansPage() {
 
       {error && <div className="notice notice-danger">{error}</div>}
 
+      {guest && (
+        <div className="notice notice-info small" data-testid="plans-guest-notice">
+          지금은 <strong>로그인하지 않은 체험 상태</strong>입니다. 무료 체험 1건으로 먼저 만들어 볼 수 있고, 로그인하면 내
+          계정의 남은 크레딧과 사용 내역이 여기에 표시됩니다. <a href="/login">로그인 · 회원가입</a>
+        </div>
+      )}
+
       {data && (
         <>
           <section className="card stack">
             <div className="row between">
               <h2 style={{ margin: 0 }}>이번 달 사용량 ({data.usage.month})</h2>
-              <span className="chip chip-approved">{data.currentPlan.name}</span>
+              <span className="chip chip-approved">{guest ? "무료 체험(비로그인)" : data.currentPlan.name}</span>
             </div>
             <div className="progress" aria-label="사용량 진행률">
               <span style={{ width: `${data.usage.percent}%` }} />
             </div>
             <p className="small" data-testid="usage-summary">
-              프로젝트 <strong>{data.usage.projects}</strong> / {data.usage.limit}건 · 남은 {data.usage.remaining}건 · 출력물{" "}
-              {data.usage.outputs}개 · 일괄 완료 {data.usage.batchRows}행
+              {guest ? (
+                <>로그인하면 내 크레딧이 표시됩니다 · 지금은 무료 체험 1건 · 출력물 {data.usage.outputs}개</>
+              ) : (
+                <>
+                  사용 <strong>{data.usage.projects}</strong> / {data.usage.limit}건 · 남은 {data.usage.remaining}건
+                  { (data.usage.extraCredits ?? 0) > 0 ? ` · 추가 컷 ${data.usage.extraCredits}장 포함` : ""} · 출력물{" "}
+                  {data.usage.outputs}개 · 일괄 완료 {data.usage.batchRows}행
+                </>
+              )}
             </p>
             <p className="small muted">{data.billing.message}</p>
             <p className="small muted">{data.billing.overagePolicy}</p>

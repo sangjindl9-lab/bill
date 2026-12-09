@@ -73,23 +73,44 @@ export const MOCK_COPY: SalesCopy = {
   keywords: ["토트백", "캔버스가방", "출근가방"],
 };
 
-/** 테스트용 컷 이미지 (MOCK 표시 포함) */
-export async function mockCutImage(kind: "hero" | "usage" | "detail"): Promise<{ buffer: Buffer; width: number; height: number }> {
+/** 테스트용 컷 이미지 (MOCK 표시 포함) — 컷마다 다른 그림이라 중복 판정 테스트에도 쓸 수 있다. */
+export async function mockCutImage(
+  kind: "hero" | "usage" | "detail" | "extra",
+): Promise<{ buffer: Buffer; width: number; height: number }> {
   const width = 1024;
-  const height = kind === "detail" ? 1024 : 1536;
-  const label = kind === "detail" ? "DETAIL CUT" : kind === "usage" ? "USAGE CUT" : "HERO CUT";
+  const height = kind === "detail" || kind === "extra" ? 1024 : 1536;
+  const label =
+    kind === "detail" ? "DETAIL CUT" : kind === "usage" ? "USAGE CUT" : kind === "extra" ? "EXTRA CUT" : "HERO CUT";
+  const gradient =
+    kind === "hero"
+      ? ["#cfd8ea", "#e9e4da", "#c8d2e6"]
+      : kind === "usage"
+        ? ["#d9e6d4", "#f1ede2", "#bcd0c4"]
+        : kind === "detail"
+          ? ["#3d4450", "#7a8391", "#22272f"]
+          : ["#f2dfc8", "#efe6da", "#d9c3a8"];
+  const motif =
+    kind === "hero"
+      ? `<rect x="${width / 2 - 210}" y="${height / 2 - 260}" width="420" height="520" rx="26" fill="#b8c6e2" stroke="#8fa3c9" stroke-width="4"/>`
+      : kind === "usage"
+        ? `<circle cx="${width / 2}" cy="${height / 2}" r="230" fill="#b6c9b3" stroke="#7d9a79" stroke-width="6"/><rect x="${width / 2 - 120}" y="${height / 2 + 250}" width="240" height="90" rx="12" fill="#9bb198"/>`
+        : kind === "detail"
+          ? `<g stroke="#8b95a4" stroke-width="5">${Array.from({ length: 9 })
+              .map((_, index) => `<line x1="80" y1="${140 + index * 84}" x2="${width - 80}" y2="${140 + index * 84}" />`)
+              .join("")}</g><circle cx="${width / 2}" cy="${height / 2}" r="120" fill="none" stroke="#c9d3e0" stroke-width="8"/>`
+          : `<rect x="90" y="120" width="380" height="300" rx="18" fill="#e5d3bb" stroke="#b99f7f" stroke-width="5"/><rect x="520" y="200" width="300" height="220" rx="14" fill="#f6efe3" stroke="#c8b296" stroke-width="5"/><circle cx="300" cy="720" r="120" fill="#e8d8c3" stroke="#bda88c" stroke-width="5"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#cfd8ea"/>
-        <stop offset="60%" stop-color="#e9e4da"/>
-        <stop offset="100%" stop-color="#c8d2e6"/>
+        <stop offset="0%" stop-color="${gradient[0]}"/>
+        <stop offset="60%" stop-color="${gradient[1]}"/>
+        <stop offset="100%" stop-color="${gradient[2]}"/>
       </linearGradient>
     </defs>
     <rect width="100%" height="100%" fill="url(#g)"/>
-    <rect x="${width / 2 - 210}" y="${height / 2 - 260}" width="420" height="520" rx="26" fill="#b8c6e2" stroke="#8fa3c9" stroke-width="4"/>
+    ${motif}
     <text x="50%" y="${height / 2 - 290}" font-family="sans-serif" font-size="34" fill="#33415c" text-anchor="middle">MOCK ${label}</text>
-    <text x="50%" y="${height / 2 + 320}" font-family="sans-serif" font-size="26" fill="#5a6a86" text-anchor="middle">TEST FIXTURE — no paid API call</text>
+    <text x="50%" y="${height / 2 + 420}" font-family="sans-serif" font-size="26" fill="#5a6a86" text-anchor="middle">TEST FIXTURE — no paid API call</text>
   </svg>`;
   const buffer = await sharp(Buffer.from(svg)).jpeg({ quality: 88 }).toBuffer();
   return { buffer, width, height };

@@ -72,4 +72,4 @@ export function readToken(token: string | undefined, now = Date.now(), purpose: 
 }
 
 export const USER_TOKEN_TTL = 60 * 60 * 24 * 30;
-export const ADMIN_TOKEN_TTL = 60 * 60 * 12;
+export const ADMIN_TOKEN_TTL = 60 * 45;

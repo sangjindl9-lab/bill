@@ -3,17 +3,24 @@ import { config, hasVisionProvider } from "@/lib/config";
 import { geminiText, openaiChat, withProviderChain } from "@/lib/ai/providers";
 import {
   applyCommandPlan,
+  applyTemplateSwitch,
+  hasTemplateIntent,
   localCommandPlan,
+  matchTemplateId,
   messageFor,
   parseRemotePlan,
   remoteToPlan,
+  templateSuggestions,
   type CommandChange,
   type CommandPlan,
+  type TemplateSuggestion,
 } from "@/lib/ai/commandPlan";
+import { creditSummary } from "@/lib/domain/credits";
 import { getTemplate } from "@/lib/domain/templates";
 import { BLOCK_LABEL, type AnyBlock, type Fact, type Project } from "@/lib/domain/types";
 import type { Repositories } from "@/lib/repositories";
 import { HttpError } from "@/lib/security/errors";
+import { logInfo } from "@/lib/security/redact";
 
 /**
  * 통합 AI 명령 실행기.
@@ -33,6 +40,10 @@ export interface CommandRunResult {
   model: string;
   costKrw: number;
   createdAt: string;
+  /** 이 명령이 쓴 크레딧 안내 (명령·템플릿은 항상 0) */
+  credit: string;
+  /** 템플릿을 못 고를 때 화면에 띄우는 후보 */
+  suggestions?: TemplateSuggestion[];
 }
 
 const SYSTEM = [
@@ -159,6 +170,78 @@ export async function runCommand(
 
   const template = getTemplate(project.templateId);
   const context = { blocks, palette: project.palette ?? null, template };
+  const createdAt = new Date().toISOString();
+  const snapshotBase = {
+    palette: project.palette ?? null,
+    blocks: JSON.parse(JSON.stringify(blocks)) as AnyBlock[],
+    templateId: project.templateId,
+  };
+
+  const save = (
+    applied: { blocks: AnyBlock[]; palette: typeof context.palette; changes: CommandChange[]; skipped: string[] },
+    provider: string,
+    model: string,
+    templateOverride?: string,
+  ): string | null => {
+    if (applied.changes.length === 0) return null;
+    const runId = randomUUID();
+    store.transaction(() => {
+      store.blocks.replaceAll(project.id, applied.blocks);
+      store.projects.update(project.id, { palette: applied.palette });
+      if (templateOverride) store.projects.update(project.id, { templateId: templateOverride });
+      if (project.status === "approved" || project.status === "downloaded") {
+        store.projects.update(project.id, { status: "needs_review" });
+      }
+      store.aiCommands.insert({
+        id: runId,
+        projectId: project.id,
+        instruction: clean,
+        provider,
+        model,
+        summary: JSON.stringify(applied.changes),
+        snapshot: snapshotBase,
+        undone: false,
+        createdAt,
+      });
+    });
+    return runId;
+  };
+
+  /* 1) 템플릿(전체 디자인) 교체 명령 — 색감·여백·섹션 순서를 한 번에 바꾼다. */
+  if (hasTemplateIntent(clean)) {
+    const target = matchTemplateId(clean);
+    if (!target) {
+      return {
+        runId: "",
+        instruction: clean,
+        message:
+          "어떤 템플릿으로 바꿀지 골라 주세요. 아래 후보 중 하나를 누르면 색감·여백·섹션 순서가 한 번에 바뀌고, 마음에 들지 않으면 되돌릴 수 있습니다.",
+        changes: [],
+        skipped: [],
+        provider: "template_preset",
+        model: "suggest",
+        costKrw: 0,
+        createdAt,
+        credit: creditSummary("template"),
+        suggestions: templateSuggestions(),
+      };
+    }
+    const switched = applyTemplateSwitch(context, target);
+    const runId = save(switched, "template_preset", target, target) ?? "";
+    logTemplateSwitch(project.id, target);
+    return {
+      runId,
+      instruction: clean,
+      message: `${getTemplate(target).name} 템플릿으로 전체 디자인을 바꿨습니다. 색감·여백·서체 위계·섹션 순서가 함께 바뀌었고, 되돌리기로 한 번에 복구할 수 있습니다.`,
+      changes: switched.changes,
+      skipped: switched.skipped,
+      provider: "template_preset",
+      model: target,
+      costKrw: 0,
+      createdAt,
+      credit: creditSummary("template"),
+    };
+  }
 
   let plan: CommandPlan | null = null;
   let provider = "local_rule_parser";
@@ -196,33 +279,7 @@ export async function runCommand(
     changes: [] as CommandChange[],
     skipped: [] as string[],
   };
-  const runId = randomUUID();
-  const createdAt = new Date().toISOString();
-  const snapshot = {
-    palette: project.palette ?? null,
-    blocks: JSON.parse(JSON.stringify(blocks)) as AnyBlock[],
-  };
-
-  if (finalApplied.changes.length > 0) {
-    store.transaction(() => {
-      store.blocks.replaceAll(project.id, finalApplied.blocks);
-      store.projects.update(project.id, { palette: finalApplied.palette });
-      if (project.status === "approved" || project.status === "downloaded") {
-        store.projects.update(project.id, { status: "needs_review" });
-      }
-      store.aiCommands.insert({
-        id: runId,
-        projectId: project.id,
-        instruction: clean,
-        provider,
-        model,
-        summary: JSON.stringify(finalApplied.changes),
-        snapshot,
-        undone: false,
-        createdAt,
-      });
-    });
-  }
+  const runId = save(finalApplied, provider, model) ?? "";
 
   return {
     runId,
@@ -234,7 +291,14 @@ export async function runCommand(
     model,
     costKrw: 0,
     createdAt,
+    credit: creditSummary("ai_command"),
+    suggestions: finalApplied.changes.length === 0 ? templateSuggestions() : undefined,
   };
+}
+
+function logTemplateSwitch(projectId: string, templateId: string): void {
+  // 관리자 로그에서 템플릿 교체 이력을 남긴다(키·개인정보 없음).
+  logInfo("template_switch", { projectId, templateId });
 }
 
 export interface UndoResult {
@@ -252,6 +316,7 @@ export function undoCommand(store: Repositories, project: Project, runId: string
   store.transaction(() => {
     if (run.snapshot.blocks.length > 0) store.blocks.replaceAll(project.id, run.snapshot.blocks);
     store.projects.update(project.id, { palette: run.snapshot.palette });
+    if (run.snapshot.templateId) store.projects.update(project.id, { templateId: run.snapshot.templateId });
     store.aiCommands.markUndone(project.id, run.id);
   });
 

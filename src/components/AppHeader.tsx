@@ -24,8 +24,12 @@ const MENU_EXTRA = [
   { href: "/settings/ai", label: "AI 설정·사용량" },
 ];
 
-/** 관리자 세션이 확인된 경우에만 메뉴에 나타나는 항목 */
-const ADMIN_ENTRY = { href: "/admin", label: "관리자" };
+/*
+ * 관리자 메뉴는 공개 헤더에 두지 않는다.
+ * 관리자 세션 쿠키가 이 브라우저에 남아 있어도 방문자 화면에 "관리자"가 보이면
+ * 누구나 관리자 화면의 존재를 알게 되고, 주소를 아는 사람은 그대로 들어갈 수 있다.
+ * 관리자는 /admin 주소로 직접 들어간다.
+ */
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -37,7 +41,6 @@ export default function AppHeader() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
-  const [admin, setAdmin] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function logout() {
@@ -65,14 +68,7 @@ export default function AppHeader() {
       .catch(() => setUser(null));
   }, [pathname]);
 
-  // 관리자 세션일 때만 관리자 메뉴를 노출한다. 일반 방문자·회원에게는 절대 보이지 않는다.
-  useEffect(() => {
-    apiFetch<{ admin: boolean }>("/api/admin/login")
-      .then((data) => setAdmin(data.admin === true))
-      .catch(() => setAdmin(false));
-  }, [pathname]);
-
-  const menuItems = admin ? [...MAIN_NAV, ...MENU_EXTRA, ADMIN_ENTRY] : [...MAIN_NAV, ...MENU_EXTRA];
+  const menuItems = [...MAIN_NAV, ...MENU_EXTRA];
 
   return (
     <>

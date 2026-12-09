@@ -191,7 +191,7 @@ export default function PhotosPanel({ projectId, bundle, busy, setBusy, onBundle
     <div className="stack" data-testid="photos-panel">
       <div className="row between">
         <h2 style={{ margin: 0 }}>사진 작업실</h2>
-        <span className="small muted">{photos.length}/2장</span>
+        <span className="small muted">{photos.length}/4장</span>
       </div>
 
       <div className="thumb-grid">

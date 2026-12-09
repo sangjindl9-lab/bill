@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { localEdit, sanitize } from "./chatEdit";
-import { validateBlockData } from "@/lib/domain/blocks";
+import { defaultStyle, validateBlockData } from "@/lib/domain/blocks";
 import type { AnyBlock, BlockStyle, BlockType, PaletteOverride } from "@/lib/domain/types";
-import type { Template } from "@/lib/domain/templates";
+import { TEMPLATES, getTemplate, type Template } from "@/lib/domain/templates";
 
 /**
  * 통합 AI 명령 — 한 번의 자연어 지시를 4가지 변경(문구·색상·스타일·배치)으로 나눠 적용한다.
@@ -817,6 +817,83 @@ export function localCommandPlan(instruction: string, blocks: AnyBlock[]): Comma
 
 function relativeBlockId(blocks: AnyBlock[], type: BlockType): string {
   return blocks.find((block) => block.type === type)?.id ?? "";
+}
+
+/* ───────────────────────── 템플릿(디자인) 전체 교체 ───────────────────────── */
+
+export type TemplateId = "living" | "fashion" | "digital";
+
+export interface TemplateSuggestion {
+  id: TemplateId;
+  name: string;
+  description: string;
+}
+
+/** "다른 템플릿으로 바꿔줘" 처럼 페이지 전체 디자인을 갈아엎으라는 명령인지 */
+export function hasTemplateIntent(instruction: string): boolean {
+  const text = squash(instruction);
+  if (/(템플릿|디자인|스킨|레이아웃)/.test(text) && /(바꿔|바꾸|변경|교체|다른|새로|적용|해줘|해달)/.test(text)) return true;
+  return /(전체|페이지)\S*(분위기|스타일)\S*(바꿔|변경|교체)/.test(text);
+}
+
+/** 명령에서 템플릿을 고른다. 무엇을 원하는지 모르면 null (후보를 제안한다). */
+export function matchTemplateId(instruction: string): TemplateId | null {
+  const text = squash(instruction);
+  if (/(패션|가방|의류|잡화|럭셔리|감성|매거진|고급|브랜드)/.test(text)) return "fashion";
+  if (/(디지털|테크|전자|기기|it|스펙)/.test(text)) return "digital";
+  if (/(생활|리빙|주방|욕실|홈|차분|심플|깔끔|미니멀|아이보리)/.test(text)) return "living";
+  return null;
+}
+
+export function templateSuggestions(): TemplateSuggestion[] {
+  return TEMPLATES.map((template) => ({ id: template.id as TemplateId, name: template.name, description: template.description }));
+}
+
+/**
+ * 템플릿 프리셋으로 페이지 전체를 갈아 끼운다.
+ * 색감·여백·서체 위계(style)와 섹션 순서(blockOrder)를 한 번에 바꾸고, 되돌리기 스냅샷은 호출부가 저장한다.
+ */
+export function applyTemplateSwitch(context: ApplyContext, templateId: TemplateId): AppliedCommand & { templateId: TemplateId } {
+  const template = getTemplate(templateId);
+  const changes: CommandChange[] = [];
+  const current = [...context.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+  const banners = current.filter((block) => block.type === "banner");
+  const content = current.filter((block) => block.type !== "banner");
+
+  const beforeOrder = content.map((block) => block.type).join(">");
+  const ordered: AnyBlock[] = [];
+  for (const type of template.blockOrder) {
+    for (const block of content.filter((item) => item.type === type)) ordered.push(block);
+  }
+  for (const block of content) if (!ordered.includes(block)) ordered.push(block);
+  const afterOrder = ordered.map((block) => block.type).join(">");
+
+  const blocks = [...ordered, ...banners].map((block, index) => {
+    if (block.type === "banner") return block;
+    return { ...block, orderIndex: index, style: defaultStyle(template, index) };
+  });
+
+  if (beforeOrder !== afterOrder) {
+    changes.push({ kind: "layout", blockId: null, label: "섹션 순서", detail: `${template.name} 구성으로 다시 배열했습니다.` });
+  }
+  changes.push({
+    kind: "theme",
+    blockId: null,
+    label: "디자인 템플릿",
+    detail: `${template.name} · 배경 ${template.palette.background} · 포인트 ${template.palette.accent} · 여백·서체 위계 교체`,
+  });
+  for (const block of blocks) {
+    if (block.type === "banner") continue;
+    changes.push({ kind: "style", blockId: block.id, label: blockLabelOf(block), detail: `${template.name} 스타일 적용` });
+  }
+
+  return {
+    blocks,
+    palette: { ...template.palette, mood: `${template.name} 템플릿` },
+    changes,
+    skipped: [],
+    templateId,
+  };
 }
 
 /* ───────────────────────────── 요약 문구 ───────────────────────────── */

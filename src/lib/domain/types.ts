@@ -94,7 +94,8 @@ export type PhotoWarningCode =
   | "blurry"
   | "similar"
   | "label_unreadable"
-  | "no_angle_guidance";
+  | "no_angle_guidance"
+  | "duplicate_cut";
 
 export interface PhotoWarning {
   code: PhotoWarningCode;
@@ -118,14 +119,17 @@ export interface Photo {
   provider?: string | null;
   /** AI 컷의 원본 상품 사진 */
   sourcePhotoId?: string | null;
-  /** AI 컷 종류: hero(착용·사용) | usage(상황 연출) | detail(디테일) */
+  /** AI 컷 종류: hero(착용·사용) | usage(상황 연출) | detail(디테일) | extra(추가 연출) */
   aiCutKind?: string | null;
+  /** 사진 지문(퍼셉추얼 해시) — 중복 판정용 */
+  phash?: string | null;
 }
 
 export const AI_CUT_LABEL: Record<string, string> = {
   hero: "AI 착용·사용컷",
   usage: "AI 상황 연출컷",
   detail: "AI 디테일컷",
+  extra: "AI 추가 연출컷",
   gif: "움직이는 GIF",
   thumbnail: "대표 썸네일",
 };

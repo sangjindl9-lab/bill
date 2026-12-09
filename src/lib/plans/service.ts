@@ -23,6 +23,8 @@ export interface PlanOverview {
   usage: {
     month: string;
     projects: number;
+    /** 프로젝트에 포함된 기본 컷을 넘겨 다시 만든 이미지 크레딧 */
+    extraCredits: number;
     limit: number;
     remaining: number;
     percent: number;
@@ -33,6 +35,22 @@ export interface PlanOverview {
     bonus: number;
   };
   billing: { enabled: boolean; message: string; overagePolicy: string };
+}
+
+/**
+ * 프로젝트 1건에 포함된 기본 컷 4장을 넘겨 다시 만든 이미지의 크레딧.
+ * 컷을 다시 만들거나 GIF·썸네일을 새로 만들 때 1장당 1크레딧을 여기에 더한다.
+ * (프로젝트 생성 건수와 별개로 세야 고객이 "한 장 더 만들었다"를 정확히 본다)
+ */
+export function extraCreditsUsed(repos: Repositories, ownerKey: string): number {
+  return Number(repos.settings.get(`credit-extra:${ownerKey}`) ?? 0) || 0;
+}
+
+export function spendExtraCredit(repos: Repositories, ownerKey: string, amount = 1): number {
+  if (amount <= 0) return extraCreditsUsed(repos, ownerKey);
+  const next = extraCreditsUsed(repos, ownerKey) + amount;
+  repos.settings.set(`credit-extra:${ownerKey}`, String(next));
+  return next;
 }
 
 export function planOverview(repos: Repositories, ownerKey: string, now = new Date()): PlanOverview {
@@ -54,7 +72,8 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
     .filter((job) => job.createdAt >= start)
     .reduce((sum, job) => sum + repos.batch.listRows(job.id).filter((row) => row.status === "succeeded").length, 0);
 
-  const used = projects;
+  const extra = extraCreditsUsed(repos, ownerKey);
+  const used = projects + extra;
   const limit = Math.max(1, plan.monthlyProjects);
   const bonus = Number(repos.settings.get(`credit-bonus:${ownerKey}`) ?? 0) || 0;
   return {
@@ -65,6 +84,7 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
     usage: {
       month,
       projects: used,
+      extraCredits: extra,
       limit: plan.monthlyProjects,
       remaining: Math.max(0, plan.monthlyProjects - used + bonus),
       percent: Math.min(100, Math.round((used / limit) * 100)),

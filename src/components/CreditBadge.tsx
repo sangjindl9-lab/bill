@@ -8,18 +8,32 @@ interface PlanSummary {
   usage: { remaining: number; limit: number; projects: number; month: string };
 }
 
+interface AuthSummary {
+  user: { id: string; name: string } | null;
+}
+
 /**
  * 헤더에 항상 보이는 크레딧 배지.
- * 남은 크레딧(이번 달 포함 건수 − 사용 건수)과 충전 링크만 보여 주고, 실패해도 화면을 막지 않는다.
+ *
+ * 로그인한 회원에게만 "크레딧 N건"을 보여 준다. 로그인하지 않은 방문자에게는
+ * 무료 체험분(1건)이 남아 있다는 사실만 "무료 1건 남음"으로 알려 준다 —
+ * 게스트 체험분을 회원 계정의 크레딧처럼 보여 주면 오해를 준다.
  */
 export default function CreditBadge() {
   const [data, setData] = useState<PlanSummary | null>(null);
+  const [user, setUser] = useState<AuthSummary["user"] | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setData(await apiFetch<PlanSummary>("/api/plans"));
+      const auth = await apiFetch<AuthSummary>("/api/auth/me");
+      setUser(auth.user ?? null);
+      if (auth.user) setData(await apiFetch<PlanSummary>("/api/plans"));
+      else setData(null);
     } catch {
       // 배지는 보조 정보 — 실패해도 다른 기능은 그대로 쓴다.
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
@@ -29,28 +43,49 @@ export default function CreditBadge() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const remaining = data?.usage.remaining;
-  const limit = data?.usage.limit;
+  if (user) {
+    const remaining = data?.usage.remaining;
+    const limit = data?.usage.limit;
+    return (
+      <a
+        className="credit-badge"
+        href="/plans"
+        data-testid="credit-badge"
+        data-guest="false"
+        title={
+          data
+            ? `${data.currentPlan.name} 플랜 · 이번 달 ${limit}건 중 ${data.usage.projects}건 사용, ${remaining}건 남음`
+            : "남은 크레딧과 요금제 보기"
+        }
+      >
+        <span className="credit-coin" aria-hidden="true">
+          🪙
+        </span>
+        <span className="credit-badge-label">
+          <span className="credit-prefix">남은 </span>크레딧
+        </span>
+        <strong data-testid="credit-remaining">{remaining === undefined ? "–" : `${remaining}건`}</strong>
+        <span className="credit-recharge">충전</span>
+      </a>
+    );
+  }
 
   return (
     <a
       className="credit-badge"
       href="/plans"
       data-testid="credit-badge"
-      title={
-        data
-          ? `${data.currentPlan.name} 플랜 · 이번 달 ${limit}건 중 ${data.usage.projects}건 사용, ${remaining}건 남음`
-          : "남은 크레딧과 요금제 보기"
-      }
+      data-guest="true"
+      title="로그인 전 체험분입니다. 로그인하면 내 크레딧이 표시됩니다."
     >
       <span className="credit-coin" aria-hidden="true">
-        🪙
+        🎁
       </span>
       <span className="credit-badge-label">
-        <span className="credit-prefix">남은 </span>크레딧
+        <span className="credit-prefix">무료 </span>체험
       </span>
-      <strong data-testid="credit-remaining">{remaining === undefined ? "–" : `${remaining}건`}</strong>
-      <span className="credit-recharge">충전</span>
+      <strong data-testid="credit-remaining">{loaded ? "1건 남음" : "–"}</strong>
+      <span className="credit-recharge">로그인</span>
     </a>
   );
 }

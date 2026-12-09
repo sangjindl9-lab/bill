@@ -15,7 +15,8 @@ import {
   type ProjectSnapshot,
   type ProjectStatus,
 } from "@/lib/domain/types";
-import { analyzeImage, hammingDistance, photoWarnings, suggestRole } from "@/lib/photos/analyze";
+import { analyzeImage, photoWarnings, suggestRole } from "@/lib/photos/analyze";
+import { encodePhash, isNearDuplicate, perceptualHash } from "@/lib/photos/similarity";
 import type { Repositories } from "@/lib/repositories";
 import { computeReview } from "@/lib/review";
 import { HttpError, badRequest, conflict, notFound, unprocessable } from "@/lib/security/errors";
@@ -30,7 +31,7 @@ export interface CreateProjectInput {
   files: { name: string; buffer: Buffer }[];
 }
 
-export const MAX_PHOTOS = 2;
+export const MAX_PHOTOS = 4;
 
 /** 사진 업로드 → 프로젝트 생성 (업로드만으로 유료 호출은 하지 않는다) */
 export async function createProject(
@@ -51,7 +52,7 @@ export async function createProject(
       throw new HttpError(413, `사진 한 장은 ${Math.round(config.maxUploadBytes / 1024 / 1024)}MB 이하만 올릴 수 있습니다.`);
     }
     try {
-      analyses.push({ file, analysis: await analyzeImage(file.buffer) });
+      analyses.push({ file, analysis: await analyzeImage(file.buffer), phash: encodePhash(await perceptualHash(file.buffer)) });
     } catch (error) {
       throw badRequest(error instanceof Error ? error.message : "사진을 읽지 못했습니다.");
     }
@@ -71,17 +72,12 @@ export async function createProject(
   });
 
   for (let index = 0; index < analyses.length; index++) {
-    const { file, analysis } = analyses[index];
+    const { file, analysis, phash } = analyses[index];
     const photoId = randomUUID();
     const key = storageKeys.original(projectId, photoId, analysis.ext);
     await storage.put(key, file.buffer);
 
-    const similar =
-      index > 0
-        ? analyses
-            .slice(0, index)
-            .find((other) => hammingDistance(other.analysis.averageHash, analysis.averageHash) <= 6)
-        : undefined;
+    const similar = index > 0 ? analyses.slice(0, index).find((other) => isNearDuplicate(other.phash, phash)) : undefined;
 
     const role = suggestRole(index);
     const warnings = photoWarnings({
@@ -105,6 +101,7 @@ export async function createProject(
       warnings,
       orderIndex: index,
       createdAt: new Date().toISOString(),
+      phash,
     });
   }
 
@@ -484,8 +481,10 @@ export async function addPhoto(
   }
 
   let analysis;
+  let phash: string;
   try {
     analysis = await analyzeImage(file.buffer);
+    phash = encodePhash(await perceptualHash(file.buffer));
   } catch (error) {
     throw badRequest(error instanceof Error ? error.message : "사진을 읽지 못했습니다.");
   }
@@ -493,10 +492,7 @@ export async function addPhoto(
   const photoId = randomUUID();
   await storage.put(storageKeys.original(project.id, photoId, analysis.ext), file.buffer);
 
-  const similar = existing.find((photo) => {
-    // 기존 사진과의 유사도는 저장된 해시가 없어 이름으로만 안내한다.
-    return photo.originalName === file.name;
-  });
+  const similar = existing.find((photo) => isNearDuplicate(photo.phash, phash));
 
   const role = suggestRole(existing.length);
   const warnings = photoWarnings({
@@ -520,6 +516,7 @@ export async function addPhoto(
     warnings,
     orderIndex: existing.length,
     createdAt: new Date().toISOString(),
+    phash,
   };
   repos.photos.insert(photo);
   return photo;

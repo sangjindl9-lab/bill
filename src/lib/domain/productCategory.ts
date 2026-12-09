@@ -35,6 +35,8 @@ export interface CategorySceneGuide {
   usage: string;
   /** 디테일 클로즈업 대상 */
   detail: string;
+  /** 네 번째 추가 컷 장면 (다른 각도·패키지·구성) */
+  extra: string;
   /** 절대 하면 안 되는 배치 (프롬프트에 그대로 들어간다) */
   forbidden: string;
 }
@@ -57,7 +59,7 @@ export interface CategoryProfile {
   /** 카피 생성에 넣는 한국어 지침 */
   copyGuidance: string;
   /** AI 컷 사진 이름·갤러리 캡션 */
-  cutLabels: { hero: string; usage: string; detail: string };
+  cutLabels: { hero: string; usage: string; detail: string; extra: string };
 }
 
 const FASHION_PERSON =
@@ -80,11 +82,13 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "worn or carried naturally by the model while walking a quiet city street or standing by a bright cafe window, waist-up composition, soft natural daylight",
       usage: "worn or carried in a different everyday setting and pose — seated at a cafe or walking outdoors — clearly showing how it hangs, fits and moves with the body",
       detail: "fabric weave, stitching, edge paint, hardware and label placement of the exact product",
+      extra:
+        "the product styled flat on a soft neutral fabric surface from directly above, a few everyday accessories beside it for scale, soft window light — a styling flat-lay, no model, different from every previous shot",
       forbidden: "Do not lay the product flat on a table as the main shot and do not let the product cover the model's face.",
     },
     copyGuidance:
       "착용 장면과 코디, 소재감·수납·마감 중심으로 쓴다. 사용법은 착용·보관·관리 순서로 쓴다.",
-    cutLabels: { hero: "메인 착용컷", usage: "코디 연출컷", detail: "소재·디테일컷" },
+    cutLabels: { hero: "메인 착용컷", usage: "코디 연출컷", detail: "소재·디테일컷", extra: "스타일링 플랫레이컷" },
   },
 
   automotive: {
@@ -103,12 +107,14 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "the exact product fitted on the wheel of a modern sedan inside a clean service garage — three-quarter view of the wheel arch so the product is clearly visible mounted on the vehicle, polished concrete floor, soft overhead shop lighting, no showroom props",
       usage: "a second view of the same product fitted to the vehicle, the car parked outdoors in soft daylight with its wheel turned slightly toward the camera, different angle from the first photo",
       detail: "tread blocks, shoulder pattern, sidewall lettering, bead edge and rubber texture of the exact product",
+      extra:
+        "a low-angle shot from close to the garage floor of the exact product fitted on the vehicle, the car body and wheel arch framing it, tread shoulder in sharp focus — a completely different camera height from the other shots",
       forbidden:
         "Never place the product on a table, kitchen counter, dining table, sofa or in a domestic living room. Never show a person standing and holding the product with both hands. The product must not float or be stacked casually indoors — it is shown mounted on the vehicle, the way it is really used.",
     },
     copyGuidance:
       "사용 장면은 차량 장착·주행·계절 교체·정비 현장이다. 사람이 제품을 들어 보이거나 실내(주방·거실)에 놓인 장면은 쓰지 않는다. 사용법은 장착 절차(차량 세우기 → 휠 분리 → 장착 → 공기압 확인 → 위치 교환·보관) 중심으로 쓴다.",
-    cutLabels: { hero: "차량 장착컷", usage: "주행·정비 연출컷", detail: "트레드 디테일컷" },
+    cutLabels: { hero: "차량 장착컷", usage: "주행·정비 연출컷", detail: "트레드 디테일컷", extra: "로우앵글 장착컷" },
   },
 
   electronics: {
@@ -127,12 +133,14 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "installed and working in its real place of use — a tidy modern desk, a living-room media shelf or a kitchen counter — screen or indicator lit, cables neatly arranged, natural indoor light, a few everyday objects for scale but the product clearly the subject",
       usage: "in a different real room of a Korean home, in use — for example on a bedroom nightstand, a home-office desk or a kitchen counter — different angle and setting from the first photo",
       detail: "ports, buttons, seams, coating and finish of the exact product",
+      extra:
+        "the exact product laid out with its retail box, manual and every included accessory beside it on a clean desk, shot from directly above in soft even light — a what-is-in-the-box composition",
       forbidden:
         "Do not photograph the product in an empty studio void, on a dining table surrounded by unrelated props, or held up in the air for display.",
     },
     copyGuidance:
       "설치 공간과 연결·작동 방식, 규격·호환 중심으로 쓴다. 사용법은 설치 → 연결 → 작동 → 보관 순서로 쓴다. 사람이 제품을 들어 보이는 장면은 쓰지 않는다.",
-    cutLabels: { hero: "설치·사용컷", usage: "공간 연출컷", detail: "포트·마감 디테일컷" },
+    cutLabels: { hero: "설치·사용컷", usage: "공간 연출컷", detail: "포트·마감 디테일컷", extra: "구성품·패키지컷" },
   },
 
   health: {
@@ -151,12 +159,14 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "standing upright on a clean bright kitchen table or a bathroom shelf beside a glass of water, soft morning daylight, the package label facing the camera, a light and healthy mood",
       usage: "prepared for daily intake on a tidy kitchen counter — the container open, a tablet or capsule resting on its cap, a glass of water beside it — different angle from the first photo",
       detail: "the tablet or capsule, the label print and the package seal of the exact product",
+      extra:
+        "the exact product photographed flat from directly above together with its outer carton, a single daily dose in a small dish and a glass of water on a pale linen cloth — a clean what-is-included flat-lay",
       forbidden:
         "Do not show a person swallowing or holding the product to the camera, and do not place it among heavy fried food, alcohol or cluttered props.",
     },
     copyGuidance:
       "섭취 시점(아침·식후·운동 후)과 보관법, 확인된 성분·함량만 쓴다. 효능·치료 표현은 쓰지 않는다. 사용법은 섭취 시점·섭취 방법·보관 순서로 쓴다.",
-    cutLabels: { hero: "섭취·준비컷", usage: "일상 연출컷", detail: "제형·패키지 디테일컷" },
+    cutLabels: { hero: "섭취·준비컷", usage: "일상 연출컷", detail: "제형·패키지 디테일컷", extra: "구성·플랫레이컷" },
   },
 
   beauty: {
@@ -175,12 +185,14 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "standing on a clean bathroom vanity beside a sink and a folded towel, a few water droplets on the surface, the dispenser ready to use, soft daylight",
       usage: "on a bathroom shelf or powder-room vanity in its real place, the pump pressed and the product ready to dispense — different angle from the first photo",
       detail: "formula texture, nozzle, cap and container finish of the exact product",
+      extra:
+        "the exact product standing beside its outer box on a clean pale surface, shot from directly above with a small swatch of the formula smeared on the surface nearby — a packaging and texture flat-lay",
       forbidden:
         "Do not show a close-up of a person's face or hands covered in product, and do not place the product on a kitchen table with food.",
     },
     copyGuidance:
       "사용 순서와 제형·사용감, 사용 공간 중심으로 쓴다. 효능·치료 표현은 쓰지 않는다. 사용법은 세안·도포·흡수 순서로 쓴다.",
-    cutLabels: { hero: "사용 장면컷", usage: "공간 연출컷", detail: "제형·용기 디테일컷" },
+    cutLabels: { hero: "사용 장면컷", usage: "공간 연출컷", detail: "제형·용기 디테일컷", extra: "패키지·제형 플랫레이컷" },
   },
 
   home: {
@@ -199,11 +211,13 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "in the room of a real Korean home where it is actually used — a kitchen counter, a dining table, a bathroom shelf or a living-room side table — styled with a few everyday objects, warm natural daylight, the product clearly the subject",
       usage: "in a different room of the home, in its real place of use, different angle from the first photo",
       detail: "material, seam, coating and finish of the exact product",
+      extra:
+        "the exact product photographed from directly above on a clean neutral surface together with the parts or accessories it comes with, soft even daylight — a top-down what-is-included shot",
       forbidden: "Do not place the product on an empty studio backdrop or outdoors in a place where it would never be used.",
     },
     copyGuidance:
       "집 안 어디에 두고 어떻게 쓰는지, 관리법 중심으로 쓴다. 사용법은 준비 → 사용 → 세척·보관 순서로 쓴다.",
-    cutLabels: { hero: "공간 연출컷", usage: "사용 장면컷", detail: "소재·마감 디테일컷" },
+    cutLabels: { hero: "공간 연출컷", usage: "사용 장면컷", detail: "소재·마감 디테일컷", extra: "구성·탑뷰컷" },
   },
 
   other: {
@@ -222,10 +236,12 @@ export const CATEGORY_PROFILES: Record<ProductCategoryId, CategoryProfile> = {
       hero: "in a natural, real-life setting where this kind of product is actually used, with soft daylight and a few objects that give scale, the product clearly the subject",
       usage: "in a different realistic setting, in use, different angle from the first photo",
       detail: "surface texture, seams and finish of the exact product",
+      extra:
+        "the exact product shot from directly above on a clean neutral surface with its packaging and the parts it comes with arranged beside it, soft even light",
       forbidden: "Do not place the product in a setting where it would never be used, and do not have a person hold it up for display.",
     },
     copyGuidance: "상품을 실제로 쓰는 공간과 손동작을 구체적으로 쓴다. 사용법은 준비 → 사용 → 보관 순서로 쓴다.",
-    cutLabels: { hero: "사용 연출컷", usage: "상황 연출컷", detail: "디테일 클로즈업컷" },
+    cutLabels: { hero: "사용 연출컷", usage: "상황 연출컷", detail: "디테일 클로즈업컷", extra: "구성·탑뷰컷" },
   },
 };
 
@@ -485,9 +501,10 @@ export interface CategoryPlan {
   heroScene: string;
   usageScene: string;
   detailScene: string;
+  extraScene: string;
   forbidden: string;
   copyGuidance: string;
-  cutLabels: { hero: string; usage: string; detail: string };
+  cutLabels: { hero: string; usage: string; detail: string; extra: string };
   /** AI 가 준 장면을 그대로 썼는지(검증 통과) — 검증·디버깅용 */
   sceneSource: "ai" | "profile";
 }
@@ -558,6 +575,7 @@ export function buildCategoryPlan(analysis: ProductAnalysis): CategoryPlan {
     // AI 장면은 hero 로만 쓰고, 두 번째 컷은 최소한 프로필 장면을 유지해 같은 그림이 반복되지 않게 한다.
     usageScene: aiUsage && aiUsage !== aiHero ? aiUsage : profile.scene.usage,
     detailScene: aiDetail ?? profile.scene.detail,
+    extraScene: profile.scene.extra,
     forbidden: profile.scene.forbidden,
     copyGuidance: profile.copyGuidance,
     cutLabels: profile.cutLabels,
@@ -565,6 +583,6 @@ export function buildCategoryPlan(analysis: ProductAnalysis): CategoryPlan {
   };
 }
 
-export function cutLabel(kind: "hero" | "usage" | "detail", plan: CategoryPlan): string {
+export function cutLabel(kind: "hero" | "usage" | "detail" | "extra", plan: CategoryPlan): string {
   return plan.cutLabels[kind];
 }

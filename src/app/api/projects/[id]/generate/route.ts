@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const requestSchema = z.object({
-  step: z.enum(["analyze", "copy", "hero", "usage", "detail"]),
+  step: z.enum(["analyze", "copy", "hero", "usage", "detail", "extra"]),
   idempotencyKey: z.string().min(6).max(120).optional(),
 });
 
