@@ -12,6 +12,8 @@ process.env.ADMIN_PW = ADMIN_PW;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // 생성은 회원만 가능하므로, 모든 스펙이 쓰는 로그인 세션과 유료 요금제를 먼저 만든다.
+  globalSetup: "./tests/e2e/global-setup.ts",
   timeout: 180_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
@@ -20,6 +22,7 @@ export default defineConfig({
   reporter: [["list"], ["json", { outputFile: "test-results/e2e-results.json" }]],
   use: {
     baseURL,
+    storageState: "test-results/e2e-auth.json",
     trace: "retain-on-failure",
     launchOptions: executablePath
       ? { executablePath, args: ["--no-sandbox", "--disable-dev-shm-usage"] }
@@ -39,6 +42,8 @@ export default defineConfig({
       NDP_AI_MODE: "disabled",
       NDP_AI_MONTHLY_BUDGET_KRW: "0",
       NDP_WEBHOOK_ALLOW_LOOPBACK: "1",
+      // E2E 는 같은 127.0.0.1 에서 여러 회원을 만들므로 IP 기준 무료 체험 판정은 끈다(기기 판정은 유지).
+      NDP_TRIAL_IP_WINDOW_DAYS: "0",
       ADMIN_ID,
       ADMIN_PW,
     },

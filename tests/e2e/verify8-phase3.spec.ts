@@ -94,7 +94,7 @@ test.describe("3차 — 권한·검수 이력·알림·웹훅·게시", () => {
     }
 
     await page.goto("/plans");
-    await expect(page.getByTestId("usage-summary")).toContainText("프로젝트");
+    await expect(page.getByTestId("usage-summary")).toContainText("사용");
     await expect(page.getByTestId("plans-page")).toContainText("결제 연동 전");
   });
 

@@ -38,7 +38,7 @@ test.describe("홈페이지(랜딩)·작업실·헤더 개편", () => {
     await expect(page.getByTestId("landing-plan-starter")).toContainText("19,900원");
     await expect(page.getByTestId("landing-plan-pro")).toContainText("49,000원");
     await expect(page.getByTestId("landing-plan-agency")).toContainText("129,000원");
-    await expect(page.getByTestId("landing-faq").locator("details")).toHaveCount(8);
+    await expect(page.getByTestId("landing-faq").locator("details")).toHaveCount(9);
 
     // 상세페이지 결과물에는 푸터가 없다는 원칙이 랜딩 FAQ에도 적혀 있다.
     await expect(page.getByTestId("landing-faq")).toContainText("워터마크");

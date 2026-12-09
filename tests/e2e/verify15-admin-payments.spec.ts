@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, request as playwrightRequest, test, type APIRequestContext } from "@playwright/test";
 import { createProjectViaApi, getBundle, syncCookies } from "./helpers";
 
 const ADMIN_ID = process.env.ADMIN_ID ?? "admin";
@@ -152,8 +152,14 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
   });
 
   test("회원 프로젝트가 관리자 최근 목록에 보인다", async ({ page, request }) => {
-    const member = await signupMember(request, "recent");
-    const created = await createProjectViaApi(request, { title: "관리자 목록 확인 상품" });
+    // 무료 체험은 기기당 1건이므로, 새 회원과 프로젝트는 별도 브라우저(컨텍스트)에서 만든다.
+    const isolated = await playwrightRequest.newContext({
+      baseURL: `http://127.0.0.1:${Number(process.env.NDP_E2E_PORT || 3100)}`,
+    });
+    const member = await signupMember(isolated, "recent");
+    const created = await createProjectViaApi(isolated, { title: "관리자 목록 확인 상품" });
+    await getBundle(isolated, created.id);
+    await isolated.dispose();
     await adminLogin(request);
     await syncCookies(page, request);
     await page.goto("/admin");
@@ -162,6 +168,5 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
 
     const adminCookie = await request.storageState();
     expect(adminCookie.cookies.some((cookie) => cookie.name === "ndp_admin")).toBe(true);
-    await getBundle(request, created.id);
   });
 });

@@ -126,6 +126,10 @@ test.describe("검증 17 — 관리자 링크 비노출·관리자 접근 통제
   });
 
   test("모바일 메뉴에서 로그인·회원가입과 이메일·로그아웃이 상태에 맞게 보이고 동작한다", async ({ page, request }) => {
+    // 공통 로그인 세션을 먼저 비우고 비로그인 상태부터 확인한다.
+    await request.post("/api/auth/logout");
+    await page.context().clearCookies();
+    await syncCookies(page, request);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByTestId("menu-toggle")).toBeVisible();
