@@ -4736,3 +4736,20 @@ button.chip:hover {
     font-size: 12.5px;
   }
 }
+
+/* 랜딩 컨테이너: 히어로가 .lp-wrap 과 같은 요소라 세로 여백 규칙이 좌우 여백까지 0으로 덮어쓰던 문제 수정 */
+.lp-wrap {
+  padding-left: clamp(20px, 3vw, 32px);
+  padding-right: clamp(20px, 3vw, 32px);
+}
+
+@media (max-width: 420px) {
+  .lp-hero h1 {
+    font-size: 32px;
+    letter-spacing: -0.045em;
+  }
+
+  .lp-hero-sub {
+    font-size: 15.5px;
+  }
+}
