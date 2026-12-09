@@ -39,13 +39,18 @@ export function GroupedBarChart({
   height = 200,
   format = compactWon,
   ariaLabel,
+  emptyText,
 }: {
   labels: string[];
   series: Series[];
   height?: number;
   format?: (value: number) => string;
   ariaLabel: string;
+  emptyText?: string;
 }) {
+  if (series.every((item) => item.values.every((value) => value === 0))) {
+    return <ChartEmpty height={height} text={emptyText ?? "아직 기록이 없습니다."} label={ariaLabel} />;
+  }
   const width = 720;
   const padding = { top: 16, right: 12, bottom: 28, left: 48 };
   const plotW = width - padding.left - padding.right;
@@ -118,6 +123,7 @@ export function AreaLineChart({
   height = 180,
   format = compactWon,
   ariaLabel,
+  emptyText,
 }: {
   labels: string[];
   values: number[];
@@ -125,7 +131,11 @@ export function AreaLineChart({
   height?: number;
   format?: (value: number) => string;
   ariaLabel: string;
+  emptyText?: string;
 }) {
+  if (values.every((value) => value === 0)) {
+    return <ChartEmpty height={height} text={emptyText ?? "아직 기록이 없습니다."} label={ariaLabel} />;
+  }
   const width = 720;
   const padding = { top: 16, right: 12, bottom: 28, left: 48 };
   const plotW = width - padding.left - padding.right;
@@ -170,6 +180,15 @@ export function AreaLineChart({
         </g>
       ))}
     </svg>
+  );
+}
+
+function ChartEmpty({ height, text, label }: { height: number; text: string; label: string }) {
+  return (
+    <div className="chart-empty" style={{ minHeight: height }} role="img" aria-label={`${label} · ${text}`}>
+      <span className="chart-empty-mark" aria-hidden="true">—</span>
+      <p>{text}</p>
+    </div>
   );
 }
 

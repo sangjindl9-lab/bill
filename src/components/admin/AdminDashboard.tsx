@@ -3,7 +3,7 @@
 import type { DashboardView } from "@/lib/services/adminOpsService";
 import { AreaLineChart, compactWon, GroupedBarChart, ShareBars } from "./charts";
 import { PAYMENT_STATUS_LABEL } from "@/lib/domain/payments";
-import { kindLabel, ms, num, shortDateTime, statusLabel, won } from "./format";
+import { kindLabel, ms, num, providerLabel, shortDateTime, statusLabel, won } from "./format";
 
 interface Stats {
   users: number;
@@ -100,6 +100,7 @@ export default function AdminDashboard({
             labels={labels}
             series={revenueSeries}
             ariaLabel="최근 14일 매출과 환불 추이 막대 차트"
+            emptyText="아직 결제 기록이 없습니다. PG 연동 후 결제가 발생하면 여기에 표시됩니다."
           />
           <div className="chart-legend">
             <span><i style={{ background: "var(--primary)" }} /> 매출</span>
@@ -124,6 +125,7 @@ export default function AdminDashboard({
             values={aiCosts}
             ariaLabel="최근 14일 AI 호출 원가 추이 선 차트"
             color="#b9832f"
+            emptyText="최근 14일 동안 AI 호출이 없었습니다."
           />
           <div className="chart-legend">
             <span><i style={{ background: "#b9832f" }} /> 추정 원가(원)</span>
@@ -138,7 +140,7 @@ export default function AdminDashboard({
           <p className="muted small" style={{ margin: 0 }}>이번 달 호출 건수 기준입니다. 실패율과 평균 응답 시간을 함께 봅니다.</p>
           <ShareBars
             rows={dashboard.breakdown.map((row) => ({
-              label: `${row.provider}${row.model ? ` · ${row.model}` : ""}`,
+              label: `${providerLabel(row.provider)}${row.model ? ` · ${row.model}` : ""}`,
               sub: `${num(row.runs)}건 · 실패 ${num(row.failed)} · 평균 ${ms(row.avgMs)}`,
               value: row.chargedKrw,
               percent: callTotal > 0 ? Math.round((row.runs / callTotal) * 100) : 0,
@@ -159,7 +161,10 @@ export default function AdminDashboard({
                   {kindLabel(error.kind)} · {error.provider}
                   {error.model ? ` · ${error.model}` : ""}
                 </span>
-                <em className="small muted">{error.error ?? "원인 미기록"}</em>
+                <em className="small muted" title={error.error ?? undefined}>
+                  {(error.error ?? "원인 미기록").slice(0, 110)}
+                  {(error.error ?? "").length > 110 ? "…" : ""}
+                </em>
               </div>
             ))}
             {dashboard.recentErrors.length === 0 && <p className="muted small">최근 실패한 AI 호출이 없습니다.</p>}

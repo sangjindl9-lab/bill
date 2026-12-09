@@ -5,7 +5,7 @@ import { ApiError, apiFetch } from "@/lib/client/api";
 import type { AiOpsLimits, ProviderTestResult } from "@/lib/domain/adminOps";
 import type { ApiUsageView } from "@/lib/services/adminOpsService";
 import { compactWon, GroupedBarChart, ShareBars } from "./charts";
-import { kindLabel, ms, num, shortDateTime, statusLabel, won } from "./format";
+import { kindLabel, ms, num, providerLabel, shortDateTime, statusLabel, won } from "./format";
 
 interface Keys {
   openai: { masked: string; source: "env" | "db" | "none" };
@@ -163,6 +163,7 @@ export default function AdminApiUsage({ onChanged }: { onChanged: () => void }) 
             series={[{ label: "원가", values: usage.daily.map((point) => point.costKrw), color: "var(--primary)" }]}
             ariaLabel="최근 14일 AI 호출 원가"
             format={compactWon}
+            emptyText="최근 14일 동안 AI 호출이 없었습니다."
           />
           <p className="muted small" style={{ margin: 0 }}>
             호출 {num(usage.daily.reduce((sum, point) => sum + point.calls, 0))}건 · 실패{" "}
@@ -174,7 +175,7 @@ export default function AdminApiUsage({ onChanged }: { onChanged: () => void }) 
           <h2 style={{ margin: 0 }}>공급자·모델별 비중</h2>
           <ShareBars
             rows={usage.breakdown.map((row) => ({
-              label: `${row.provider}${row.model ? ` · ${row.model}` : ""}`,
+              label: `${providerLabel(row.provider)}${row.model ? ` · ${row.model}` : ""}`,
               sub: `${num(row.runs)}건 · 성공률 ${row.successRate}% · ${ms(row.avgMs)}`,
               value: row.chargedKrw,
               percent: callTotal > 0 ? Math.round((row.runs / callTotal) * 100) : 0,

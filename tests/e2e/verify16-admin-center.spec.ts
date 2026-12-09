@@ -40,8 +40,9 @@ test.describe("관리자 센터 · 매출·API·운영 설정", () => {
     await expect(panel).toContainText("오늘 매출");
     await expect(panel).toContainText("월 예산 소진율");
     await expect(panel).toContainText("이번 달 AI 비용");
-    await expect(page.getByTestId("admin-chart-revenue").locator("svg")).toBeVisible();
-    await expect(page.getByTestId("admin-chart-ai").locator("svg")).toBeVisible();
+    // 매출·호출 기록이 없으면 빈 상태 안내, 있으면 SVG 차트가 보인다.
+    await expect(page.getByTestId("admin-chart-revenue").locator("svg, .chart-empty").first()).toBeVisible();
+    await expect(page.getByTestId("admin-chart-ai").locator("svg, .chart-empty").first()).toBeVisible();
     await expect(page.getByTestId("admin-provider-share")).toBeVisible();
     await expect(page.getByTestId("admin-recent-projects")).toBeVisible();
   });

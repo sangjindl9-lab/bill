@@ -55,3 +55,15 @@ export function kindLabel(kind: string): string {
   };
   return map[kind] ?? kind;
 }
+
+export function providerLabel(provider: string): string {
+  const map: Record<string, string> = {
+    local: "로컬",
+    "local:template": "로컬 템플릿",
+    "local_dictionary": "로컬 번역",
+    openai: "OpenAI",
+    gemini: "Gemini",
+    anthropic: "Anthropic",
+  };
+  return map[provider] ?? provider;
+}
