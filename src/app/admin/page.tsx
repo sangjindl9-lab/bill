@@ -192,8 +192,11 @@ export default function AdminPage() {
         <div className="admin-topbar-inner">
           <a className="admin-topbar-brand" href="/admin">
             <span className="brand-mark" aria-hidden="true">누</span>
-            <span>
+            <span className="admin-brand-full">
               누구나 상세 페이지 <b>· Admin</b>
+            </span>
+            <span className="admin-brand-short">
+              <b>Admin</b>
             </span>
           </a>
           <div className="admin-topbar-actions">

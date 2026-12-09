@@ -5365,6 +5365,10 @@ button.chip:hover {
   font-weight: 800;
 }
 
+.admin-brand-short {
+  display: none;
+}
+
 .admin-topbar-actions {
   display: flex;
   align-items: center;
@@ -5402,11 +5406,36 @@ button.chip:hover {
 
 @media (max-width: 640px) {
   .admin-topbar-inner {
-    padding: 8px 12px;
+    padding: 8px 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
   }
 
   .admin-topbar-brand {
     font-size: 14px;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  .admin-brand-full {
+    display: none;
+  }
+
+  .admin-brand-short {
+    display: inline;
+    font-size: 13.5px;
+  }
+
+  .admin-topbar-actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .admin-topbar-actions .btn {
+    min-height: 32px;
+    padding: 0 9px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .admin-hide-sm {
