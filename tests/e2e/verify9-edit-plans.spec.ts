@@ -68,7 +68,8 @@ test.describe("상세페이지 마무리·텍스트 수정·요금제", () => {
     await runDraftViaApi(request, created.id, created.photoIds, `draft-mobile-${created.id}`);
     await syncCookies(page, request);
     await openEditor(page, created.id);
-    await expect(page.getByTestId("edit-text-shortcut")).toBeVisible();
+    // 모바일에서는 하단 스위처가 편집 동선을 대신한다.
+    await expect(page.getByTestId("mobile-tab-blocks")).toBeVisible();
     let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 

@@ -4,6 +4,7 @@ import {
   createApprovedProjectViaApi,
   createProjectViaApi,
   openEditor,
+  openPanel,
   runDraftViaApi,
   startWebhookReceiver,
   syncCookies,
@@ -30,7 +31,7 @@ test.describe("3차 — 권한·검수 이력·알림·웹훅·게시", () => {
     await page.getByTestId("switch-reviewer").click();
     await expect(page.getByTestId("current-role")).toContainText("검수자", { timeout: 30_000 });
     await page.goto(`/projects/${created.id}`);
-    await page.getByTestId("tab-review").click();
+    await openPanel(page, "review");
     await page.getByTestId("review-comment-input").fill("상품명 표기를 고쳐 주세요.");
     await page.getByTestId("review-comment-save").click();
     await expect(page.getByTestId("review-comments")).toContainText("상품명 표기를", { timeout: 30_000 });
@@ -72,7 +73,7 @@ test.describe("3차 — 권한·검수 이력·알림·웹훅·게시", () => {
 
       await syncCookies(page, request);
       await openEditor(page, id);
-      await page.getByTestId("tab-publish").click();
+      await openPanel(page, "publish");
       await expect(page.getByTestId("publish-checklist")).toContainText("검수 승인");
       await page.getByTestId("publish-button").click();
       await expect(page.getByTestId("publish-history")).toContainText("v1", { timeout: 60_000 });

@@ -9,6 +9,7 @@ import {
   downloadFromButton,
   getBundle,
   openEditor,
+  openMobilePanel,
   runDraftViaApi,
   syncCookies,
 } from "./helpers";
@@ -23,7 +24,7 @@ test.describe("검증 6 — 모바일(390px)", () => {
     await syncCookies(page, request);
     await openEditor(page, id);
 
-    await page.getByTestId("mobile-tab-photos").click();
+    await openMobilePanel(page, "photos");
     await page.setInputFiles("[data-testid=add-photo-input]", DETAIL);
     await expect(page.getByTestId("toast")).toContainText("사진을 추가했습니다", { timeout: 30_000 });
 
@@ -37,7 +38,7 @@ test.describe("검증 6 — 모바일(390px)", () => {
     await page.getByTestId("run-draft").click();
     await expect(page.getByTestId("toast")).toContainText("초안을 만들었습니다", { timeout: 60_000 });
 
-    await page.getByTestId("mobile-tab-review").click();
+    await openMobilePanel(page, "review");
     await expect(page.getByTestId("issue-missing_required_fact").first()).toBeVisible();
     await expect(page.getByTestId("review-approve-button")).toBeDisabled();
 

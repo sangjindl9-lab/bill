@@ -21,10 +21,16 @@ export async function GET(request: NextRequest) {
     const ownerKey = readOwner(request);
     if (!ownerKey) return ok({ projects: [] });
     const store = repos();
-    const projects = store.projects.listByOwner(ownerKey).map((project) => ({
-      ...project,
-      photoCount: store.photos.list(project.id).length,
-    }));
+    const projects = store.projects.listByOwner(ownerKey).map((project) => {
+      const photos = store.photos.list(project.id);
+      // 작업실 카드 썸네일: 대표컷 → 첫 사진 순. 없으면 null (화면에서 자리 표시)
+      const cover = photos.find((photo) => photo.role === "hero") ?? photos[0] ?? null;
+      return {
+        ...project,
+        photoCount: photos.length,
+        coverUrl: cover ? `/api/projects/${project.id}/files/photos/${cover.id}` : null,
+      };
+    });
     return ok({ projects });
   } catch (error) {
     return fail(error);

@@ -87,6 +87,28 @@ export async function syncCookies(page: Page, request: APIRequestContext): Promi
   if (state.cookies.length > 0) await page.context().addCookies(state.cookies);
 }
 
+/** 에디터의 패널 탭을 연다. 부가 기능은 "더보기" 메뉴를 먼저 연다. */
+export async function openPanel(page: Page, tab: string) {
+  const primary = ["chat", "blocks", "photos", "export"];
+  if (!primary.includes(tab)) {
+    await page.getByTestId("tab-more").click();
+    await expect(page.getByTestId(`tab-${tab}`)).toBeVisible({ timeout: 10_000 });
+  }
+  await page.getByTestId(`tab-${tab}`).click();
+}
+
+/** 모바일 하단 스위처로 화면을 전환한다. 주 동선이 아닌 패널은 "더보기" 시트를 연다. */
+export async function openMobilePanel(page: Page, tab: string) {
+  const primary = ["chat", "blocks", "export"];
+  if (primary.includes(tab)) {
+    await page.getByTestId(`mobile-tab-${tab}`).click();
+    return;
+  }
+  await page.getByTestId("mobile-tab-more").click();
+  await expect(page.getByTestId(`mobile-more-${tab}`)).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId(`mobile-more-${tab}`).click();
+}
+
 export async function openEditor(page: Page, projectId: string) {
   await page.goto(`/projects/${projectId}`);
   await expect(page.getByTestId("preview-frame")).toBeVisible({ timeout: 30_000 });

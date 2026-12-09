@@ -4,6 +4,7 @@ import {
   createProjectViaApi,
   getBundle,
   openEditor,
+  openPanel,
   runDraftViaApi,
   selectBlock,
   syncCookies,
@@ -24,7 +25,7 @@ test("검증 2 — 승인값 500→450 변경 시 연관 블록만 재검수, �
   const pastOutputId = ((await past.json()) as { output: { id: string } }).output.id;
 
   await openEditor(page, id);
-  await page.getByTestId("tab-facts").click();
+  await openPanel(page, "facts");
   await page.getByTestId("fact-input-spec").fill("450");
   await page.getByTestId("approve-fact-spec").click();
   await expect(page.getByTestId("toast")).toContainText("재검수", { timeout: 30_000 });

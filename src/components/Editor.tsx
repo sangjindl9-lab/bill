@@ -24,17 +24,29 @@ import ChatPanel from "./ChatPanel";
 
 type Tab = "generate" | "photos" | "facts" | "blocks" | "chat" | "review" | "locale" | "publish" | "export";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "generate", label: "AI 생성" },
-  { id: "photos", label: "사진" },
+/** 평소 화면에 보이는 4개 핵심 동선 */
+const PRIMARY_TABS: { id: Tab; label: string }[] = [
+  { id: "chat", label: "✨ AI 명령" },
+  { id: "blocks", label: "✏️ 직접 편집" },
+  { id: "photos", label: "🖼️ 사진·색감" },
+  { id: "export", label: "📤 내보내기" },
+];
+
+/** 더보기 안에 접어 두는 부가 기능 */
+const SECONDARY_TABS: { id: Tab; label: string }[] = [
+  { id: "generate", label: "AI 생성 다시" },
   { id: "facts", label: "사실 카드" },
-  { id: "blocks", label: "블록 편집" },
-  { id: "chat", label: "AI 명령" },
   { id: "review", label: "검수" },
   { id: "locale", label: "다국어" },
   { id: "publish", label: "게시" },
-  { id: "export", label: "내보내기" },
 ];
+
+const TAB_LABEL = Object.fromEntries(
+  [...PRIMARY_TABS, ...SECONDARY_TABS].map((item) => [item.id, item.label]),
+) as Record<Tab, string>;
+
+/** 모바일 하단 화면 전환 — 한 번에 한 화면만 보여 준다. */
+type MobileView = "preview" | "list" | "panel";
 
 const STATUS_CLASS: Record<string, string> = {
   draft: "chip chip-draft",
@@ -70,6 +82,9 @@ export default function Editor({ projectId }: { projectId: string }) {
   const [bundle, setBundle] = useState<ProjectBundle | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("generate");
+  const [mobileView, setMobileView] = useState<MobileView>("preview");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [autoGenerate, setAutoGenerate] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [blockDraft, setBlockDraft] = useState<Record<string, unknown> | null>(null);
@@ -102,6 +117,31 @@ export default function Editor({ projectId }: { projectId: string }) {
     setTimeout(() => setToast(null), error ? 6000 : 3200);
   }, []);
 
+  /** 모바일: 화면(미리보기·블록 목록·편집 패널)을 통째로 전환하고 바로 눈앞에 오게 한다. */
+  const switchView = useCallback((view: MobileView) => {
+    setMobileView(view);
+    setMobileMoreOpen(false);
+    setMoreOpen(false);
+    if (typeof window !== "undefined") {
+      requestAnimationFrame(() => {
+        document.querySelector(".editor-grid")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
+    }
+  }, []);
+
+  /** 하단 스위처에서 패널 탭을 고른다 (모바일·데스크톱 공용) */
+  const openPanelTab = useCallback(
+    (next: Tab) => {
+      if ((next === "blocks" || next === "chat") && !selectedBlockId && bundle?.blocks[0]) {
+        setSelectedBlockId(bundle.blocks[0].id);
+      }
+      setTab(next);
+      setMoreOpen(false);
+      switchView("panel");
+    },
+    [bundle, selectedBlockId, switchView],
+  );
+
   const applyBundle = useCallback((next: ProjectBundle) => {
     setBundle(next);
     setPreviewKey((key) => key + 1);
@@ -127,6 +167,9 @@ export default function Editor({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("auto") === "1") {
       setAutoGenerate(true);
+      // 업로드 직후에는 생성 진행 상황이 바로 보이게 한다.
+      setTab("generate");
+      setMobileView("panel");
     }
   }, []);
 
@@ -199,6 +242,8 @@ export default function Editor({ projectId }: { projectId: string }) {
       if (data.type !== "select-block" || !data.blockId) return;
       setSelectedBlockId(data.blockId);
       setTab("blocks");
+      setMobileView("panel");
+      setMobileMoreOpen(false);
       setFocusRequest({ field: data.field ?? null, blockId: data.blockId, at: Date.now() });
     };
     window.addEventListener("message", onMessage);
@@ -239,6 +284,7 @@ export default function Editor({ projectId }: { projectId: string }) {
     if (!bundle) return;
     if (!selectedBlockId) setSelectedBlockId(bundle.blocks[0]?.id ?? null);
     setTab("blocks");
+    switchView("panel");
     setFocusRequest({ field: null, blockId: selectedBlockId ?? bundle.blocks[0]?.id ?? "", at: Date.now() });
   }
 
@@ -377,6 +423,7 @@ export default function Editor({ projectId }: { projectId: string }) {
       applyBundle(created.bundle);
       setSelectedBlockId(created.block.id);
       setTab("blocks");
+      setMobileView("panel");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "블록을 추가하지 못했습니다.", true);
     }
@@ -530,7 +577,7 @@ export default function Editor({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div>
+    <div data-testid="editor">
       {loadError && <div className="notice notice-danger">{loadError}</div>}
       {!bundle && !loadError && <p className="muted">불러오는 중…</p>}
 
@@ -563,14 +610,14 @@ export default function Editor({ projectId }: { projectId: string }) {
             <div className="row">
               <button
                 type="button"
-                className="btn"
+                className="btn editor-optional"
                 onClick={openTextEditor}
                 data-testid="edit-text-shortcut"
                 title="상품명·제목·문구·스펙·FAQ 를 바로 고칩니다"
               >
                 텍스트·내용 수정
               </button>
-              <button type="button" className="btn" onClick={() => void load()} data-testid="refresh-project">
+              <button type="button" className="btn editor-optional" onClick={() => void load()} data-testid="refresh-project">
                 새로고침
               </button>
               {bundle.project.status === "draft" && (
@@ -628,7 +675,7 @@ export default function Editor({ projectId }: { projectId: string }) {
             </span>
           </div>
 
-          <div className="editor-grid">
+          <div className={`editor-grid mv-${mobileView}`}>
             <aside className="panel side-panel">
               <div className="panel-head">
                 <span>사진 · 블록</span>
@@ -671,6 +718,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                         onClick={() => {
                           setSelectedBlockId(block.id);
                           setTab("blocks");
+                          setMobileView("panel");
                         }}
                         data-testid={`block-item-${block.type}`}
                       >
@@ -718,6 +766,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                           onClick={() => void blockAction("duplicate", block.id)}
                           aria-label={`${BLOCK_LABEL[block.type]} 복제`}
                           title="복제"
+                          data-mobile-hide="true"
                           data-testid={`block-copy-${block.type}`}
                         >
                           ⧉
@@ -725,6 +774,7 @@ export default function Editor({ projectId }: { projectId: string }) {
                         <button
                           type="button"
                           className="icon-btn icon-btn-danger"
+                          data-mobile-hide="true"
                           onClick={() => void blockAction("delete", block.id)}
                           aria-label={`${BLOCK_LABEL[block.type]} 삭제`}
                           title="삭제"
@@ -782,21 +832,53 @@ export default function Editor({ projectId }: { projectId: string }) {
               </div>
             </section>
 
-            <aside className="panel">
+            <aside className="panel tab-panel">
               <div className="tabs" role="tablist" aria-label="편집 패널">
-                {TABS.map((item) => (
+                {PRIMARY_TABS.map((item) => (
                   <button
                     type="button"
                     key={item.id}
                     role="tab"
                     aria-selected={tab === item.id}
-                    className="tab"
+                    className="tab tab-main"
                     onClick={() => setTab(item.id)}
                     data-testid={`tab-${item.id}`}
                   >
                     {item.label}
                   </button>
                 ))}
+                <div className="tabs-more">
+                  <button
+                    type="button"
+                    className={`tab tab-more-trigger ${SECONDARY_TABS.some((item) => item.id === tab) ? "is-active" : ""}`}
+                    aria-expanded={moreOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setMoreOpen((value) => !value)}
+                    data-testid="tab-more"
+                  >
+                    {SECONDARY_TABS.some((item) => item.id === tab) ? TAB_LABEL[tab] : "더보기"} ▾
+                  </button>
+                  {moreOpen && (
+                    <div className="tabs-more-panel" role="menu" aria-label="그 밖의 편집 도구">
+                      {SECONDARY_TABS.map((item) => (
+                        <button
+                          type="button"
+                          key={item.id}
+                          role="menuitem"
+                          className="tabs-more-item"
+                          aria-current={tab === item.id}
+                          onClick={() => {
+                            setTab(item.id);
+                            setMoreOpen(false);
+                          }}
+                          data-testid={`tab-${item.id}`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="panel-body">
                 {tab === "generate" && (
@@ -905,19 +987,113 @@ export default function Editor({ projectId }: { projectId: string }) {
             </aside>
           </div>
 
-          <nav className="bottom-nav" aria-label="모바일 편집 패널">
-            {TABS.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                className="tab"
-                aria-selected={tab === item.id}
-                onClick={() => setTab(item.id)}
-                data-testid={`mobile-tab-${item.id}`}
-              >
-                {item.label}
-              </button>
-            ))}
+          {mobileMoreOpen && (
+            <div className="esw-sheet" role="dialog" aria-label="그 밖의 편집 도구">
+              <div className="esw-sheet-head">
+                <strong>그 밖의 도구</strong>
+                <button type="button" className="btn btn-small btn-ghost" onClick={() => setMobileMoreOpen(false)}>
+                  닫기
+                </button>
+              </div>
+              <div className="esw-sheet-grid">
+                {SECONDARY_TABS.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={`esw-sheet-item ${tab === item.id && mobileView === "panel" ? "is-active" : ""}`}
+                    onClick={() => {
+                      setTab(item.id);
+                      switchView("panel");
+                    }}
+                    data-testid={`mobile-more-${item.id}`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`esw-sheet-item ${tab === "photos" && mobileView === "panel" ? "is-active" : ""}`}
+                  onClick={() => {
+                    setTab("photos");
+                    switchView("panel");
+                  }}
+                  data-testid="mobile-more-photos"
+                >
+                  사진·색감
+                </button>
+                <button
+                  type="button"
+                  className={`esw-sheet-item ${mobileView === "list" ? "is-active" : ""}`}
+                  onClick={() => switchView("list")}
+                  data-testid="mobile-more-list"
+                >
+                  블록 순서·숨김
+                </button>
+              </div>
+            </div>
+          )}
+
+          <nav className="editor-switch" aria-label="모바일 편집 화면">
+            <button
+              type="button"
+              className={`esw ${mobileView === "preview" ? "is-active" : ""}`}
+              aria-current={mobileView === "preview" ? "true" : undefined}
+              onClick={() => switchView("preview")}
+              data-testid="mobile-tab-preview"
+            >
+              <span aria-hidden="true">👁️</span>
+              미리보기
+            </button>
+            <button
+              type="button"
+              className={`esw ${mobileView === "list" ? "is-active" : ""}`}
+              aria-current={mobileView === "list" ? "true" : undefined}
+              onClick={() => switchView("list")}
+              data-testid="mobile-tab-list"
+            >
+              <span aria-hidden="true">📑</span>
+              블록
+            </button>
+            <button
+              type="button"
+              className={`esw ${mobileView === "panel" && tab === "chat" ? "is-active" : ""}`}
+              aria-current={mobileView === "panel" && tab === "chat" ? "true" : undefined}
+              onClick={() => openPanelTab("chat")}
+              data-testid="mobile-tab-chat"
+            >
+              <span aria-hidden="true">✨</span>
+              AI 명령
+            </button>
+            <button
+              type="button"
+              className={`esw ${mobileView === "panel" && tab === "blocks" ? "is-active" : ""}`}
+              aria-current={mobileView === "panel" && tab === "blocks" ? "true" : undefined}
+              onClick={() => openPanelTab("blocks")}
+              data-testid="mobile-tab-blocks"
+            >
+              <span aria-hidden="true">✏️</span>
+              직접 편집
+            </button>
+            <button
+              type="button"
+              className={`esw ${mobileView === "panel" && tab === "export" ? "is-active" : ""}`}
+              aria-current={mobileView === "panel" && tab === "export" ? "true" : undefined}
+              onClick={() => openPanelTab("export")}
+              data-testid="mobile-tab-export"
+            >
+              <span aria-hidden="true">📤</span>
+              내보내기
+            </button>
+            <button
+              type="button"
+              className={`esw esw-more ${mobileMoreOpen ? "is-active" : ""}`}
+              aria-expanded={mobileMoreOpen}
+              onClick={() => setMobileMoreOpen((value) => !value)}
+              data-testid="mobile-tab-more"
+            >
+              <span aria-hidden="true">⋯</span>
+              더보기
+            </button>
           </nav>
         </>
       )}

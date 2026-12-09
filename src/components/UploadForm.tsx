@@ -116,14 +116,15 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
           <h1>새 상품</h1>
           <p className="muted">사진 1장만 올리면 AI가 모델 착용컷·연출컷·디테일컷과 판매 문구까지 만들어 드려요.</p>
         </div>
-        <a className="btn" href="/">
-          목록으로
+        <a className="btn" href="/workspace">
+          작업실로
         </a>
       </div>
 
       <div className="upload-grid">
-        <div className="card stack">
-          <h2>1. 상품 사진</h2>
+        <div className="stack" style={{ gap: 18 }}>
+          <div className="card stack">
+            <h2>1. 상품 사진</h2>
           <div
             className={`dropzone ${dragging ? "dragging" : ""}`}
             role="button"
@@ -177,9 +178,23 @@ export default function UploadForm({ brandKits }: UploadFormProps) {
             </div>
           )}
 
-          <div className="notice notice-info small">
-            사진을 올리면 AI가 상품을 읽고 착용·연출·디테일 컷 3장과 세일즈 카피를 만들어 상세페이지를 완성합니다.
-            만들어진 페이지는 편집·검수 후 JPG/PNG·HTML로 내려받을 수 있어요.
+            <div className="notice notice-info small">
+              사진을 올리면 AI가 상품을 읽고 착용·연출·디테일 컷 3장과 세일즈 카피를 만들어 상세페이지를 완성합니다.
+              만들어진 페이지는 편집·검수 후 JPG/PNG·HTML로 내려받을 수 있어요.
+            </div>
+          </div>
+
+          <div className="card stack up-tips" data-testid="photo-tips">
+            <h2>사진 1장으로 잘 나오게</h2>
+            <ul className="up-tip-list">
+              <li>배경이 단정한 사진(흰색·아이보리)이 착용컷·연출컷과 가장 자연스럽게 어울립니다.</li>
+              <li>상품이 화면의 70% 이상 차게 찍으면 AI가 모양·색을 더 정확히 읽습니다.</li>
+              <li>정면 1장 + 디테일 1장을 올리면 소재·형태 묘사가 풍부해집니다.</li>
+              <li>용량·재질·인증처럼 사진에 없는 정보는 AI가 만들지 않습니다. 2번 기본 정보에 직접 적어 주세요.</li>
+            </ul>
+            <a className="ws-guide-link" href="/guide">
+              전체 설명서 보기 →
+            </a>
           </div>
         </div>
 

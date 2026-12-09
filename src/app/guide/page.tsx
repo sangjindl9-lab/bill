@@ -1,8 +1,32 @@
 export default function GuidePage() {
   return (
-    <div className="stack" style={{ maxWidth: 900 }} data-testid="guide-page">
-      <h1>사용 설명서</h1>
-      <p className="muted">누구나 상세 페이지 · 1·2·3차 + 통합 AI 명령</p>
+    <div className="stack guide-shell" data-testid="guide-page">
+      <div className="guide-hero">
+        <div>
+          <span className="lp-kicker">Guide</span>
+          <h1>사용 설명서</h1>
+          <p className="muted">
+            사진 1장으로 상세페이지를 만들고, 말로 고치고, 판매처 규격으로 내보내는 방법을 순서대로 정리했습니다.
+          </p>
+        </div>
+        <div className="guide-quick">
+          <a href="/new">
+            <b>1</b> 사진 1장 올리기
+          </a>
+          <a href="/new">
+            <b>2</b> AI 초안 확인
+          </a>
+          <a href="/workspace">
+            <b>3</b> AI 명령·직접 편집
+          </a>
+          <a href="/workspace">
+            <b>4</b> 판매처 규격 내보내기
+          </a>
+          <a className="btn btn-primary btn-small" href="/new">
+            무료로 시작하기
+          </a>
+        </div>
+      </div>
 
       <section className="card stack">
         <h2>1. 전체 순서</h2>

@@ -164,6 +164,8 @@ test.describe("통합 AI 명령 + 수동 배치 편집", () => {
     await syncCookies(page, request);
     await openEditor(page, created.id);
 
+    // 모바일은 한 번에 한 화면만 보인다: 먼저 블록 목록 화면으로 전환한다.
+    await page.getByTestId("mobile-tab-list").click();
     await expect(page.getByTestId("block-up-hook")).toBeVisible({ timeout: 30_000 });
     let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

@@ -5,6 +5,7 @@ import {
   createApprovedProjectViaApi,
   downloadFromButton,
   openEditor,
+  openPanel,
   sampleFile,
   syncCookies,
 } from "./helpers";
@@ -28,7 +29,7 @@ test.describe("2차 — 연출 컷·다국어·묶음 출력·일괄 제작", ()
     await expect(page.getByTestId("photos-panel")).toContainText("연출 컷");
 
     // 2) 영어 번역본
-    await page.getByTestId("tab-locale").click();
+    await openPanel(page, "locale");
     await page.getByTestId("create-locale-en").click();
     await expect(page.getByTestId("locale-status")).toHaveText("초안", { timeout: 60_000 });
     const values = await page.locator('input[data-testid^="locale-field-"]').evaluateAll((nodes) =>

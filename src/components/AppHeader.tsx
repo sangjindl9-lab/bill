@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import CreditBadge from "@/components/CreditBadge";
+import NotificationBell from "@/components/NotificationBell";
+
+const MAIN_NAV = [
+  { href: "/", label: "홈" },
+  { href: "/workspace", label: "작업실" },
+  { href: "/new", label: "새 상품" },
+  { href: "/batch", label: "일괄 제작" },
+  { href: "/plans", label: "요금제" },
+];
+
+const MENU_EXTRA = [
+  { href: "/guide", label: "사용 설명서" },
+  { href: "/team", label: "팀·권한" },
+  { href: "/integrations", label: "연동·웹훅" },
+  { href: "/settings/brand", label: "브랜드 키트" },
+  { href: "/settings/ai", label: "AI 설정·사용량" },
+];
+
+function isActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export default function AppHeader() {
+  const pathname = usePathname() ?? "/";
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  return (
+    <>
+      <header className="app-header">
+      <div className="app-header-inner">
+        <a className="brand" href="/" data-testid="app-title">
+          <span className="brand-mark" aria-hidden="true">
+            누
+          </span>
+          <span className="brand-text">
+            누구나 <b>상세 페이지</b>
+          </span>
+        </a>
+
+        <nav className="app-nav" aria-label="주요 메뉴">
+          {MAIN_NAV.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={isActive(pathname, item.href) ? "is-active" : undefined}
+              aria-current={isActive(pathname, item.href) ? "page" : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="app-header-actions">
+          <CreditBadge />
+          <a className="header-guide" href="/guide" aria-label="사용 설명서" data-testid="header-guide">
+            <span aria-hidden="true">📖</span>
+            <span className="guide-text">사용 설명서</span>
+          </a>
+          <NotificationBell />
+          <a className="btn btn-primary header-cta" href="/new" data-testid="header-start">
+            무료로 만들기
+          </a>
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="app-mobile-menu"
+            aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"}
+            onClick={() => setMenuOpen((value) => !value)}
+            data-testid="menu-toggle"
+          >
+            {menuOpen ? "✕" : "☰"}
+          </button>
+        </div>
+      </div>
+      </header>
+
+      {menuOpen && (
+        <nav className="app-menu" id="app-mobile-menu" aria-label="모바일 메뉴" data-testid="mobile-menu">
+          {[...MAIN_NAV, ...MENU_EXTRA].map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className={isActive(pathname, item.href) ? "is-active" : undefined}
+              onClick={() => setMenuOpen(false)}
+            >
+              {item.label}
+            </a>
+          ))}
+          <a className="btn btn-primary menu-cta" href="/new" onClick={() => setMenuOpen(false)}>
+            무료로 상세페이지 만들기
+          </a>
+          <div className="app-menu-foot">
+            <strong>사진 1장으로 2분 만에 완성</strong>
+            카드 등록 없이 무료 1건 · 수정은 0코인 · 남은 크레딧 100% 이월
+          </div>
+        </nav>
+      )}
+    </>
+  );
+}
