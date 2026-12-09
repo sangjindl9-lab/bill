@@ -41,7 +41,10 @@ export function ownerFrom(request: NextRequest): { ownerKey: string; shouldSetCo
 export function resolveOwnerKey(repos: Repositories, request: NextRequest): string | null {
   const user = currentUser(repos, request);
   if (user) return user.ownerKey;
-  return readOwner(request);
+  const cookieKey = readOwner(request);
+  // 회원의 ownerKey 가 쿠키에 남아 있더라도(예전에 발급된 쿠키) 세션 없이는 인정하지 않는다.
+  if (cookieKey && repos.users.findByOwnerKey(cookieKey)) return null;
+  return cookieKey;
 }
 
 /** 쓰기 요청의 소유자 키·쿠키 발급 여부 (회원이면 세션 기준) */
