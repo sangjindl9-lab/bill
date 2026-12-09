@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/client/api";
 import type { PublicUser } from "@/lib/domain/users";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import CreditBadge from "@/components/CreditBadge";
 import NotificationBell from "@/components/NotificationBell";
 
@@ -34,9 +34,26 @@ function isActive(pathname: string, href: string): boolean {
 
 export default function AppHeader() {
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // 이미 로그아웃된 상태여도 화면은 비로그인으로 맞춘다.
+    } finally {
+      setUser(null);
+      setMenuOpen(false);
+      setLoggingOut(false);
+      router.push("/");
+      router.refresh();
+    }
+  }
 
   useEffect(() => {
     setMenuOpen(false);
@@ -86,10 +103,21 @@ export default function AppHeader() {
         <div className="app-header-actions">
           <CreditBadge />
           {user ? (
-            <a className="header-guide" href="/workspace" data-testid="header-account" title={user.email}>
-              <span className="header-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
-              <span className="guide-text">{user.name}</span>
-            </a>
+            <>
+              <a className="header-guide" href="/workspace" data-testid="header-account" title={user.email}>
+                <span className="header-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
+                <span className="guide-text">{user.name}</span>
+              </a>
+              <button
+                type="button"
+                className="header-guide header-logout"
+                onClick={() => void logout()}
+                disabled={loggingOut}
+                data-testid="header-logout"
+              >
+                <span className="guide-text">로그아웃</span>
+              </button>
+            </>
           ) : (
             <a className="header-guide" href="/login" data-testid="header-login">
               <span className="guide-text">로그인</span>
@@ -130,6 +158,42 @@ export default function AppHeader() {
               {item.label}
             </a>
           ))}
+          <div className="app-menu-account" data-testid="mobile-account">
+            {user ? (
+              <>
+                <div className="app-menu-user">
+                  <span className="header-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
+                  <div>
+                    <strong>{user.name}</strong>
+                    <span className="app-menu-email">{user.email}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn menu-account-btn"
+                  onClick={() => void logout()}
+                  disabled={loggingOut}
+                  data-testid="mobile-logout"
+                >
+                  {loggingOut ? "로그아웃 중…" : "로그아웃"}
+                </button>
+              </>
+            ) : (
+              <>
+                <a className="btn menu-account-btn" href="/login" onClick={() => setMenuOpen(false)} data-testid="mobile-login">
+                  로그인
+                </a>
+                <a
+                  className="btn btn-primary menu-account-btn"
+                  href="/login?mode=signup"
+                  onClick={() => setMenuOpen(false)}
+                  data-testid="mobile-signup"
+                >
+                  회원가입
+                </a>
+              </>
+            )}
+          </div>
           <a className="btn btn-primary menu-cta" href="/new" onClick={() => setMenuOpen(false)}>
             무료로 상세페이지 만들기
           </a>

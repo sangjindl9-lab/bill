@@ -18,8 +18,11 @@ export default function LoginPage() {
   const [next, setNext] = useState("/workspace");
 
   useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("next");
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get("next");
     if (target && target.startsWith("/")) setNext(target);
+    // 모바일 메뉴의 "회원가입"은 /login?mode=signup 으로 들어온다.
+    if (params.get("mode") === "signup") setMode("signup");
   }, []);
 
   async function submit() {

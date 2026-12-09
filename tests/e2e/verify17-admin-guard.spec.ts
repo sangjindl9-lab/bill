@@ -125,6 +125,53 @@ test.describe("검증 17 — 관리자 링크 비노출·관리자 접근 통제
     await expect(page.locator("body")).toContainText("다음 달로 이월되지 않고 매월 리셋");
   });
 
+  test("모바일 메뉴에서 로그인·회원가입과 이메일·로그아웃이 상태에 맞게 보이고 동작한다", async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByTestId("menu-toggle")).toBeVisible();
+
+    // 비로그인: 로그인 / 회원가입
+    await page.getByTestId("menu-toggle").click();
+    await expect(page.getByTestId("mobile-menu")).toBeVisible();
+    await expect(page.getByTestId("mobile-login")).toBeVisible();
+    await expect(page.getByTestId("mobile-signup")).toBeVisible();
+    await expect(page.getByTestId("mobile-logout")).toHaveCount(0);
+
+    // 회원가입 버튼은 가입 탭으로 이동한다.
+    await page.getByTestId("mobile-signup").click();
+    await expect(page.getByTestId("login-page")).toBeVisible();
+    await expect(page.getByTestId("login-tab-signup")).toHaveAttribute("aria-selected", "true");
+
+    // 로그인 상태: 이메일 표시 + 로그아웃
+    const email = await signupMember(request);
+    await syncCookies(page, request);
+    await page.goto("/");
+    await page.getByTestId("menu-toggle").click();
+    const account = page.getByTestId("mobile-account");
+    await expect(account).toContainText(email);
+    await expect(page.getByTestId("mobile-logout")).toBeVisible();
+    await expect(page.getByTestId("mobile-login")).toHaveCount(0);
+
+    await page.getByTestId("mobile-logout").click();
+    await expect(page.getByTestId("mobile-menu")).toHaveCount(0);
+    await expect(page.getByTestId("header-account")).toHaveCount(0);
+    // 다시 열면 비로그인 상태의 로그인·회원가입이 돌아온다.
+    await page.getByTestId("menu-toggle").click();
+    await expect(page.getByTestId("mobile-login")).toBeVisible();
+    const me = await page.request.get("/api/auth/me");
+    expect(((await me.json()) as { user: unknown }).user).toBeNull();
+  });
+
+  test("데스크톱 헤더에서도 로그아웃이 보이고 동작한다", async ({ page, request }) => {
+    await signupMember(request);
+    await syncCookies(page, request);
+    await page.goto("/");
+    await expect(page.getByTestId("header-account")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("header-logout").click();
+    await expect(page.getByTestId("header-login")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("header-account")).toHaveCount(0);
+  });
+
   test("일반 회원으로 로그인하면 남아 있던 관리자 세션이 지워진다", async ({ request }) => {
     const adminLogin = await request.post("/api/admin/login", { data: { id: ADMIN_ID, password: ADMIN_PW } });
     expect(adminLogin.status(), await adminLogin.text()).toBe(200);
