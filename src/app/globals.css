@@ -1315,6 +1315,11 @@ a {
   max-width: none;
 }
 
+/* 편집 화면에서는 마케팅 푸터를 감춘다. */
+.app-main:has(.editor-page) + .app-footer {
+  display: none;
+}
+
 .app-footer {
   margin-top: auto;
   padding: 44px 24px 40px;
@@ -3619,6 +3624,11 @@ h2 {
   }
 
   .editor-quick {
+    display: none;
+  }
+
+  /* 모바일은 하단 스위처만 — 패널 위 탭 줄은 숨긴다. */
+  .tab-panel .tabs {
     display: none;
   }
 

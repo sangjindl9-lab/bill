@@ -577,7 +577,7 @@ export default function Editor({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div data-testid="editor">
+    <div className="editor-page" data-testid="editor">
       {loadError && <div className="notice notice-danger">{loadError}</div>}
       {!bundle && !loadError && <p className="muted">불러오는 중…</p>}
 
