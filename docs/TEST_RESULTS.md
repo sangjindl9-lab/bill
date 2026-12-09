@@ -176,3 +176,40 @@
 - **크레딧 미이월**: 월 제공 크레딧은 결제 주기에만 사용하고 다음 달로 이월하지 않는다. 랜딩·요금제·FAQ·결제 전 확인·운영 설정 문구를 모두 당월 소진 기준으로 바꾸고, 관리자 이월 토글을 없앴다.
 - **모바일 메뉴 계정 영역**: 드로어 안에 로그인 상태에 따라 회원 이름·이메일 + `로그아웃`, 비로그인 상태에서는 `로그인`·`회원가입`(`/login?mode=signup`) 버튼을 둔다. 데스크톱 헤더에도 `로그아웃` 버튼을 추가했고, 로그아웃은 `/api/auth/logout` 호출 뒤 헤더·드로어 상태를 즉시 비로그인으로 바꾼다.
 - **함께 고친 것**: 테마 개편 때 회색으로 덮였던 `다크 네이비 + 골드`/`따뜻한 아이보리` 팔레트 프리셋 색을 원래 값으로 되돌려 `verify10` 이 통과하도록 했다.
+
+## 2026-12-10 — P0·P1 보안·과금 결함 일괄 수정 (클로드 `766fa58` 재검증 보고서)
+
+- 커밋 `3feab6c` (`feat/pickle-nuguna-detail-v1`, main 미병합) · Railway 재배포 완료
+- `tsc --noEmit` 0오류 · `next build` 통과 · 단위 **207/213 통과**
+  (실패 6건은 이 작업 환경에 Chromium 시스템 라이브러리 `libnspr4` 가 없어 생기는 기존 `export.test.ts` 5건·`paid-export-gate.test.ts` 1건으로, 수정 전 커밋 `766fa58` 워크트리에서도 동일하게 실패 — 회귀 아님. 신규 `tests/unit/quota-trial-usage.test.ts` 19/19 통과)
+
+### 항목별 수정
+
+| 구분 | 결함 | 수정 |
+| --- | --- | --- |
+| P0 | 일괄 제작(`/api/batch`, `/batch/:id/run`)이 무료 한도·체험 1회를 우회 | `src/lib/plans/quota.ts` 의 `assertBatchAllowed` 로 생성 전(행 수 기준)·실행 전(선택 행 수 기준) 모두 검사. 무료 체험은 402 `batch_requires_paid_plan`, 잔여 부족은 402 `insufficient_credits`. 라우트에서 파일 파싱 전에 한 번 더 막는다. 실행으로 만든 프로젝트는 각각 사용량·체험 기록에 남는다 |
+| P1 | 프로젝트를 지우면 사용 건수가 0으로 복구 | 마이그레이션 `012_usage_counters` + `usage_counters(owner_key, YYYY-MM, kind)` 리포지토리. `planOverview`·관리자 회원 목록이 누적 카운터로 계산하고, 기존 데이터는 `Math.max(누적 카운터+1, 남아 있는 이번 달 비샘플 프로젝트 수)` 로 보정(삭제해도 감소 없음) |
+| P1 | 재생성 크레딧이 달을 넘어 누적 | `credit-extra:${ownerKey}:${YYYY-MM}` 월별 키. 예전 키(`credit-extra:${ownerKey}`)는 현재 달로 한 번만 이관 |
+| P1 | 계정 자체 무료 체험 소진 기록 없음 | `trial-used:${ownerKey}` 영구 기록(예전 `trial-consumed:` 도 함께 읽음). 프로젝트 생성 시 무료 회원이면 자동 기록, `POST /api/auth/login` 도 `ndp_device` 쿠키 발급 + 기기·IP 기준 소진 판정 |
+| P1 | 무료 체험의 미리보기 이미지 원본 저장 | `src/lib/plans/watermark.ts` — `sharp` 로 `누구나 상세 페이지 · 무료 체험` 반투명 대각선 타일 합성. 무료 체험에서는 AI 생성 컷·연출 컷에만 적용(업로드한 본인 사진·샘플 프로젝트 제외), 유료 회원은 원본 무손실. 응답 헤더 `x-ndp-watermark: free-trial` |
+| P2 | 유료 회원 생성도 같은 IP 를 체험 소진으로 기록 | 무료 체험(플랜 free·보너스 0)일 때만 기기·IP 기록. 유료 회원 생성은 IP 에 남기지 않는다 |
+| P2 | 일회용 메일 도메인 누락 | 1secmail 계열·mail.tm·mail.gw·wwjmp.com·esiix.com·guerrillamailblock.com 등 포함 **113개**로 확장 |
+| P2 | Google 로그인이 점·플러스 변형으로 무료 체험 중복 | `loginWithGoogle` 이 `canonicalEmail` 로 비교해 새 계정을 막고 `google_email_variant` 로 안내(같은 주소 로그인은 정상) |
+| P2 | 응답에 `ownerKey` 노출 | `PublicUser`·`toPublicUser` 에서 제거(가입·로그인·`/api/auth/me` 응답) |
+| P2 | `/api/admin/*` 의 `X-Robots-Tag: noindex, nofollow` 가 `/api/:path*` 로 덮어써짐 | `next.config.ts` 헤더 규칙 순서 변경 |
+
+### 실서버 검증 — 2026-12-10
+
+- 주소: https://nuguna-detail-page-production.up.railway.app (로그인 없음)
+- 배포: `railway up -d` (프로젝트 `nuguna-detail-page` 709c7ad2-451d-4597-b535-e8428358b256 · 서비스 4c22ac4a-5e82-4a5e-80c9-8281cfb8d239), 볼륨 `/data` 유지. 배포 후 새 빌드 확인: `1secmail.com` 가입이 `disposable_email` 400 (이전 빌드는 통과)
+
+| 항목 | 결과 |
+| --- | --- |
+| `GET /api/auth/send-code` | `{"required":true,"from":"누구나 상세 페이지 <lee@ieumerp.kr>","cooldownSec":60,"ttlSec":600}` — RESEND 실동작 |
+| `X-Real-IP` 위조 | 서로 다른 `X-Real-IP`(45.33.11.1~12)·`X-Forwarded-For` 로 가입 12회 → 10번째에 429 `too_many_signups`. 위조 헤더는 Railway 엣지가 실제 IP로 덮어써 한 IP 버킿로 카운트됨(IP 위조로 체험 판정 우회 불가). 이전 빌드에서도 동일 재현 |
+| 무료 계정 일괄 제작 | `/batch` 에서 CSV·사진 업로드 후 "일괄 작업 만들기" → "일괄 제작(대량 AI 생성)은 유료 요금제에서만 쓸 수 있습니다…" 표시(402 `batch_requires_paid_plan`) |
+| 무료 계정 사용량 표시 | 작업실·헤더가 "무료 체험 플랜 · 이번 달 1건 중 1건 사용 · 남은 0건" — 누적 카운터 기준 표시 확인 |
+| 무료 미리보기 워터마크 | 기존 프로젝트의 AI 차량 장착컷 미리보기에 `누구나 상세 페이지 · 무료 체험` 대각선 타일 합성 확인(업로드 원본 사진에는 없음). 컨테이너 안 한글 폰트 렌더 정상. 스크린샷 `browser/live-free-trial-editor-2026-12-10-052656.png` |
+| `X-Robots-Tag` | `/api/admin/overview` → `noindex, nofollow` (401 과 함께), `/api/health` → `noindex` |
+| 삭제 후 사용 건수 유지 | 단위 테스트로 검증(`quota-trial-usage.test.ts`). 실서버에서는 사용자 프로젝트를 삭제하지 않기로 해 계정 데이터 삭제 없이 "삭제 전 사용량 표시"까지만 확인 |
+| 배포 토큰 | 임시 프로젝트 토큰 `pickle-fix-2026-12-10` 발급 → 배포 → 삭제. 같은 토큰으로 `railway status` 재시도 시 `Unauthorized. Please check that your RAILWAY_TOKEN is valid…` |
