@@ -3672,6 +3672,15 @@ h2 {
   padding: 0 14px;
   font-size: 13.5px;
   font-weight: 700;
+  color: #334155;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.app-menu-account .btn-primary.menu-account-btn {
+  color: #fff;
+  border: 0;
+  background: linear-gradient(150deg, #1d4ed8, #0f172a);
 }
 
 .header-logout {
