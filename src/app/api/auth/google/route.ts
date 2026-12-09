@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { config, hasGoogleLogin } from "@/lib/config";
-import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri } from "@/lib/auth/google";
+import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri, publicUrl } from "@/lib/auth/google";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** Google 동의 화면으로 보낸다. state 는 쿠키에 두고 콜백에서 대조한다(CSRF 방지). */
 export async function GET(request: NextRequest) {
   if (!hasGoogleLogin()) {
-    return NextResponse.redirect(new URL("/login?error=google_not_configured", request.url));
+    return NextResponse.redirect(publicUrl(request, "/login?error=google_not_configured"));
   }
   const state = randomBytes(16).toString("base64url");
   const nextParam = request.nextUrl.searchParams.get("next");

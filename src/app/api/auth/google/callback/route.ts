@@ -6,7 +6,7 @@ import { bindOwnerCookie, clearAdminCookie, currentUser, setUserCookie } from "@
 import { loginWithGoogle } from "@/lib/services/authService";
 import { claimGuestWork } from "@/lib/services/claimService";
 import { readOwner } from "@/lib/security/session";
-import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri } from "@/lib/auth/google";
+import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri, publicUrl } from "@/lib/auth/google";
 
 
 export const runtime = "nodejs";
@@ -28,7 +28,7 @@ interface TokenInfo {
 }
 
 function failTo(request: NextRequest, code: string): NextResponse {
-  const response = NextResponse.redirect(new URL(`/login?error=${code}`, request.url));
+  const response = NextResponse.redirect(publicUrl(request, `/login?error=${code}`));
   response.cookies.set({ name: GOOGLE_STATE_COOKIE, value: "", maxAge: 0, path: "/" });
   response.cookies.set({ name: GOOGLE_NEXT_COOKIE, value: "", maxAge: 0, path: "/" });
   return response;
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
 
   const nextCookie = request.cookies.get(GOOGLE_NEXT_COOKIE)?.value;
   const next = nextCookie && nextCookie.startsWith("/") ? nextCookie : "/workspace";
-  const response = NextResponse.redirect(new URL(next, request.url));
+  const response = NextResponse.redirect(publicUrl(request, next));
   setUserCookie(response, request, result.user.id);
   bindOwnerCookie(response, request, result.user.ownerKey);
   clearAdminCookie(response, request);
