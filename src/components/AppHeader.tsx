@@ -202,7 +202,7 @@ export default function AppHeader() {
           </a>
           <div className="app-menu-foot">
             <strong>사진 1장으로 2분 만에 완성</strong>
-            카드 등록 없이 무료 1건 · 수정은 0코인 · 쿠팡·스마트스토어 규격 출력
+            카드 등록 없이 로그인 후 무료 1건(미리보기·편집) · 내보내기는 유료 플랜
           </div>
         </nav>
       )}

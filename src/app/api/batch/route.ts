@@ -2,9 +2,10 @@ import type { NextRequest } from "next/server";
 import { fail, ok, ownerFrom, withOwnerCookie } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { readOwner } from "@/lib/security/session";
-import { badRequest } from "@/lib/security/errors";
+import { badRequest, unauthorized } from "@/lib/security/errors";
 import { createBatchJob, batchSummary } from "@/lib/batch/service";
 import { readActor, requirePermission } from "@/lib/team/permissions";
+import { currentUser } from "@/lib/auth/cookies";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    // 일괄 제작(대량 AI 생성)도 회원만 실행한다.
+    if (!currentUser(repos(), request)) {
+      throw unauthorized(
+        "로그인 및 이메일 인증을 마친 회원만 상세페이지를 만들 수 있습니다.",
+        "login_required",
+      );
+    }
     const actor = readActor(request);
     requirePermission(actor, "batch_run");
     const { ownerKey, shouldSetCookie } = ownerFrom(request);

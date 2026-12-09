@@ -27,6 +27,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [next, setNext] = useState("/workspace");
+  // 이메일 인증(Resend) — 발송 설정이 있으면 가입 시 6자리 코드를 확인한다.
+  const [mail, setMail] = useState<{ required: boolean; from: string | null } | null>(null);
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -36,15 +43,54 @@ export default function LoginPage() {
     if (params.get("mode") === "signup") setMode("signup");
     const code = params.get("error");
     if (code) setError(OAUTH_ERROR[code] ?? "Google 로그인을 끝내지 못했습니다. 다시 시도해 주세요.");
+    apiFetch<{ required: boolean; from: string | null }>("/api/auth/send-code")
+      .then(setMail)
+      .catch(() => setMail({ required: false, from: null }));
   }, []);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  async function sendCode() {
+    setSending(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await apiFetch<{ sent: boolean; from: string; cooldownSec: number; expiresInSec: number }>(
+        "/api/auth/send-code",
+        { method: "POST", body: JSON.stringify({ email }) },
+      );
+      setCodeSent(true);
+      setCooldown(response.cooldownSec);
+      setNotice(
+        `${response.from} 주소로 인증번호를 보냈습니다. ${Math.round(response.expiresInSec / 60)}분 안에 입력해 주세요.`,
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "인증번호를 보내지 못했습니다.");
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function submit() {
     setBusy(true);
     setError(null);
     try {
+      // 메일 발송이 설정된 환경에서는 인증번호를 먼저 확인한다(서버도 같은 기준으로 막는다).
+      if (mode === "signup" && mail?.required) {
+        if (!/^\d{6}$/.test(code.trim())) {
+          setError("이메일로 받은 인증번호 6자리를 입력해 주세요.");
+          return;
+        }
+      }
       await apiFetch<{ user: PublicUser }>(mode === "login" ? "/api/auth/login" : "/api/auth/signup", {
         method: "POST",
-        body: JSON.stringify(mode === "login" ? { email, password } : { email, name, password }),
+        body: JSON.stringify(
+          mode === "login" ? { email, password } : { email, name, password, ...(mail?.required ? { code } : {}) },
+        ),
       });
       router.push(next);
       router.refresh();
@@ -113,6 +159,45 @@ export default function LoginPage() {
               data-testid="login-email"
             />
           </label>
+          {mode === "signup" && mail?.required && (
+            <div className="stack" style={{ gap: 8 }} data-testid="signup-verification">
+              <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  onClick={() => void sendCode()}
+                  disabled={sending || cooldown > 0 || !email.includes("@")}
+                  data-testid="send-code"
+                >
+                  {sending ? "보내는 중…" : cooldown > 0 ? `${cooldown}초 후 다시 받기` : codeSent ? "인증번호 다시 받기" : "인증번호 받기"}
+                </button>
+                <span className="small muted">6자리 · 10분 유효</span>
+              </div>
+              {notice && (
+                <div className="notice notice-info small" data-testid="code-notice">
+                  {notice}
+                </div>
+              )}
+              <label className="field">
+                <span>인증번호 6자리</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+                  placeholder="123456"
+                  data-testid="signup-code"
+                />
+              </label>
+            </div>
+          )}
+          {mode === "signup" && mail?.required === false && (
+            <p className="small muted" style={{ margin: 0 }}>
+              이메일 인증 발송 설정을 준비 중입니다. 지금은 인증번호 없이 가입됩니다.
+            </p>
+          )}
           <label className="field">
             <span>비밀번호 {mode === "signup" && <span className="muted">(8자 이상)</span>}</span>
             <input
@@ -141,7 +226,8 @@ export default function LoginPage() {
             Google 계정으로 처음 오셨다면 그대로 회원가입됩니다. 이메일이 같으면 기존 계정으로 로그인합니다.
           </p>
           <p className="small muted" style={{ textAlign: "center" }}>
-            로그인하지 않아도 상세페이지를 만들 수 있습니다. 로그인하면 내 프로젝트와 크레딧이 계정에 묶입니다.
+            무료 체험 1건은 로그인(이메일 인증 또는 Google) 후 시작하며, 미리보기·편집 전용입니다. 내보내기·다운로드는 유료
+            요금제에서 열립니다.
           </p>
         </div>
       </div>

@@ -276,7 +276,7 @@ export const CREDIT_PACKS: CreditPack[] = [
 export const CREDIT_RULES = [
   "카피 수정·텍스트 편집·내 사진 배치는 0크레딧(무료)",
   "AI 착용·연출·디테일 컷과 움직이는 GIF를 새로 만들 때만 1건 = 1크레딧",
-  "크레딧을 다 써도 카피 수정·다시 내보내기는 계속 무료",
+  "유료 요금제에서는 크레딧을 다 써도 카피 수정·다시 내보내기는 계속 무료",
 ];
 
 /** 월 제공 크레딧은 결제 주기에만 쓴다 — 이월하지 않는다(사용자 지시 2026-12-09). */
@@ -286,13 +286,13 @@ export const PLANS: PlanDefinition[] = [
   {
     id: "free",
     name: "무료 체험",
-    tagline: "먼저 1건 만들어 보기",
+    tagline: "미리보기·편집 1건 체험",
     monthlyProjects: 1,
     priceKrw: 0,
     overageKrw: null,
     trialDays: null,
     recommended: false,
-    features: ["AI 상세페이지 월 1건", "카피 수정·텍스트 편집 무료(0크레딧)", "JPG·PNG 내보내기", "카드 등록 없이 시작"],
+    features: ["AI 상세페이지 1건 미리보기·편집", "카피 수정·텍스트 편집 무료(0크레딧)", "내보내기·다운로드는 유료 요금제에서", "카드 등록 없이 시작"],
   },
   {
     id: "starter",

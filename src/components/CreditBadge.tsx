@@ -17,8 +17,7 @@ interface AuthSummary {
  * 헤더에 항상 보이는 크레딧 배지.
  *
  * 로그인한 회원에게만 "크레딧 N건"을 보여 준다. 로그인하지 않은 방문자에게는
- * 무료 체험분(1건)이 남아 있다는 사실만 "무료 1건 남음"으로 알려 준다 —
- * 게스트 체험분을 회원 계정의 크레딧처럼 보여 주면 오해를 준다.
+ * 바로 만들 수 있다는 인상을 주지 않도록 "로그인하고 무료 체험"으로 안내하고 /login 으로 보낸다.
  */
 export default function CreditBadge() {
   const pathname = usePathname();
@@ -79,19 +78,19 @@ export default function CreditBadge() {
   return (
     <a
       className="credit-badge"
-      href="/plans"
+      href="/login?next=/new"
       data-testid="credit-badge"
       data-guest="true"
-      title="로그인 전 체험분입니다. 로그인하면 내 크레딧이 표시됩니다."
+      title="로그인하고 무료 체험 1건을 시작할 수 있습니다. 무료 체험은 미리보기·편집 전용입니다."
     >
       <span className="credit-coin" aria-hidden="true">
         🎁
       </span>
       <span className="credit-badge-label">
-        <span className="credit-prefix">무료 </span>체험
+        <span className="credit-prefix">로그인하고 </span>무료 체험
       </span>
-      <strong data-testid="credit-remaining">{loaded ? "1건 남음" : "–"}</strong>
-      <span className="credit-recharge">로그인</span>
+      <strong data-testid="credit-remaining">{loaded ? "1건" : "–"}</strong>
+      <span className="credit-recharge">시작</span>
     </a>
   );
 }

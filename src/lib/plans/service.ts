@@ -33,8 +33,17 @@ export interface PlanOverview {
     aiSpentKrw: number;
     /** 관리자·결제로 더한 크레딧 */
     bonus: number;
+    /** 무료 체험분을 이미 받은 기기·IP 로 판정되어 무료 1건이 0건인 상태 */
+    trialConsumed: boolean;
   };
+  /** 무료 체험은 미리보기·편집 전용 — 내보내기·다운로드는 유료(또는 유료 크레딧)에서만 열린다. */
+  export: { allowed: boolean; reason: string | null };
   billing: { enabled: boolean; message: string; overagePolicy: string };
+}
+
+export interface PlanOverviewOptions {
+  /** 요청한 기기·IP 가 이미 무료 체험을 썼는지 (라우트에서 판정해 넘긴다) */
+  trialConsumed?: boolean;
 }
 
 /**
@@ -53,7 +62,12 @@ export function spendExtraCredit(repos: Repositories, ownerKey: string, amount =
   return next;
 }
 
-export function planOverview(repos: Repositories, ownerKey: string, now = new Date()): PlanOverview {
+export function planOverview(
+  repos: Repositories,
+  ownerKey: string,
+  now = new Date(),
+  options: PlanOverviewOptions = {},
+): PlanOverview {
   const plans = effectivePlans(repos);
   const planId = resolvePlanId(repos.settings.get(`plan:${ownerKey}`));
   const plan = plans.find((item) => item.id === planId) ?? plans[0];
@@ -75,8 +89,15 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
 
   const extra = extraCreditsUsed(repos, ownerKey);
   const used = projects + extra;
-  const limit = Math.max(1, plan.monthlyProjects);
   const bonus = Number(repos.settings.get(`credit-bonus:${ownerKey}`) ?? 0) || 0;
+  // 같은 기기·IP 에서 이미 무료 체험을 썼다면 무료 플랜의 기본 1건도 주지 않는다.
+  const trialConsumed =
+    options.trialConsumed ?? Boolean(repos.settings.get(`trial-consumed:${ownerKey}`));
+  const baseLimit = plan.monthlyProjects;
+  const limit = plan.id === "free" && trialConsumed ? 0 : baseLimit;
+  const remaining = Math.max(0, limit - used + bonus);
+  const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : used > 0 || trialConsumed ? 100 : 0;
+  const exportAllowed = plan.id !== "free" || bonus > 0;
   return {
     plans,
     creditPacks: effectiveCreditPacks(repos),
@@ -86,14 +107,21 @@ export function planOverview(repos: Repositories, ownerKey: string, now = new Da
       month,
       projects: used,
       extraCredits: extra,
-      limit: plan.monthlyProjects,
-      remaining: Math.max(0, plan.monthlyProjects - used + bonus),
-      percent: Math.min(100, Math.round((used / limit) * 100)),
+      limit,
+      remaining,
+      percent,
       outputs,
       batchRows,
       // 서비스 전체 원가가 아니라 이 소유자의 사용분만 보여 준다.
       aiSpentKrw: repos.aiRuns.sumByOwnerSince(ownerKey, start),
       bonus,
+      trialConsumed,
+    },
+    export: {
+      allowed: exportAllowed,
+      reason: exportAllowed
+        ? null
+        : "무료 체험은 미리보기·편집 전용입니다. 내보내기·다운로드는 유료 요금제(또는 유료 크레딧)에서 열립니다.",
     },
     billing: {
       enabled: false,

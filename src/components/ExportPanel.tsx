@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, apiFetch, formatBytes, formatDate } from "@/lib/client/api";
 import type { ProjectBundle } from "@/lib/domain/types";
 
@@ -23,6 +23,12 @@ interface OutputResponse {
     createdAt: string;
     downloadUrl: string;
   };
+}
+
+interface PlanAccessResponse {
+  currentPlan: { id: string; name: string };
+  usage: { bonus?: number; trialConsumed?: boolean };
+  export?: { allowed: boolean; reason: string | null };
 }
 
 function triggerDownload(url: string, filename: string) {
@@ -67,6 +73,20 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
   const [thumbBadge, setThumbBadge] = useState("BEST");
   const [thumbHeadline, setThumbHeadline] = useState(bundle.project.title);
   const [thumbResult, setThumbResult] = useState<{ url: string; name: string } | null>(null);
+  // 무료 체험은 미리보기·편집 전용 — 내보내기·다운로드는 유료 요금제에서 열린다(서버가 강제).
+  const [exportAllowed, setExportAllowed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    apiFetch<PlanAccessResponse>("/api/plans")
+      .then((data) => {
+        const allowed =
+          data.export?.allowed ?? (data.currentPlan.id !== "free" || (data.usage.bonus ?? 0) > 0);
+        setExportAllowed(allowed);
+      })
+      .catch(() => setExportAllowed(null));
+  }, []);
+
+  const locked = exportAllowed === false;
 
   async function makeThumbnail() {
     setBusy("thumbnail");
@@ -115,6 +135,18 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
   return (
     <div className="stack" data-testid="export-panel">
       <h2 style={{ margin: 0 }}>내보내기</h2>
+
+      {locked && (
+        <div className="notice notice-info" data-testid="export-locked-notice">
+          <strong>무료 체험은 미리보기·편집 전용입니다.</strong>
+          <p className="small" style={{ margin: "6px 0 10px" }}>
+            무료 체험 1건은 미리보기·편집 전용입니다. 유료 요금제로 전환하면 만든 상세페이지를 바로 내보낼 수 있어요.
+          </p>
+          <a className="btn btn-primary btn-small" href="/plans" data-testid="export-go-plans">
+            요금제 보러가기
+          </a>
+        </div>
+      )}
 
       <label className="checkbox">
         <input
@@ -195,15 +227,21 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
               <strong>{item.label}</strong>
               <div className="small muted">{item.description}</div>
             </div>
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={busy !== null}
-              onClick={() => void runExport(item.kind)}
-              data-testid={item.testid}
-            >
-              {busy === `export-${item.kind}` ? "만드는 중…" : "내려받기"}
-            </button>
+            {locked ? (
+              <span className="btn btn-small" aria-disabled="true" style={{ opacity: 0.55, cursor: "not-allowed" }} data-testid={`${item.testid}-locked`}>
+                🔒 유료 전환 후
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={busy !== null}
+                onClick={() => void runExport(item.kind)}
+                data-testid={item.testid}
+              >
+                {busy === `export-${item.kind}` ? "만드는 중…" : "내려받기"}
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -248,13 +286,19 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
           </label>
         </div>
         <div className="row">
-          <button type="button" className="btn btn-small" onClick={() => void makeThumbnail()} disabled={busy !== null || bundle.photos.length === 0} data-testid="make-thumbnail">
-            {busy === "thumbnail" ? "만드는 중…" : "1000×1000 썸네일 만들기"}
-          </button>
-          {thumbResult && (
-            <a className="btn btn-small" href={thumbResult.url} data-testid="download-thumbnail">
-              {thumbResult.name} 내려받기
-            </a>
+          {locked ? (
+            <span className="small muted" data-testid="thumbnail-locked">🔒 대표 썸네일 만들기·다운로드는 유료 전환 후 열립니다.</span>
+          ) : (
+            <>
+              <button type="button" className="btn btn-small" onClick={() => void makeThumbnail()} disabled={busy !== null || bundle.photos.length === 0} data-testid="make-thumbnail">
+                {busy === "thumbnail" ? "만드는 중…" : "1000×1000 썸네일 만들기"}
+              </button>
+              {thumbResult && (
+                <a className="btn btn-small" href={thumbResult.url} data-testid="download-thumbnail">
+                  {thumbResult.name} 내려받기
+                </a>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -271,9 +315,13 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
                 {formatBytes(output.bytes)} · {formatDate(output.createdAt)}
               </span>
             </span>
-            <a className="btn btn-small" href={`/api/outputs/${output.id}`} data-testid={`download-${output.id}`}>
-              내려받기
-            </a>
+            {locked ? (
+              <span className="small muted" data-testid={`download-locked-${output.id}`}>🔒 유료 전환 후 다운로드</span>
+            ) : (
+              <a className="btn btn-small" href={`/api/outputs/${output.id}`} data-testid={`download-${output.id}`}>
+                내려받기
+              </a>
+            )}
           </div>
         ))}
       </div>

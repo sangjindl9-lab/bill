@@ -7,6 +7,13 @@ import { toPublicUser, type PublicUser, type User } from "@/lib/domain/users";
 import { hashPassword, verifyPassword } from "@/lib/auth/tokens";
 import type { Repositories } from "@/lib/repositories";
 import { badRequest, forbidden, notFound, unauthorized } from "@/lib/security/errors";
+import {
+  DISPOSABLE_EMAIL_MESSAGE,
+  canonicalEmailKey,
+  isDisposableEmail,
+  isEmailFormatOk,
+  normalizeEmail,
+} from "@/lib/security/emailGuard";
 import { newOwnerKey } from "@/lib/security/session";
 
 /**
@@ -17,8 +24,22 @@ import { newOwnerKey } from "@/lib/security/session";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
+export { normalizeEmail };
+
+/** 가입 가능한 이메일인지 — 일회용 메일 도메인과 점·플러스 변형 중복을 거부한다. */
+export function assertSignupEmailAllowed(repos: Repositories, email: string): void {
+  if (isDisposableEmail(email)) {
+    throw badRequest(DISPOSABLE_EMAIL_MESSAGE, "disposable_email");
+  }
+  const aliasOwner = repos.settings.get(canonicalEmailKey(email));
+  if (aliasOwner && !repos.users.get(aliasOwner)) {
+    // 남은 설정만 있고 회원이 없으면 잘못된 기록이므로 지우고 진행한다.
+    repos.settings.remove(canonicalEmailKey(email));
+    return;
+  }
+  if (aliasOwner) {
+    throw badRequest(DISPOSABLE_EMAIL_MESSAGE, "email_alias_taken");
+  }
 }
 
 export function signup(
@@ -26,9 +47,10 @@ export function signup(
   input: { email: string; name: string; password: string },
 ): User {
   const email = normalizeEmail(input.email);
-  if (!EMAIL.test(email)) throw badRequest("이메일 형식을 확인해 주세요.");
+  if (!EMAIL.test(email) || !isEmailFormatOk(email)) throw badRequest("이메일 형식을 확인해 주세요.");
   if (input.password.length < 8) throw badRequest("비밀번호는 8자 이상으로 정해 주세요.");
   if (repos.users.findByEmail(email)) throw badRequest("이미 가입된 이메일입니다.", "email_taken");
+  assertSignupEmailAllowed(repos, email);
 
   const now = new Date().toISOString();
   const user: User = {
@@ -43,6 +65,8 @@ export function signup(
   };
   repos.users.create(user);
   repos.settings.set(`plan:${user.ownerKey}`, "free");
+  // 같은 메일함(점·플러스 변형)의 중복 가입을 막기 위한 표식
+  repos.settings.set(canonicalEmailKey(email), user.id);
   // 신규 가입 무료 체험 크레딧(관리자 운영 설정)
   const { signupBonusProjects } = readOpsSettings(repos);
   if (signupBonusProjects > 0) {
@@ -72,7 +96,10 @@ export function loginWithGoogle(
   profile: { email: string; name?: string },
 ): { user: User; created: boolean } {
   const email = normalizeEmail(profile.email);
-  if (!EMAIL.test(email)) throw badRequest("Google 계정의 이메일을 확인하지 못했습니다.");
+  if (!EMAIL.test(email) || !isEmailFormatOk(email)) throw badRequest("Google 계정의 이메일을 확인하지 못했습니다.");
+  if (isDisposableEmail(email)) {
+    throw forbidden(DISPOSABLE_EMAIL_MESSAGE);
+  }
   const now = new Date().toISOString();
   const existing = repos.users.findByEmail(email);
   if (existing) {
@@ -100,6 +127,7 @@ export function loginWithGoogle(
     lastLoginAt: now,
   };
   repos.users.create(user);
+  repos.settings.set(canonicalEmailKey(email), user.id);
   repos.settings.set(`plan:${user.ownerKey}`, "free");
   repos.settings.set(`signup-provider:${user.id}`, "google");
   const { signupBonusProjects } = readOpsSettings(repos);
@@ -185,7 +213,10 @@ export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
     const projects = repos.projects.listByOwner(user.ownerKey);
     const projectsThisMonth = projects.filter((project) => project.createdAt >= start).length;
     const creditBonus = readCreditBonus(repos, user.ownerKey);
-    const remaining = Math.max(0, plan.monthlyProjects - projectsThisMonth + creditBonus);
+    // 같은 기기·IP 에서 무료 체험을 마친 계정은 무료 1건을 주지 않는다(운영자 화면에도 그대로 보인다).
+    const trialConsumed = plan.id === "free" && Boolean(repos.settings.get(`trial-consumed:${user.ownerKey}`));
+    const monthlyFree = trialConsumed ? 0 : plan.monthlyProjects;
+    const remaining = Math.max(0, monthlyFree - projectsThisMonth + creditBonus);
     return {
       id: user.id,
       email: user.email,
@@ -197,7 +228,7 @@ export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
       planName: plan.name,
       projects: projects.length,
       projectsThisMonth,
-      monthlyLimit: plan.monthlyProjects,
+      monthlyLimit: monthlyFree,
       creditBonus,
       remaining,
       aiSpentKrw: userAiSpend(repos, user.ownerKey, month),

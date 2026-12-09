@@ -1,16 +1,14 @@
-import { consumeGuestCreate } from "@/lib/security/rateLimit";
 import type { NextRequest } from "next/server";
 import { ZodError, z } from "zod";
-import { fail, ok, ownerFrom, withOwnerCookie, resolveOwnerKey, ownerForWrite } from "@/lib/api";
+import { fail, ok, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { badRequest, paymentRequired } from "@/lib/security/errors";
+import { badRequest, paymentRequired, unauthorized } from "@/lib/security/errors";
 import { createProject } from "@/lib/services/projectService";
 
-/** 로그인 전 체험으로 만들 수 있는 프로젝트 수 (서버 강제) */
-const GUEST_FREE_PROJECTS = 1;
 import { getStorage } from "@/lib/storage";
 import { currentUser } from "@/lib/auth/cookies";
 import { planOverview } from "@/lib/plans/service";
+import { hasUsedTrial, isTrialConsumed, recordTrialUse, trialSignals, withDeviceCookie } from "@/lib/security/trial";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,29 +43,29 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const store = repos();
-    const { ownerKey: guestOwnerKey, shouldSetCookie } = ownerForWrite(repos(), request);
-    // 로그인한 회원이면 항상 계정 소유자 키로 만든다(사용량·크레딧이 계정에 잡히도록).
     const member = currentUser(store, request);
-    const ownerKey = member ? member.ownerKey : guestOwnerKey;
+    // 비로그인 생성은 받지 않는다. 이메일 인증(또는 Google)으로 가입한 회원만 무료 1건을 쓸 수 있다.
+    if (!member) {
+      throw unauthorized(
+        "로그인 및 이메일 인증을 마친 회원만 상세페이지를 만들 수 있습니다.",
+        "login_required",
+      );
+    }
 
-    if (member) {
-      const usage = planOverview(store, member.ownerKey).usage;
-      if (usage.remaining <= 0) {
+    const signals = trialSignals(request);
+    const usage = planOverview(store, member.ownerKey, new Date(), {
+      trialConsumed: isTrialConsumed(store, member.ownerKey) || hasUsedTrial(store, signals),
+    }).usage;
+    if (usage.remaining <= 0) {
+      if (usage.limit === 0 && usage.trialConsumed) {
         throw paymentRequired(
-          `이번 달 포함 건수(${usage.limit}건)를 모두 사용했습니다. 요금제를 올리거나 사용권을 충전하면 계속 만들 수 있습니다.`,
+          "무료 체험은 같은 기기·IP에서 1회만 제공됩니다. 유료 요금제로 전환하면 바로 만들 수 있습니다.",
+          "trial_already_used",
         );
       }
-    } else {
-      // 로그인하지 않은 방문자도 소유자(브라우저)당 무료 체험 1건까지만 만들 수 있다.
-      // 서버에서 강제하지 않으면 쿠키만 지우고 무제한으로 유료 AI 를 호출할 수 있다.
-      const guestProjects = store.projects.listByOwner(ownerKey).filter((item) => !item.isSample).length;
-      if (guestProjects >= GUEST_FREE_PROJECTS) {
-        throw paymentRequired(
-          "무료 체험 1건을 모두 사용했습니다. 로그인·회원가입하면 계속 만들 수 있습니다.",
-          "guest_limit",
-        );
-      }
-      consumeGuestCreate(request);
+      throw paymentRequired(
+        `이번 달 포함 건수(${usage.limit}건)를 모두 사용했습니다. 요금제를 올리거나 사용권을 충전하면 계속 만들 수 있습니다.`,
+      );
     }
 
     let form: FormData;
@@ -98,7 +96,7 @@ export async function POST(request: NextRequest) {
     );
 
     const project = await createProject(store, getStorage(), {
-      ownerKey,
+      ownerKey: member.ownerKey,
       title: parsed.title ?? "",
       templateId: parsed.templateId,
       channelPresetId: parsed.channelPresetId,
@@ -106,7 +104,9 @@ export async function POST(request: NextRequest) {
     });
 
     const response = ok({ project }, { status: 201 });
-    return shouldSetCookie ? withOwnerCookie(response, ownerKey, request) : response;
+    // 이 기기·IP 에서 무료 체험을 썼다는 기록(다음 계정의 무료 1건을 막는다).
+    recordTrialUse(store, withDeviceCookie(response, request, signals));
+    return response;
   } catch (error) {
     return fail(error);
   }

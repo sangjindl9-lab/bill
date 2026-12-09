@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { fail, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { notFound, forbidden } from "@/lib/security/errors";
+import { assertExportAllowed } from "@/lib/plans/access";
 import { getStorage } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -23,6 +24,9 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ outputI
     if (!output) throw notFound("출력물을 찾지 못했습니다.");
     const project = store.projects.get(output.projectId);
     if (!project || !ownerKey || project.ownerKey !== ownerKey) throw forbidden();
+
+    // 출력물 파일 다운로드도 유료 요금제(또는 유료 크레딧)에서만 열린다.
+    assertExportAllowed(store, project.ownerKey);
 
     const ext = output.filename.split(".").pop() ?? "zip";
     const buffer = await getStorage().get(output.path);

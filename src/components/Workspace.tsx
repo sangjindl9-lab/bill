@@ -39,15 +39,18 @@ export default function Workspace() {
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [projectData, planData] = await Promise.all([
+      const [projectData, planData, auth] = await Promise.all([
         apiFetch<{ projects: ProjectRow[] }>("/api/projects"),
         apiFetch<PlanResponse>("/api/plans"),
+        apiFetch<{ user: unknown | null }>("/api/auth/me").catch(() => ({ user: null })),
       ]);
       setProjects(projectData.projects);
       setPlan(planData);
+      setSignedIn(Boolean(auth.user));
     } catch (err) {
       setError(err instanceof Error ? err.message : "작업실을 불러오지 못했습니다.");
     }
@@ -82,9 +85,11 @@ export default function Workspace() {
           <p>사진 1장으로 새 상품을 시작하고, 만든 상세페이지를 이어서 고칩니다.</p>
         </div>
         <div className="row">
-          <button type="button" className="btn" onClick={() => void loadSample()} disabled={loadingSample} data-testid="load-sample">
-            {loadingSample ? "샘플 만드는 중…" : "샘플 상품 불러오기"}
-          </button>
+          {signedIn !== false && (
+            <button type="button" className="btn" onClick={() => void loadSample()} disabled={loadingSample} data-testid="load-sample">
+              {loadingSample ? "샘플 만드는 중…" : "샘플 상품 불러오기"}
+            </button>
+          )}
           <a className="btn btn-primary" href="/new" data-testid="new-project-link">
             새 상품 만들기
           </a>
@@ -200,16 +205,33 @@ export default function Workspace() {
             <span className="ico" aria-hidden="true">
               🖼
             </span>
-            <h3>아직 만든 상품이 없습니다</h3>
-            <p>사진 한 장으로 시작해 보세요. 업로드만으로는 유료 AI가 호출되지 않고, 무료 체험 1건으로 완성까지 해 볼 수 있습니다.</p>
-            <div className="row" style={{ justifyContent: "center", marginTop: 6 }}>
-              <a className="btn btn-primary" href="/new">
-                첫 상품 올리기
-              </a>
-              <button type="button" className="btn" onClick={() => void loadSample()} disabled={loadingSample}>
-                샘플로 둘러보기
-              </button>
-            </div>
+            {signedIn === false ? (
+              <>
+                <h3>로그인하고 무료 1건 체험</h3>
+                <p>이메일 인증 또는 Google 로그인 후 무료 1건 체험을 시작할 수 있습니다. 무료 체험은 미리보기·편집 전용이고, 내보내기·다운로드는 유료 요금제에서 열립니다.</p>
+                <div className="row" style={{ justifyContent: "center", marginTop: 6 }}>
+                  <a className="btn btn-primary" href="/login?next=/new" data-testid="workspace-login">
+                    로그인하고 시작하기
+                  </a>
+                  <a className="btn" href="/plans">
+                    요금제 보기
+                  </a>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3>아직 만든 상품이 없습니다</h3>
+                <p>사진 한 장으로 시작해 보세요. 업로드만으로는 유료 AI가 호출되지 않고, 무료 체험 1건으로 완성까지 해 볼 수 있습니다.</p>
+                <div className="row" style={{ justifyContent: "center", marginTop: 6 }}>
+                  <a className="btn btn-primary" href="/new">
+                    첫 상품 올리기
+                  </a>
+                  <button type="button" className="btn" onClick={() => void loadSample()} disabled={loadingSample}>
+                    샘플로 둘러보기
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 

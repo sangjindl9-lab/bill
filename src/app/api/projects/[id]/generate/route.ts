@@ -4,6 +4,8 @@ import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { readAnalysis, readGeneration, runAnalyzeStep, runCopyStep, runCutStep, generationAvailability, STEP_ORDER } from "@/lib/services/generationService";
 import { repos } from "@/lib/repos";
 import { getProjectOrThrow, loadBundle } from "@/lib/services/projectService";
+import { currentUser } from "@/lib/auth/cookies";
+import { unauthorized } from "@/lib/security/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +42,13 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   try {
     const { id } = await ctx.params;
     const store = repos();
+    // AI 생성도 회원만 실행한다(비로그인·미인증 호출 차단).
+    if (!currentUser(store, request)) {
+      throw unauthorized(
+        "로그인 및 이메일 인증을 마친 회원만 상세페이지를 만들 수 있습니다.",
+        "login_required",
+      );
+    }
     const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, requestSchema);
     const key = body.idempotencyKey ? `${body.step}-${project.id}-${body.idempotencyKey}` : undefined;

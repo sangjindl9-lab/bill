@@ -102,6 +102,8 @@ export const LIMITS = {
   userLoginEmail: { name: "user-login-email", max: 10, windowMs: 10 * 60 * 1000 },
   /** 회원가입: IP 당 1시간 10회 */
   signupIp: { name: "signup-ip", max: envInt("NDP_SIGNUP_HOURLY_IP_LIMIT", 10), windowMs: 60 * 60 * 1000 },
+  /** 이메일 인증번호 발송: IP 당 1시간 20회 (같은 메일은 60초 쿨다운) */
+  emailCodeIp: { name: "email-code-ip", max: envInt("NDP_EMAIL_CODE_HOURLY_IP_LIMIT", 20), windowMs: 60 * 60 * 1000 },
   /** 손님 프로젝트 생성: IP 당 하루 N회 (쿠키를 지워 무료 건수를 되풀이해 받는 것을 막는다) */
   guestCreateIp: { name: "guest-create-ip", max: envInt("NDP_GUEST_DAILY_IP_LIMIT", 5), windowMs: 24 * 60 * 60 * 1000 },
   /** AI 명령·대화 수정·색감 추출의 외부 호출: 소유자 당 10분 30회 */

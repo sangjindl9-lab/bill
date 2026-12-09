@@ -63,6 +63,11 @@ export const config = {
   translateEndpoint: process.env.NDP_TRANSLATE_ENDPOINT || "",
   translateKey: process.env.NDP_TRANSLATE_API_KEY || "",
 
+  /** ── 메일 발송(Resend) — 회원가입 이메일 인증 ── */
+  // 키는 Railway 환경변수로만 둔다. 없으면 인증번호 발송이 닫히고, 가입은 기존처럼 열린다.
+  resendApiKey: (process.env.RESEND_API_KEY || "").trim(),
+  mailFrom: (process.env.MAIL_FROM || "").trim() || "누구나 상세 페이지 <lee@ieumerp.kr>",
+
   /** ── Google 로그인(OAuth 2.0) ── */
   // 클라이언트 ID·시크릿은 Railway 환경변수로만 둔다(공개 저장소).
   googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),

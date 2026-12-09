@@ -4,6 +4,7 @@ import { fail, ok, readJson, resolveOwnerKey } from "@/lib/api";
 import { repos } from "@/lib/repos";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { exportProject } from "@/lib/services/exportService";
+import { assertExportAllowed } from "@/lib/plans/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     const store = repos();
     const project = getProjectOrThrow(store, id, resolveOwnerKey(store, request));
     const body = await readJson(request, schema);
+
+    // 무료 체험은 미리보기·편집까지 — 실제 내보내기 파일은 유료 요금제에서만 만든다.
+    assertExportAllowed(store, project.ownerKey);
 
     const output = await exportProject(store, project, {
       kind: body.kind,

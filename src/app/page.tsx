@@ -106,8 +106,12 @@ const FAQ = [
     a: "결과물에는 제작사 푸터·안전결제 배너·워터마크가 들어가지 않습니다. 초안 출력에만 미리보기 표시가 붙고, 승인 후 판매용 출력에는 붙지 않습니다.",
   },
   {
+    q: "무료 체험으로 어디까지 할 수 있나요?",
+    a: "이메일 인증 또는 Google 로그인 후 사진 1장으로 AI 상세페이지 1건을 만들고 미리보기·직접 편집까지 해 볼 수 있습니다. 실제 이미지·HTML 내보내기와 다운로드는 유료 요금제에서 열립니다. 같은 기기·IP에서는 무료 체험 1건이 한 번만 제공됩니다.",
+  },
+  {
     q: "요금은 어떻게 내나요?",
-    a: "무료 체험(월 1건)으로 카드 등록 없이 시작하고, 이후 스타터 19,900원 / 셀러 프로 49,000원 / 팀·대행 129,000원 중에서 고릅니다. 지금은 PG 결제를 연결하기 전이라 실제 결제 없이 화면 안내로만 동작합니다.",
+    a: "로그인 후 무료 1건(미리보기·편집 전용)으로 시작하고, 이후 스타터 19,900원 / 셀러 프로 49,000원 / 팀·대행 129,000원 중에서 고릅니다. 내보내기·다운로드는 유료 플랜에서 열립니다. 지금은 PG 결제를 연결하기 전이라 실제 결제 없이 화면 안내로만 동작합니다.",
   },
   {
     q: "내 상품 사진과 정보는 안전한가요?",
@@ -151,7 +155,7 @@ export default async function LandingPage() {
             </p>
             <div className="lp-hero-cta">
               <a className="btn btn-primary btn-lg" href="/new" data-testid="landing-cta-start">
-                무료로 상세페이지 만들기
+                무료 체험 시작하기
               </a>
               <a className="btn btn-outline btn-lg" href="/workspace" data-testid="landing-cta-workspace">
                 작업실 들어가기
@@ -159,8 +163,8 @@ export default async function LandingPage() {
             </div>
             <div className="lp-hero-micro">
               <span>카드 등록 없이 시작</span>
-              <span>무료 1건</span>
-              <span>수정은 평생 0코인</span>
+              <span>로그인 후 무료 1건</span>
+              <span>내보내기는 유료 플랜</span>
             </div>
             <div className="lp-stats">
               <div className="lp-stat">
@@ -408,13 +412,13 @@ export default async function LandingPage() {
             <p>사진 한 장으로 시작해 보세요. 만드는 데 2분, 고치는 데 0원입니다.</p>
             <div className="lp-hero-cta">
               <a className="btn btn-primary btn-lg" href="/new">
-                무료로 상세페이지 만들기
+                무료 체험 시작하기
               </a>
               <a className="btn btn-outline btn-lg" href="/workspace">
                 내 작업실 보기
               </a>
             </div>
-            <div className="lp-cta-micro">카드 등록 없이 · 무료 1건 · 수정 무제한 0코인</div>
+            <div className="lp-cta-micro">카드 등록 없이 · 로그인 후 무료 1건(미리보기·편집) · 내보내기는 유료 플랜</div>
           </div>
         </div>
       </section>

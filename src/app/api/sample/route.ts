@@ -1,13 +1,12 @@
-import { consumeGuestCreate } from "@/lib/security/rateLimit";
 import { currentUser } from "@/lib/auth/cookies";
 import fs from "node:fs";
 import path from "node:path";
 import type { NextRequest } from "next/server";
-import { fail, ok, ownerFrom, withOwnerCookie, ownerForWrite } from "@/lib/api";
+import { fail, ok } from "@/lib/api";
 import { getTemplate } from "@/lib/domain/templates";
 import { generateDraft } from "@/lib/draft";
 import { repos } from "@/lib/repos";
-import { HttpError, badRequest } from "@/lib/security/errors";
+import { HttpError, badRequest, unauthorized } from "@/lib/security/errors";
 import { createProject, addFact, updateFact } from "@/lib/services/projectService";
 import { getStorage } from "@/lib/storage";
 
@@ -17,15 +16,22 @@ export const dynamic = "force-dynamic";
 /** 권리 문제가 없는 샘플 상품(도형으로 그린 텀블러)으로 프로젝트를 만든다. */
 export async function POST(request: NextRequest) {
   try {
-    const { ownerKey, shouldSetCookie } = ownerForWrite(repos(), request);
+    const store = repos();
+    // 샘플도 프로젝트를 만드는 일이므로 회원만 허용한다.
+    const member = currentUser(store, request);
+    if (!member) {
+      throw unauthorized(
+        "로그인 및 이메일 인증을 마친 회원만 상세페이지를 만들 수 있습니다.",
+        "login_required",
+      );
+    }
+    const ownerKey = member.ownerKey;
     const dir = path.join(process.cwd(), "samples");
     const front = path.join(dir, "tumbler-front.png");
     const detail = path.join(dir, "tumbler-detail.png");
     if (!fs.existsSync(front) || !fs.existsSync(detail)) {
       throw badRequest("샘플 이미지가 없습니다. `npm run samples` 로 샘플을 만든 뒤 다시 시도해 주세요.");
     }
-
-    const store = repos();
 
     // 샘플은 무료 크레딧에서 제외하지만, 반복 호출로 유료 AI 를 계속 돌리지 못하게 빈도를 제한한다.
     const windowMs = 10 * 60 * 1000;
@@ -35,8 +41,6 @@ export async function POST(request: NextRequest) {
     if (recentSamples >= 3) {
       throw new HttpError(429, "샘플은 10분에 3번까지 만들 수 있습니다. 잠시 후 다시 시도해 주세요.", "sample_rate_limited");
     }
-
-    if (!currentUser(store, request)) consumeGuestCreate(request);
 
     const project = await createProject(store, getStorage(), {
       sample: true,
@@ -92,8 +96,7 @@ export async function POST(request: NextRequest) {
     );
     store.projects.update(project.id, { status: "needs_review" });
 
-    const response = ok({ project: store.projects.get(project.id) }, { status: 201 });
-    return shouldSetCookie ? withOwnerCookie(response, ownerKey, request) : response;
+    return ok({ project: store.projects.get(project.id) }, { status: 201 });
   } catch (error) {
     return fail(error);
   }

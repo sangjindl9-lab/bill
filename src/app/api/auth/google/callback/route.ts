@@ -6,6 +6,7 @@ import { bindOwnerCookie, clearAdminCookie, currentUser, setUserCookie } from "@
 import { loginWithGoogle } from "@/lib/services/authService";
 import { claimGuestWork } from "@/lib/services/claimService";
 import { readOwner } from "@/lib/security/session";
+import { markTrialConsumed, trialSignals, withDeviceCookie } from "@/lib/security/trial";
 import { GOOGLE_NEXT_COOKIE, GOOGLE_STATE_COOKIE, googleRedirectUri, publicUrl } from "@/lib/auth/google";
 
 
@@ -85,6 +86,8 @@ export async function GET(request: NextRequest) {
     return failTo(request, "google_login_failed");
   }
   claimGuestWork(store, guestOwnerKey, result.user.ownerKey);
+  // Google 이 이메일 소유를 확인해 주었으므로 인증 완료로 기록한다.
+  store.settings.set(`email-verified:${result.user.id}`, new Date().toISOString());
 
   const nextCookie = request.cookies.get(GOOGLE_NEXT_COOKIE)?.value;
   const next = nextCookie && nextCookie.startsWith("/") ? nextCookie : "/workspace";
@@ -92,6 +95,9 @@ export async function GET(request: NextRequest) {
   setUserCookie(response, request, result.user.id);
   bindOwnerCookie(response, request, result.user.ownerKey);
   clearAdminCookie(response, request);
+  // 같은 기기·IP 에서 이미 무료 체험을 썼다면 이 계정의 무료 1건도 주지 않는다.
+  const signals = withDeviceCookie(response, request, trialSignals(request));
+  markTrialConsumed(store, result.user.ownerKey, signals);
   response.cookies.set({ name: GOOGLE_STATE_COOKIE, value: "", maxAge: 0, path: "/" });
   response.cookies.set({ name: GOOGLE_NEXT_COOKIE, value: "", maxAge: 0, path: "/" });
   return response;

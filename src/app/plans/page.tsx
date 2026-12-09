@@ -68,8 +68,8 @@ export default function PlansPage() {
 
       {guest && (
         <div className="notice notice-info small" data-testid="plans-guest-notice">
-          지금은 <strong>로그인하지 않은 체험 상태</strong>입니다. 무료 체험 1건으로 먼저 만들어 볼 수 있고, 로그인하면 내
-          계정의 남은 크레딧과 사용 내역이 여기에 표시됩니다. <a href="/login">로그인 · 회원가입</a>
+          지금은 <strong>로그인하지 않은 상태</strong>입니다. 이메일 인증 또는 Google 로그인 후 무료 1건(미리보기·편집
+          전용)을 체험할 수 있고, 유료 요금제로 전환하면 내보내기·다운로드가 열립니다. <a href="/login">로그인 · 회원가입</a>
         </div>
       )}
 
@@ -85,7 +85,7 @@ export default function PlansPage() {
             </div>
             <p className="small" data-testid="usage-summary">
               {guest ? (
-                <>로그인하면 내 크레딧이 표시됩니다 · 지금은 무료 체험 1건 · 출력물 {data.usage.outputs}개</>
+                <>로그인 후 무료 1건(미리보기·편집) · 출력물 {data.usage.outputs}개</>
               ) : (
                 <>
                   사용 <strong>{data.usage.projects}</strong> / {data.usage.limit}건 · 남은 {data.usage.remaining}건
@@ -164,7 +164,7 @@ export default function PlansPage() {
               ))}
             </ul>
             <p className="small muted" style={{ margin: 0 }}>
-              AI 이미지·GIF 생성에만 크레딧을 쓰고, 문구를 고치거나 내보내는 일은 몇 번을 해도 차감되지 않습니다.
+              AI 이미지·GIF 생성에만 크레딧을 쓰고, 문구를 고치거나 내보내는 일은 몇 번을 해도 차감되지 않습니다(내보내기는 유료 요금제).
             </p>
           </section>
 
@@ -194,7 +194,7 @@ export default function PlansPage() {
             <h3 style={{ margin: 0 }}>알아 두세요</h3>
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               <li>건수는 AI 상세페이지를 새로 만든 기준입니다. 텍스트·이미지 수정과 다시 내보내기는 횟수에 포함되지 않습니다.</li>
-              <li>무료 체험은 1건이며 카드 등록 없이 시작합니다.</li>
+              <li>무료 체험은 1건이며 미리보기·편집 전용입니다. 내보내기·다운로드는 유료 요금제에서 열립니다. 같은 기기·IP에서는 1회만 제공됩니다.</li>
               <li>중간에 플랜을 바꿔도 남은 기간은 일할 계산 없이 다음 결제일부터 새 플랜이 적용됩니다.</li>
               <li>실제 PG 결제·구독 활성화는 아직 연결하지 않았습니다.</li>
             </ul>

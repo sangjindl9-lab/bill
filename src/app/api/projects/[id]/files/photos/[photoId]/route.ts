@@ -4,6 +4,7 @@ import { repos } from "@/lib/repos";
 import { HttpError, notFound } from "@/lib/security/errors";
 import { getProjectOrThrow } from "@/lib/services/projectService";
 import { getStorage, storageKeys } from "@/lib/storage";
+import { assertExportAllowed } from "@/lib/plans/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +27,10 @@ export async function GET(
     const photo = store.photos.get(project.id, photoId);
     if (!photo) throw notFound("사진을 찾지 못했습니다.");
 
+    // 화면 표시(인라인)는 허용하고, 파일로 내려받기(?download=1)만 유료 요금제로 제한한다.
+    const download = request.nextUrl.searchParams.get("download") === "1";
+    if (download) assertExportAllowed(store, project.ownerKey);
+
     const derivativeId = request.nextUrl.searchParams.get("derivative");
     const storage = getStorage();
     let buffer: Buffer;
@@ -47,7 +52,6 @@ export async function GET(
     if (!buffer) throw notFound("사진 파일이 없습니다.");
     if (!MIME[ext]) throw new HttpError(415, "지원하지 않는 이미지 형식입니다.");
 
-    const download = request.nextUrl.searchParams.get("download") === "1";
     const asciiFallback = photo.originalName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'");
 
     return new Response(new Uint8Array(buffer), {
