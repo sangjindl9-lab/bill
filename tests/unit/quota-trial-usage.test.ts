@@ -217,14 +217,29 @@ describe("[P1] 삭제해도 복구되지 않는 영속 사용량", () => {
     expect(planOverview(repos, ownerKey, december).usage.remaining).toBe(9);
   });
 
-  it("월 구분이 없던 예전 크레딧 기록은 이번 달로 한 번만 옮긴다", async () => {
+  it("월 구분이 없던 예전 크레딧 기록은 그 기록이 쌓인 달(2026-12)로 한 번만 옮긴다", async () => {
     const repos = createRepositories(getDb());
     const ownerKey = `usage-credit-legacy-${randomUUID().slice(0, 8)}`;
     repos.settings.set(`credit-extra:${ownerKey}`, "2");
+    const december = new Date("2026-12-20T00:00:00.000Z");
 
-    expect(extraCreditsUsed(repos, ownerKey)).toBe(2);
+    expect(extraCreditsUsed(repos, ownerKey, december)).toBe(2);
     expect(repos.settings.get(`credit-extra:${ownerKey}`)).toBeNull();
-    expect(extraCreditsUsed(repos, ownerKey)).toBe(2);
+    expect(extraCreditsUsed(repos, ownerKey, december)).toBe(2);
+    // 다음 달에는 넘어오지 않는다.
+    expect(extraCreditsUsed(repos, ownerKey, new Date("2027-01-05T00:00:00.000Z"))).toBe(0);
+  });
+
+  it("예전 크레딧 기록을 다음 달 이후에 처음 읽으면 새 달 사용량으로 잡지 않고 버린다", async () => {
+    const repos = createRepositories(getDb());
+    const ownerKey = `usage-credit-legacy-late-${randomUUID().slice(0, 8)}`;
+    repos.settings.set(`plan:${ownerKey}`, "starter");
+    repos.settings.set(`credit-extra:${ownerKey}`, "4");
+    const january = new Date("2027-01-05T00:00:00.000Z");
+
+    expect(extraCreditsUsed(repos, ownerKey, january)).toBe(0);
+    expect(repos.settings.get(`credit-extra:${ownerKey}`)).toBeNull();
+    expect(planOverview(repos, ownerKey, january).usage.remaining).toBe(10);
   });
 });
 

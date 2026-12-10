@@ -18,8 +18,7 @@ import { logInfo } from "@/lib/security/redact";
 import { getStorage, storageKeys, type FileStorage } from "@/lib/storage";
 import { loadBundle } from "@/lib/services/projectService";
 import { keepBannerBlocks } from "@/lib/services/bannerService";
-import { extraCreditsUsed, spendExtraCredit } from "@/lib/plans/service";
-import { effectivePlans } from "@/lib/services/opsService";
+import { planOverview, spendExtraCredit } from "@/lib/plans/service";
 
 /**
  * '사진 1장 → 완성된 상세페이지' 한 번의 생성 흐름.
@@ -609,15 +608,9 @@ export async function runCutStep(
   );
   let chargedExtra = false;
   if (regenerating) {
-    const planId = repos.settings.get(`plan:${project.ownerKey}`) ?? "free";
-    const plan = effectivePlans(repos).find((item) => item.id === planId) ?? effectivePlans(repos)[0];
-    const limit = Math.max(1, plan?.monthlyProjects ?? 1);
-    const bonus = Number(repos.settings.get(`credit-bonus:${project.ownerKey}`) ?? 0) || 0;
-    const usedExtra = extraCreditsUsed(repos, project.ownerKey);
-    const projectsThisMonth = repos.projects
-      .listByOwner(project.ownerKey)
-      .filter((item) => item.createdAt >= new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString()).length;
-    if (limit + bonus - projectsThisMonth - usedExtra <= 0) {
+    // 요금제 화면과 같은 기준으로 남은 건수를 본다: 삭제해도 줄지 않는 누적 사용량 + 이번 주기 재생성분.
+    // (예전에는 지금 남아 있는 프로젝트만 세어, 프로젝트를 지우면 재생성 크레딧이 되살아났다)
+    if (planOverview(repos, project.ownerKey).usage.remaining <= 0) {
       throw new HttpError(
         402,
         "이미지를 새로 만들 크레딧이 없습니다. AI 명령·직접 편집·템플릿 변경·내보내기는 크레딧 없이 계속 쓸 수 있습니다. 충전하면 컷을 다시 만들 수 있습니다.",

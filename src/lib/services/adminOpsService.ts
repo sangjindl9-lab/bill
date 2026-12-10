@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { clearPlanTerm, currentPlanId } from "@/lib/plans/term";
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "@/lib/config";
@@ -295,9 +296,10 @@ export async function refundPayment(
     creditRevoked = current - next;
     repos.settings.set(`credit-bonus:${payment.ownerKey}`, String(next));
   } else {
-    const currentPlan = (repos.settings.get(`plan:${payment.ownerKey}`) ?? "free") as PlanId;
+    const currentPlan = currentPlanId(repos, payment.ownerKey) as PlanId;
     if (currentPlan === payment.itemId) {
       repos.settings.set(`plan:${payment.ownerKey}`, "free");
+      clearPlanTerm(repos, payment.ownerKey);
       planRevoked = currentPlan;
     }
   }

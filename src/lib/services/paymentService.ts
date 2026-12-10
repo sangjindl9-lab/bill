@@ -15,6 +15,7 @@ import type { Repositories } from "@/lib/repositories";
 import { badRequest, conflict, notFound } from "@/lib/security/errors";
 import { hmacHex } from "@/lib/services/authService";
 import { effectivePlans } from "@/lib/services/opsService";
+import { PLAN_TERM_DAYS, grantPaidPlan } from "@/lib/plans/term";
 
 /**
  * PG 연결 설정과 결제.
@@ -136,7 +137,7 @@ export function itemFor(repos: Repositories, itemKind: PaymentItemKind, itemId: 
     const plan = effectivePlans(repos).find((item) => item.id === itemId);
     if (!plan) throw badRequest("없는 요금제입니다.");
     if (plan.priceKrw <= 0) throw badRequest("무료 요금제는 결제가 필요하지 않습니다.");
-    return { name: `${plan.name} 요금제 (월 ${plan.monthlyProjects}건)`, amountKrw: plan.priceKrw };
+    return { name: `${plan.name} 요금제 ${PLAN_TERM_DAYS}일 이용권 (${plan.monthlyProjects}건)`, amountKrw: plan.priceKrw };
   }
   const pack = CREDIT_PACKS.find((item) => item.id === itemId);
   if (!pack) throw badRequest("없는 크레딧 상품입니다.");
@@ -175,7 +176,8 @@ export function applyPaidOrder(repos: Repositories, payment: Payment): Payment {
   if (payment.status === "paid") return payment;
 
   if (payment.itemKind === "plan") {
-    repos.settings.set(`plan:${payment.ownerKey}`, payment.itemId);
+    // 결제 1회 = 30일 이용권. 기간이 끝나면 무료로 돌아간다(같은 요금제를 다시 결제하면 이어 붙는다).
+    grantPaidPlan(repos, payment.ownerKey, payment.itemId);
   } else {
     const pack = CREDIT_PACKS.find((item) => item.id === payment.itemId);
     const current = Number(repos.settings.get(`credit-bonus:${payment.ownerKey}`) ?? 0) || 0;
@@ -339,7 +341,7 @@ export function pgClientConfig(repos: Repositories): { provider: PgProvider; mod
 export const PAYMENT_POLICY = {
   notice: "결제는 PG 승인 완료 후에만 반영됩니다. 승인되지 않은 주문은 대기로 남고 크레딧이 늘지 않습니다.",
   refund: "디지털 상품 특성상 결제 후 생성 전이라면 전액 환불, 생성이 시작된 뒤에는 사용한 크레딧을 제외하고 환불합니다.",
-  credit: "월 제공 크레딧은 해당 결제 주기에만 사용할 수 있으며 다음 달로 이월되지 않습니다.",
+  credit: "요금제는 결제일부터 30일 동안 이용할 수 있고, 자동으로 다시 결제되지 않습니다. 기간이 끝나면 무료 플랜으로 돌아가며, 포함 건수는 해당 30일에만 쓸 수 있고 이월되지 않습니다.",
   termsVersion: "2026-12-09",
 };
 

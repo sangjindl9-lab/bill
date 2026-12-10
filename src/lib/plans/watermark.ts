@@ -43,16 +43,44 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/** 한 칸짜리 타일(대각선 글자) — composite 의 tile 옵션으로 이미지 전체에 반복된다. */
-export function watermarkTileSvg(tileWidth: number, tileHeight: number, text = WATERMARK_TEXT): string {
-  const fontSize = Math.max(13, Math.min(34, Math.round(tileWidth * 0.052)));
+/** 워터마크 글자 길이(em 단위 어림값) — 한글 12자 + 띄어쓰기·가운뎃점 */
+const TEXT_EMS = 13.5;
+const ANGLE_DEG = -28;
+
+/** 글자 크기에서 타일 크기를 정한다: 가로는 기울인 글자 한 줄이 들어갈 만큼, 세로는 3.4줄 간격. */
+export function watermarkTileSize(fontSize: number): { width: number; height: number } {
+  const rad = (Math.abs(ANGLE_DEG) * Math.PI) / 180;
+  return {
+    width: Math.round(TEXT_EMS * fontSize * Math.cos(rad) + 1.5 * fontSize),
+    height: Math.round(3.4 * fontSize),
+  };
+}
+
+/**
+ * 한 칸짜리 타일(대각선 글자) — composite 의 tile 옵션으로 이미지 전체에 반복된다.
+ * 기울인 글자는 타일 밖으로 넘치므로 이웃 칸 위치에도 같은 글자를 그려 이음매 없이 이어지게 한다.
+ * 줄 간격을 좁혀(약 3줄) 상품 위에도 여러 줄이 지나가고, 흰 글자에 어두운 테두리를 둘러
+ * 밝은 배경·어두운 배경 어디서나 읽힌다(잘라 내거나 지우기 어렵게).
+ */
+export function watermarkTileSvg(tileWidth: number, tileHeight: number, text = WATERMARK_TEXT, fontSize?: number): string {
+  const size = fontSize ?? Math.max(13, Math.round(tileHeight / 3.4));
+  const stroke = Math.max(1.4, size * 0.1).toFixed(1);
   const label = escapeXml(text);
+  const copies: string[] = [];
+  for (const dx of [-1, 0, 1]) {
+    for (const dy of [-1, 0, 1]) {
+      const x = tileWidth / 2 + dx * tileWidth;
+      const y = tileHeight / 2 + dy * tileHeight;
+      copies.push(
+        `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ANGLE_DEG} ${x} ${y})">${label}</text>`,
+      );
+    }
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${tileWidth}" height="${tileHeight}" viewBox="0 0 ${tileWidth} ${tileHeight}">
-  <g transform="rotate(-30 ${tileWidth / 2} ${tileHeight / 2})" opacity="0.42">
-    <text x="${tileWidth / 2}" y="${tileHeight / 2}" text-anchor="middle" dominant-baseline="middle"
-      font-family="Noto Sans CJK KR, Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif"
-      font-size="${fontSize}" font-weight="700" fill="#ffffff" stroke="#111111" stroke-width="0.9"
-      paint-order="stroke">${label}</text>
+  <g opacity="0.5" font-family="Noto Sans CJK KR, Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif"
+    font-size="${size}" font-weight="700" fill="#ffffff" stroke="#111111" stroke-opacity="0.7" stroke-width="${stroke}"
+    paint-order="stroke">
+    ${copies.join("\n    ")}
   </g>
 </svg>`;
 }
@@ -98,9 +126,10 @@ export async function watermarkImage(
   if (!width || !height) return { buffer, mime };
 
   // 화면 크기에 상관없이 글자가 읽히도록 타일 크기를 원본 폭에 맞춘다.
-  const tileWidth = Math.max(260, Math.min(560, Math.round(width / 2.6)));
-  const tileHeight = Math.max(150, Math.round(tileWidth * 0.62));
-  const tile = Buffer.from(watermarkTileSvg(tileWidth, tileHeight));
+  // 화면 크기에 상관없이 읽히도록 글자 크기를 원본 폭에 맞춘다(1200px 에서 약 26px, 줄 간격 약 90px).
+  const fontSize = Math.max(14, Math.min(40, Math.round(width * 0.022)));
+  const { width: tileWidth, height: tileHeight } = watermarkTileSize(fontSize);
+  const tile = Buffer.from(watermarkTileSvg(tileWidth, tileHeight, WATERMARK_TEXT, fontSize));
 
   let pipeline = sharp(buffer, { animated: false }).composite([{ input: tile, tile: true, blend: "over" }]);
   if (ext === "jpg") pipeline = pipeline.jpeg({ quality: 84, mozjpeg: true });

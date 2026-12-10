@@ -17,6 +17,7 @@ import {
 import { newOwnerKey } from "@/lib/security/session";
 import { isTrialConsumed } from "@/lib/security/trial";
 import { projectsUsedThisMonth } from "@/lib/plans/usage";
+import { clearPlanTerm, currentPlanId } from "@/lib/plans/term";
 
 /**
  * 회원 가입·로그인·관리자 인증과 회원 관리.
@@ -230,7 +231,8 @@ export function memberRows(repos: Repositories, now = new Date()): MemberRow[] {
   const month = start.slice(0, 7);
   const plans = effectivePlans(repos);
   return repos.users.list().map((user) => {
-    const stored = repos.settings.get(`plan:${user.ownerKey}`) ?? "free";
+    // 결제 이용 기간이 지난 요금제는 무료로 되돌린 값을 읽는다.
+    const stored = currentPlanId(repos, user.ownerKey, now);
     const plan = plans.find((item) => item.id === stored) ?? plans[0];
     const projects = repos.projects.listByOwner(user.ownerKey);
     // 이번 달 사용 건수는 지워도 줄지 않는 누적 카운터로 센다(요금제 화면과 같은 기준).
@@ -354,6 +356,8 @@ export function updateMember(repos: Repositories, memberId: string, patch: Membe
     const plan = effectivePlans(repos).find((item) => item.id === patch.planId);
     if (!plan) throw badRequest("없는 요금제입니다.");
     repos.settings.set(`plan:${user.ownerKey}`, plan.id);
+    // 관리자가 직접 지정한 요금제는 결제 이용 기간과 무관하게, 관리자가 다시 바꿀 때까지 유지한다.
+    clearPlanTerm(repos, user.ownerKey);
   }
 
   if (typeof patch.creditDelta === "number" && patch.creditDelta !== 0) {

@@ -22,6 +22,7 @@ interface PlanResponse {
     bonus?: number;
   };
   billing: { enabled: boolean; message: string; overagePolicy: string };
+  planExpiresAt?: string | null;
 }
 
 function won(value: number): string {
@@ -94,6 +95,12 @@ export default function PlansPage() {
                 </>
               )}
             </p>
+            {!guest && data.planExpiresAt && (
+              <p className="small" data-testid="plan-expires">
+                {data.currentPlan.name} 요금제 이용 기간: <strong>{new Date(data.planExpiresAt).toLocaleDateString("ko-KR")}</strong>까지.
+                자동으로 다시 결제되지 않으며, 기간이 끝나면 무료 플랜으로 돌아갑니다.
+              </p>
+            )}
             <p className="small muted">{data.billing.message}</p>
             <p className="small muted">{data.billing.overagePolicy}</p>
           </section>
