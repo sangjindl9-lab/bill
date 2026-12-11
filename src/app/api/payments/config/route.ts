@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api";
 import { repos } from "@/lib/repos";
-import { PAYMENT_POLICY, pgClientConfig } from "@/lib/services/paymentService";
+import { PAYMENT_POLICY, NICEPAY_JS_SDK_URL, pgClientConfig } from "@/lib/services/paymentService";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
       mode: config.mode,
       clientKey: config.ready ? config.clientKey : "",
       ready: config.ready,
+      scriptUrl: NICEPAY_JS_SDK_URL,
       policy: PAYMENT_POLICY,
     });
   } catch (error) {

@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { config, effectiveMonthlyBudgetKrw } from "@/lib/config";
 import {
   EMPTY_PG_CONFIG,
-  PG_MODE_LABEL,
   PG_PROVIDER_LABEL,
+  pgModeLabel,
   type Payment,
   type PaymentItemKind,
   type PgConfig,
@@ -26,13 +26,41 @@ import { PLAN_TERM_DAYS, grantPaidPlan } from "@/lib/plans/term";
 
 const PG_SETTINGS_KEY = "pg:config";
 
+/** 나이스페이먼츠 결제창 JS SDK (샌드박스·운영 공통) */
+export const NICEPAY_JS_SDK_URL = "https://pay.nicepay.co.kr/v1/js/";
+/** 나이스페이먼츠 승인·취소 API 호스트 — 테스트 키는 sandbox-api 로 간다. */
+export function nicepayApiBase(mode: PgMode): string {
+  return mode === "live" ? "https://api.nicepay.co.kr" : "https://sandbox-api.nicepay.co.kr";
+}
+
+/** Authorization: Basic Base64(clientKey + ":" + secretKey) */
+export function nicepayBasicAuth(clientKey: string, secretKey: string): string {
+  return `Basic ${Buffer.from(`${clientKey}:${secretKey}`).toString("base64")}`;
+}
+
+/**
+ * 인증 응답 위변조 검증값 — hex(sha256(authToken + clientId + amount + SecretKey)).
+ * amount 는 나이스페이먼츠가 돌려준 문자열 그대로 넣어야 한다.
+ */
+export function nicepayAuthSignature(input: {
+  authToken: string;
+  clientId: string;
+  amount: string;
+  secretKey: string;
+}): string {
+  return createHash("sha256")
+    .update(`${input.authToken}${input.clientId}${input.amount}${input.secretKey}`)
+    .digest("hex");
+}
+
 export function readPgConfig(repos: Repositories): PgConfig {
   const raw = repos.settings.get(PG_SETTINGS_KEY);
   if (!raw) return { ...EMPTY_PG_CONFIG };
   try {
     const parsed = JSON.parse(raw) as Partial<PgConfig>;
     return {
-      provider: parsed.provider === "portone" ? "portone" : "toss",
+      provider:
+        parsed.provider === "nicepay" ? "nicepay" : parsed.provider === "portone" ? "portone" : "toss",
       mode: parsed.mode === "live" ? "live" : "test",
       clientKey: parsed.clientKey ?? "",
       secretKey: parsed.secretKey ?? "",
@@ -74,21 +102,29 @@ export interface PgStatus {
 export function pgStatus(repos: Repositories): PgStatus {
   const pg = readPgConfig(repos);
   const configured = Boolean(pg.clientKey && pg.secretKey);
+  const modeLabel = pgModeLabel(pg.provider, pg.mode);
   return {
     provider: pg.provider,
     providerLabel: PG_PROVIDER_LABEL[pg.provider],
     mode: pg.mode,
-    modeLabel: PG_MODE_LABEL[pg.mode],
+    modeLabel,
     configured,
     statusText: configured
-      ? `${PG_PROVIDER_LABEL[pg.provider]} ${PG_MODE_LABEL[pg.mode]} · 키 저장됨`
-      : "미연동(테스트 준비) — PG 키를 등록하면 결제창을 열 수 있습니다.",
+      ? `${PG_PROVIDER_LABEL[pg.provider]} ${modeLabel} · 키 저장됨`
+      : pubkeyNotice(pg.provider),
     clientKeyMasked: mask(pg.clientKey),
     hasSecretKey: Boolean(pg.secretKey),
     hasWebhookSecret: Boolean(pg.webhookSecret),
     updatedAt: pg.updatedAt,
     checkoutReady: configured,
   };
+}
+
+function pubkeyNotice(provider: PgProvider): string {
+  if (provider === "nicepay") {
+    return "미연동(테스트 준비) — 나이스페이먼츠 Client Key·Secret Key를 등록하면 결제창을 열 수 있습니다.";
+  }
+  return "미연동(테스트 준비) — PG 키를 등록하면 결제창을 열 수 있습니다.";
 }
 
 export interface PgConfigInput {
@@ -101,7 +137,10 @@ export interface PgConfigInput {
 
 export function savePgConfig(repos: Repositories, input: PgConfigInput): PgStatus {
   const current = readPgConfig(repos);
-  const provider: PgProvider = input.provider === "portone" ? "portone" : input.provider === "toss" ? "toss" : current.provider;
+  const provider: PgProvider =
+    input.provider === "nicepay" || input.provider === "portone" || input.provider === "toss"
+      ? input.provider
+      : current.provider;
   const mode: PgMode = input.mode === "live" ? "live" : input.mode === "test" ? "test" : current.mode;
   // 빈 문자열은 "그대로 두기", '-' 는 "지우기" 로 다룬다.
   const nextValue = (value: string | undefined, previous: string) => {
@@ -240,6 +279,11 @@ async function verifyWithProvider(
   input: { paymentKey?: string; amountKrw?: number },
 ): Promise<VerifyResult> {
   try {
+    if (pg.provider === "nicepay") {
+      const tid = input.paymentKey;
+      if (!tid) return { ok: false, reason: "거래 ID(tid)가 없습니다." };
+      return await approveNicepayPayment(pg, payment, tid);
+    }
     if (pg.provider === "toss") {
       if (!input.paymentKey) return { ok: false, reason: "paymentKey 가 없습니다." };
       const response = await fetch("https://api.tosspayments.com/v1/payments/confirm", {
@@ -287,6 +331,157 @@ async function verifyWithProvider(
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : "결제 승인 요청에 실패했습니다." };
   }
+}
+
+/* ─────────────────── 나이스페이먼츠 (Server 승인 모델) ─────────────────── */
+
+/** 결제창이 returnUrl 로 POST 하는 인증 응답 (application/x-www-form-urlencoded) */
+export interface NicepayAuthResponse {
+  authResultCode?: string;
+  authResultMsg?: string;
+  tid?: string;
+  clientId?: string;
+  orderId?: string;
+  amount?: string;
+  authToken?: string;
+  signature?: string;
+  isBill?: string;
+}
+
+/**
+ * 승인 API — POST {sandbox-}api.nicepay.co.kr/v1/payments/{tid}.
+ * 바디의 amount 는 우리 DB 주문 금액만 넣는다(응답으로 받은 금액을 그대로 돌려쓰지 않는다).
+ */
+export async function approveNicepayPayment(pg: PgConfig, payment: Payment, tid: string): Promise<VerifyResult> {
+  try {
+    const response = await fetch(`${nicepayApiBase(pg.mode)}/v1/payments/${encodeURIComponent(tid)}`, {
+      method: "POST",
+      headers: {
+        Authorization: nicepayBasicAuth(pg.clientKey, pg.secretKey),
+        "Content-Type": "application/json;charset=utf-8",
+      },
+      body: JSON.stringify({ amount: payment.amountKrw }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      resultCode?: string;
+      resultMsg?: string;
+      status?: string;
+      amount?: number;
+      orderId?: string;
+      receiptUrl?: string | null;
+    };
+    if (!response.ok) {
+      return { ok: false, reason: body.resultMsg ?? `나이스페이먼츠 승인 실패(HTTP ${response.status})` };
+    }
+    if (body.resultCode !== "0000") {
+      return { ok: false, reason: `${body.resultMsg ?? "나이스페이먼츠 승인 실패"} (${body.resultCode ?? "?"})` };
+    }
+    if (body.status !== "paid") return { ok: false, reason: `결제 상태가 ${body.status ?? "알 수 없음"} 입니다.` };
+    if (typeof body.amount === "number" && body.amount !== payment.amountKrw) {
+      return { ok: false, reason: "승인된 금액이 주문 금액과 다릅니다." };
+    }
+    if (body.orderId && body.orderId !== payment.orderId) {
+      return { ok: false, reason: "승인된 주문번호가 주문 정보와 다릅니다." };
+    }
+    return { ok: true, paymentKey: tid, receiptUrl: body.receiptUrl ?? undefined };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : "나이스페이먼츠 승인 요청에 실패했습니다." };
+  }
+}
+
+export interface NicepayCompleteResult {
+  ok: boolean;
+  code: string;
+  message: string;
+  orderId: string | null;
+  payment: Payment | null;
+}
+
+/**
+ * 결제창 인증 응답(returnUrl POST) → 금액·주문번호·signature 검증 → 승인 API.
+ * 어떤 경우에도 "승인 없는 완료"로 꾸미지 않는다. 승인 성공일 때만 applyPaidOrder 로 크레딧·플랜을 반영한다.
+ */
+export async function completeNicepayPayment(
+  repos: Repositories,
+  params: NicepayAuthResponse,
+  approver?: (pg: PgConfig, payment: Payment, tid: string) => Promise<VerifyResult>,
+): Promise<NicepayCompleteResult> {
+  const orderId = (params.orderId ?? "").trim();
+  if (!orderId) {
+    return { ok: false, code: "order_id_missing", message: "주문번호가 전달되지 않았습니다.", orderId: null, payment: null };
+  }
+  const payment = repos.payments.getByOrderId(orderId);
+  if (!payment) {
+    return { ok: false, code: "order_not_found", message: "주문을 찾을 수 없습니다.", orderId, payment: null };
+  }
+  if (payment.status === "paid") {
+    return { ok: true, code: "already_paid", message: "이미 승인된 주문입니다.", orderId, payment };
+  }
+
+  const pg = readPgConfig(repos);
+  if (pg.provider !== "nicepay" || !pg.clientKey || !pg.secretKey) {
+    return {
+      ok: false,
+      code: "pg_not_configured",
+      message: "나이스페이먼츠 키가 등록되지 않아 결제를 승인하지 않았습니다.",
+      orderId,
+      payment,
+    };
+  }
+
+  const fail = (code: string, reason: string): NicepayCompleteResult => {
+    repos.payments.update(payment.id, { status: "failed", failureReason: reason });
+    return { ok: false, code, message: reason, orderId, payment: repos.payments.get(payment.id) ?? payment };
+  };
+
+  if ((params.authResultCode ?? "") !== "0000") {
+    return fail(
+      "auth_failed",
+      `결제창 인증에 실패했습니다: ${params.authResultMsg ?? params.authResultCode ?? "알 수 없는 오류"}`,
+    );
+  }
+
+  const amountRaw = params.amount === undefined || params.amount === null ? "" : String(params.amount).trim();
+  const amountNumber = Number(amountRaw.replace(/,/g, ""));
+  if (!amountRaw || !Number.isFinite(amountNumber) || amountNumber !== payment.amountKrw) {
+    return fail(
+      "amount_mismatch",
+      `결제 금액이 주문 금액과 다릅니다 (주문 ${payment.amountKrw.toLocaleString("ko-KR")}원 / 응답 ${amountRaw || "없음"}).`,
+    );
+  }
+
+  if (params.clientId && params.clientId !== pg.clientKey) {
+    return fail("client_mismatch", "결제창 응답의 가맹점 키(clientId)가 저장된 값과 다릅니다.");
+  }
+
+  if (params.authToken && params.signature) {
+    const expected = nicepayAuthSignature({
+      authToken: params.authToken,
+      clientId: params.clientId ?? pg.clientKey,
+      amount: amountRaw,
+      secretKey: pg.secretKey,
+    });
+    if (expected.toLowerCase() !== params.signature.trim().toLowerCase()) {
+      return fail("signature_mismatch", "결제 응답의 위변조 검증(signature)이 일치하지 않습니다.");
+    }
+  }
+
+  const tid = (params.tid ?? "").trim();
+  if (!tid) return fail("tid_missing", "거래 ID(tid)가 전달되지 않았습니다.");
+
+  const result = await (approver ?? approveNicepayPayment)(pg, payment, tid);
+  if (!result.ok) return fail("approve_failed", result.reason ?? "결제 승인에 실패했습니다.");
+
+  repos.payments.update(payment.id, { paymentKey: result.paymentKey ?? tid, receiptUrl: result.receiptUrl ?? null });
+  applyPaidOrder(repos, { ...payment, paymentKey: result.paymentKey ?? tid });
+  return {
+    ok: true,
+    code: "paid",
+    message: "결제가 승인되어 요금제·크레딧에 반영했습니다.",
+    orderId,
+    payment: repos.payments.get(payment.id) ?? { ...payment, status: "paid" },
+  };
 }
 
 /* ─────────────────────────── 웹훅 ─────────────────────────── */

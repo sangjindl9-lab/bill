@@ -1,11 +1,12 @@
 /** 결제(PG) 연동 설정과 결제 내역. */
 
-export type PgProvider = "toss" | "portone";
+export type PgProvider = "nicepay" | "toss" | "portone";
 export type PgMode = "test" | "live";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 export type PaymentItemKind = "plan" | "credit";
 
 export const PG_PROVIDER_LABEL: Record<PgProvider, string> = {
+  nicepay: "나이스페이먼츠",
   toss: "토스페이먼츠",
   portone: "포트원(PortOne)",
 };
@@ -14,6 +15,12 @@ export const PG_MODE_LABEL: Record<PgMode, string> = {
   test: "테스트 모드",
   live: "실운영 모드",
 };
+
+/** 나이스페이먼츠는 테스트 키로도 '샌드박스' 환경을 쓰므로 이름을 구분해 보여 준다. */
+export function pgModeLabel(provider: PgProvider, mode: PgMode): string {
+  if (provider === "nicepay") return mode === "live" ? "운영 모드" : "샌드박스(테스트) 모드";
+  return PG_MODE_LABEL[mode];
+}
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   pending: "대기",
@@ -32,7 +39,7 @@ export interface PgConfig {
 }
 
 export const EMPTY_PG_CONFIG: PgConfig = {
-  provider: "toss",
+  provider: "nicepay",
   mode: "test",
   clientKey: "",
   secretKey: "",
@@ -52,6 +59,7 @@ export interface Payment {
   provider: string;
   mode: string;
   status: PaymentStatus;
+  /** PG 거래 키 — 나이스페이먼츠는 승인 응답 tid, 토스는 paymentKey */
   paymentKey: string | null;
   receiptUrl: string | null;
   failureReason: string | null;

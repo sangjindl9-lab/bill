@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/client/api";
 import type { CreditPack, PlanDefinition } from "@/lib/domain/phase23";
-import { PG_MODE_LABEL, PG_PROVIDER_LABEL, type PgMode, type PgProvider } from "@/lib/domain/payments";
+import { pgModeLabel, PG_PROVIDER_LABEL, type PgMode, type PgProvider } from "@/lib/domain/payments";
 import type { PublicUser } from "@/lib/domain/users";
 
 interface PlanResponse {
@@ -17,6 +17,7 @@ interface PgInfo {
   mode: PgMode;
   clientKey: string;
   ready: boolean;
+  scriptUrl?: string;
   policy: { notice: string; refund: string; credit?: string; termsVersion: string };
 }
 
@@ -99,7 +100,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      await requestProviderPayment(pg!, created.order.orderId, created.order.itemName, created.order.amountKrw);
+      await requestProviderPayment(pg!, created.order, user, (message) => setError(message));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "결제를 시작하지 못했습니다.");
     } finally {
@@ -152,7 +153,7 @@ export default function CheckoutPage() {
           )}
 
           <div className="notice notice-info small">
-            <strong>{pg ? `${PG_PROVIDER_LABEL[pg.provider]} · ${PG_MODE_LABEL[pg.mode]}` : "PG 확인 중"}</strong>
+            <strong>{pg ? `${PG_PROVIDER_LABEL[pg.provider]} · ${pgModeLabel(pg.provider, pg.mode)}` : "PG 확인 중"}</strong>
             <p style={{ margin: "6px 0 0" }}>
               {pg?.ready
                 ? "결제창이 열리고, 승인 결과를 서버에서 다시 확인한 뒤에만 반영합니다."
@@ -222,7 +223,58 @@ async function loadScript(src: string): Promise<void> {
   });
 }
 
-async function requestProviderPayment(pg: PgInfo, orderId: string, orderName: string, amount: number) {
+interface OrderedItem {
+  orderId: string;
+  itemName: string;
+  amountKrw: number;
+}
+
+/** 나이스페이먼츠 goodsName 은 40바이트 제한이라 바이트 단위로 자른다. */
+function goodsName(value: string): string {
+  const encoder = new TextEncoder();
+  let bytes = 0;
+  let out = "";
+  for (const char of value) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 40) break;
+    bytes += size;
+    out += char;
+  }
+  return out || "이용권";
+}
+
+async function requestProviderPayment(
+  pg: PgInfo,
+  order: OrderedItem,
+  user: { name?: string | null; email?: string | null } | null,
+  onError: (message: string) => void,
+) {
+  if (pg.provider === "nicepay") {
+    // 서버 승인 모델: 결제창 인증 뒤 returnUrl(POST) 에서 금액·서명을 검증하고 승인한다.
+    const scriptUrl = pg.scriptUrl || "https://pay.nicepay.co.kr/v1/js/";
+    await loadScript(scriptUrl);
+    const AUTHNICE = (window as unknown as { AUTHNICE?: { requestPay: (options: Record<string, unknown>) => void } }).AUTHNICE;
+    if (!AUTHNICE?.requestPay) throw new Error("나이스페이먼츠 결제 모듈을 초기화하지 못했습니다.");
+    AUTHNICE.requestPay({
+      clientId: pg.clientKey,
+      method: "card",
+      orderId: order.orderId,
+      amount: order.amountKrw,
+      goodsName: goodsName(order.itemName),
+      returnUrl: `${window.location.origin}/api/payments/nicepay/return`,
+      buyerName: user?.name ?? undefined,
+      buyerEmail: user?.email ?? undefined,
+      fnError: (result: { errorMsg?: string; errorCode?: string }) => {
+        onError(
+          result?.errorMsg
+            ? `결제창을 열지 못했습니다: ${result.errorMsg}${result.errorCode ? ` (${result.errorCode})` : ""}`
+            : "결제창을 열지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        );
+      },
+    });
+    return;
+  }
+
   if (pg.provider === "toss") {
     await loadScript("https://js.tosspayments.com/v1/payment");
     const TossPayments = (window as unknown as { TossPayments?: (key: string) => unknown }).TossPayments;
@@ -231,10 +283,10 @@ async function requestProviderPayment(pg: PgInfo, orderId: string, orderName: st
       requestPayment: (method: string, options: Record<string, unknown>) => Promise<void>;
     };
     await toss.requestPayment("카드", {
-      amount,
-      orderId,
-      orderName,
-      successUrl: `${window.location.origin}/checkout/success`,
+      amount: order.amountKrw,
+      orderId: order.orderId,
+      orderName: order.itemName,
+      successUrl: `${window.location.origin}/checkout/complete?orderId=${encodeURIComponent(order.orderId)}`,
       failUrl: `${window.location.origin}/checkout?kind=plan&id=starter&failed=1`,
     });
     return;
@@ -245,11 +297,11 @@ async function requestProviderPayment(pg: PgInfo, orderId: string, orderName: st
   await PortOne.requestPayment({
     storeId: pg.clientKey,
     channelKey: pg.clientKey,
-    paymentId: orderId,
-    orderName,
-    totalAmount: amount,
+    paymentId: order.orderId,
+    orderName: order.itemName,
+    totalAmount: order.amountKrw,
     currency: "KRW",
     payMethod: "CARD",
-    redirectUrl: `${window.location.origin}/checkout/success`,
+    redirectUrl: `${window.location.origin}/checkout/complete?orderId=${encodeURIComponent(order.orderId)}`,
   });
 }

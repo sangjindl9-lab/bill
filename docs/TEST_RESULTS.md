@@ -222,3 +222,44 @@
 - **예전 재생성 기록**: 월 구분 없던 `credit-extra:{ownerKey}` 는 실제로 쓰인 2026-12 에만 반영하고, 그 뒤에 처음 읽히면 버린다.
 - **워터마크**: 줄 간격을 좁혀(1200px 기준 약 90px) 이미지 전체에 이음매 없이 깔고, 글자를 더 진하게 했다.
 - 검증: `tests/unit/plan-term.test.ts`(7건), `tests/unit/quota-trial-usage.test.ts` 예전 기록 2건. 단위 테스트 전체 221건 중 215건 통과 — 실패 6건은 검증 환경에 Chromium 이 없어 생긴 출력 렌더링 테스트로, 이번 변경과 무관하다(변경 전에도 같은 6건). `tsc --noEmit`·`next build` 통과.
+
+## 나이스페이먼츠(NICEPAYMENTS) Start API V1 직접 연동 (2026-12-11)
+
+| 구분 | 결과 |
+| --- | --- |
+| `tsc --noEmit` | 통과 (오류 0) |
+| 단위 테스트 (`npx vitest run tests/unit`) | **228/228 통과** (신규 `auth-payments` 나이스페이먼츠 7건 · 클로드 `42b0482` 요금제 30일 이용권 변경과 병합 후) |
+| 프로덕션 빌드 (`npm run build`) | 통과 (`.next` 삭제 후 클린 빌드) |
+| E2E `verify15-admin-payments.spec.ts` | **3/4 통과** — PG 키 저장·마스킹, 관리자 게이트, 탭 노출 통과. `회원 크레딧…` 1건 실패는 **결제와 무관한 기존 기대값 불일치**(아래) |
+
+### 바뀐 것
+
+| 구분 | 내용 |
+| --- | --- |
+| 도메인 | `PgProvider` 에 `nicepay` 추가, 기본 PG사를 나이스페이먼츠로 변경(`EMPTY_PG_CONFIG`). 모드 라벨은 나이스페이먼츠일 때 `샌드박스(테스트) 모드`/`운영 모드` |
+| 서비스 | `nicepayApiBase`·`nicepayBasicAuth`·`nicepayAuthSignature`·`approveNicepayPayment`·`completeNicepayPayment` 추가. `readPgConfig`·`savePgConfig`·`pgStatus`·`verifyWithProvider` 가 nicepay 처리 |
+| 결제창 | `/checkout` 이 `https://pay.nicepay.co.kr/v1/js/` 의 `AUTHNICE.requestPay()` 를 호출(goodsName 40바이트 제한 적용, buyerName·buyerEmail 전달, `fnError` 로 결제창 오류 표시) |
+| 인증 응답 | 신규 `POST /api/payments/nicepay/return` — form-urlencoded/JSON 모두 파싱 → 금액·주문번호·clientId·signature 검증 → 승인 API → `303` `/checkout/complete` |
+| 결과 화면 | 신규 `/checkout/complete` + `GET /api/payments/orders/[orderId]` — 본인 주문만 조회, 대기면 1.5초 간격 4회 재확인, 매출전표 링크 |
+| 관리자 | PG 탭 기본값 나이스페이먼츠, Client Key(clientId)·Secret Key·모드(샌드박스/운영) 저장, 키 발급 위치·SDK·returnUrl·승인 API 안내. 기존 toss·portone 선택은 유지 |
+| 환불 | `cancelWithProvider` 에 nicepay 분기 — `POST {sandbox-}api.nicepay.co.kr/v1/payments/{tid}/cancel` `{ reason, orderId }`, `resultCode 0000` 만 성공 |
+
+### 단위 테스트로 확인한 것 (`tests/unit/auth-payments.test.ts`)
+
+- 기본 PG사가 `nicepay`, signature 규칙 `hex(sha256(authToken+clientId+amount+SecretKey))` 일치(64자)
+- 키 저장 시 `나이스페이먼츠 · 샌드박스(테스트) 모드 · 키 저장됨`, secret 평문은 응답에 없음
+- 인증 응답 검증 통과 → 승인 스텁 호출 → 주문 `paid`·`tid`·`receiptUrl` 저장·요금제 반영
+- 금액 불일치(`amount_mismatch`)·서명 불일치(`signature_mismatch`) → 주문 `failed`, 승인 API 미호출, 요금제 유지
+- 키 없음(`pg_not_configured`) → 주문 `pending` 유지, 크레딧 0
+- 승인 실패(`approve_failed`) → `failed`+사유, 같은 주문 재수신(`already_paid`) 시 승인 재호출 없음·크레딧 중복 없음
+- 인증 실패 응답(`auth_failed`) → `failed`+`authResultMsg` 기록
+
+### E2E 1건 실패 원인 (회귀 아님)
+
+`verify15-admin-payments.spec.ts` 의 `member-row` 가 `10건`을 기대하지만 실제 `9건`. 이는 2026-12-10 커밋 `3feab6c` 의
+**무료 체험 소진 판정**(같은 기기에서 체험을 쓴 계정은 무료 1건 미지급)이 E2E 환경(한 기기에서 여러 회원 생성)에 적용되어
+무료 몫 1건이 빠진 것이고, 결제·PG 코드와 무관합니다. 테스트 기대값이 정책 변경을 아직 반영하지 않은 상태입니다.
+
+### 실서버
+
+- 배포 후 `/checkout`·`/admin` PG 탭에서 나이스페이먼츠 선택·키 입력·마스킹 저장 확인 예정(가맹점 키는 사용자 제공 후).

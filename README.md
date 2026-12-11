@@ -3,6 +3,11 @@
 상품 사진 1~2장을 올리면 **상품 원본 카드 → 상세페이지 초안 → 편집·저장 → 검수 → 쇼핑몰 등록용 파일**까지 한 번에 처리하는 한국어 웹앱입니다.
 
 - **1·2·3차 + 통합 AI 명령 구현 완료** · 2026-12-09
+- **나이스페이먼츠(NICEPAYMENTS) 결제 — Start API V1 직접 연동** · 2026-12-11
+  - PG 모듈을 토스/포트원 어댑터에서 **나이스페이먼츠 Server 승인 모델 직접 연동**으로 바꿨습니다(기존 토스·포트원 경로는 관리자에서 선택할 수 있게 남겨 둠).
+  - 결제창 `https://pay.nicepay.co.kr/v1/js/` → `AUTHNICE.requestPay({ clientId, method: "card", orderId, amount, goodsName, returnUrl })`
+  - 인증 응답은 서버 `POST /api/payments/nicepay/return` 으로 받아 **금액·주문번호·signature(`hex(sha256(authToken+clientId+amount+SecretKey))`)** 를 검증한 뒤 승인 API(`POST {sandbox-}api.nicepay.co.kr/v1/payments/{tid}`, Basic 인증, 바디의 amount 는 DB 주문 금액)를 호출합니다.
+  - 승인 `resultCode === "0000"` · `status === "paid"` · 금액·주문번호 일치일 때만 플랜/크레딧을 반영하고 `/checkout/complete` 에 결과를 보여 줍니다. 키가 없으면 예전처럼 주문만 대기로 남기고 결제창을 열지 않습니다.
 - **회원 계정 · 관리자(/admin) · PG 결제 연결** · 2026-12-09
   - `/login`에서 가입·로그인(게스트 흐름 유지), `/admin`에서 회원·크레딧·요금제·정지와 PG 키·결제 내역 관리.
   - `/plans` → `/checkout` 주문·동의·결제. PG 키가 없으면 “미연동(테스트 준비)”으로 정직하게 표시하고 승인 전에는 크레딧을 바꾸지 않습니다.
@@ -24,7 +29,7 @@
 - 작업 브랜치: `feat/pickle-nuguna-detail-v1`
 - 검증: TypeScript 0오류 · 단위 테스트 **112개** · E2E **34개**(데스크톱 + 모바일 390px) · AI E2E 2개 · 프로덕션 빌드 통과
 
-> **미검증 범위(정직 표기)**: 실제 Claude API, 외부 유료 이미지 생성/번역 API, 네이버 커머스·쿠팡 윙 라이브 API, 실제 PG 결제는 **호출·활성화하지 않았습니다.** 어댑터·설정 화면·비용 계산·예산 연동·샌드박스 흐름까지만 구현·검증했습니다. 공개 배포는 Railway에 완료(9번)했고, 유료 AI는 배포 환경변수로 켜고 끕니다.
+> **미검증 범위(정직 표기)**: 실제 Claude API, 외부 유료 이미지 생성/번역 API, 네이버 커머스·쿠팡 윙 라이브 API, 실제 PG 결제는 **호출·활성화하지 않았습니다.** 어댑터·설정 화면·비용 계산·예산 연동·샌드박스 흐름까지만 구현·검증했습니다. 나이스페이먼츠도 **가맹점 키가 아직 없어 샌드박스 실거래는 돌려 보지 못했고**, 결제창 호출·returnUrl 검증·승인/취소 요청 경로를 단위 테스트(스텁)와 실서버 화면으로 확인한 단계입니다. 공개 배포는 Railway에 완료(9번)했고, 유료 AI는 배포 환경변수로 켜고 끕니다.
 
 ---
 
@@ -272,7 +277,7 @@ npm run test:e2e   # E2E (데스크톱 + 모바일 390px)
 | API·비용 관리 | AI On/Off, 공급자 우선순위·폴백, 월 예산 상한, 회원 1인당 일/월 한도, OpenAI·Gemini 키 교체(마스킹·DB 저장)·연결 테스트, 호출 상세 로그(일시·회원·작업·모델·성공/실패·소요·원가, 상태/공급자/모델 필터) |
 | 회원 관리 | 요금제·크레딧·정지/활성화, 이번 달 AI 원가 |
 | 운영 설정 | 요금제 가격·포함 건수·표시 이름, 신규 가입 크레딧, 크레딧 이월(기본 미이월), 공지 배너, 점검 모드, 관리자 비밀번호, 시스템 상태(DB·파일·가동 시간) |
-| PG 연결 | PG사·모드·키 저장(마스킹), 웹훅 서명 안내 |
+| PG 연결 | PG사(기본 **나이스페이먼츠**)·모드(샌드박스/운영)·Client Key·Secret Key 저장(마스킹), 나이스페이먼츠 연동 정보(키 발급 위치·SDK·returnUrl·승인 API), 웹훅 서명 안내 |
 
 - 요금제 설정은 **랜딩 첫 화면(`/`)·요금제(`/plans`)·결제 주문·회원 관리 한도**에 같은 값으로 반영됩니다.
 - 공지 배너·점검 모드는 로그인 없이 `/api/ops/public` 으로 읽어 모든 화면에 표시합니다(관리자 화면은 점검 안내를 덮지 않음).
@@ -280,6 +285,27 @@ npm run test:e2e   # E2E (데스크톱 + 모바일 390px)
   한도(0 = 제한 없음)를 넘으면 429로 막습니다. 키는 DB(`ai:key:openai`·`ai:key:gemini`)에 저장되고 화면·응답·로그에는 마스킹만 나갑니다.
 - 환불은 결제 상태를 `refunded` 로 바꾸고, 지급한 크레딧(또는 요금제)을 회수하며 회원 알림·감사 로그를 남깁니다.
   **PG가 미연동이면 실제 카드사 환불은 일어나지 않고 기록만 남습니다** — 화면에도 그렇게 표시합니다.
+
+## 9-2. 나이스페이먼츠 결제 연동
+
+**결제 흐름 (Server 승인 모델 · Basic 인증)**
+
+1. `/checkout` → `POST /api/payments/orders` 로 주문 생성(`pending`). 키가 없으면 여기서 안내만 하고 끝납니다.
+2. `POST /api/payments/config` 가 내려 준 `clientKey` 로 결제창 JS SDK(`https://pay.nicepay.co.kr/v1/js/`)를 불러
+   `AUTHNICE.requestPay({ clientId, method: "card", orderId, amount, goodsName(<40byte), returnUrl, buyerName, buyerEmail, fnError })` 를 호출합니다.
+3. 나이스페이먼츠가 인증 결과를 `returnUrl`(`/api/payments/nicepay/return`)로 `application/x-www-form-urlencoded` POST 합니다.
+4. 서버는 `authResultCode === "0000"`, `orderId`, `amount`(DB 주문 금액과 일치), `clientId`(저장된 키와 일치), `signature`
+   `hex(sha256(authToken + clientId + amount + SecretKey))` 를 검증합니다. 하나라도 어긋나면 주문을 `failed` 로 남기고 승인하지 않습니다.
+5. `POST {https://sandbox-api.nicepay.co.kr | https://api.nicepay.co.kr}/v1/payments/{tid}` (Authorization: `Basic Base64(clientKey:secretKey)`, 바디 `{ amount: 주문금액 }`)
+6. `resultCode === "0000"` · `status === "paid"` · 응답 `amount`/`orderId` 일치일 때만 `applyPaidOrder` 로 플랜·크레딧을 반영하고 `tid`·`receiptUrl` 을 저장합니다.
+7. 브라우저는 `303` 으로 `/checkout/complete?orderId=…` 로 이동해 승인 결과·매출전표 링크를 봅니다(대기면 몇 초간 재확인).
+
+**키 위치**: 나이스페이먼츠 가맹점 관리자 → 개발정보 → KEY 정보. Client Key 는 **Server 승인** 유형, Secret Key 는 **Basic 인증** 유형이어야 합니다.
+샌드박스 키는 `S2_…`, 운영 키는 `R1_/R2_…` 이며, 모드를 `운영`으로 바꿀 때 키도 함께 바꿔야 합니다. 키는 `settings(pg:config)` 에만 저장하고 화면에는 마스킹해서 보여 줍니다.
+
+**환불**: `/admin → 매출·결제` 의 환불/주문 취소는 나이스페이먼츠일 때 `POST {sandbox-}api.nicepay.co.kr/v1/payments/{tid}/cancel`(`{ reason, orderId }`)을 호출하고, 실패하면 기록만 남기지 않고 실패 사유를 화면에 돌려 줍니다.
+
+**안전장치**: 키 미등록·인증 실패·금액 불일치·서명 불일치·승인 실패 어느 경우에도 크레딧을 먼저 올리지 않습니다(승인 성공만 반영). 같은 주문을 다시 받아도(`already_paid`) 크레딧이 두 번 늘지 않습니다.
 
 ## 10. 데이터 보존·삭제
 
@@ -291,5 +317,5 @@ npm run test:e2e   # E2E (데스크톱 + 모바일 390px)
 - 실제 Claude API 호출: **미검증**
 - 외부 유료 이미지 생성·번역 API: **미검증**(어댑터·비용 계산만)
 - 네이버 커머스·쿠팡 윙 라이브 API: **미검증**(샌드박스·설정 화면만)
-- 실제 PG 결제·구독 활성화: 하지 않음
+- 실제 PG 결제·구독 활성화: **나이스페이먼츠 연동 코드·관리자 키 입력 화면까지 완료, 실거래는 키 발급 후 검증 필요**
 - 검색 키워드 후보의 실제 노출·매출 효과: **보장하지 않음**

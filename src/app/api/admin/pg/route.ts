@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  provider: z.enum(["toss", "portone"]).optional(),
+  provider: z.enum(["nicepay", "toss", "portone"]).optional(),
   mode: z.enum(["test", "live"]).optional(),
   clientKey: z.string().max(200).optional(),
   secretKey: z.string().max(300).optional(),

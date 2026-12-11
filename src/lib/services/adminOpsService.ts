@@ -8,7 +8,7 @@ import {
   REVENUE_PERIOD_LABEL,
   type RevenuePeriod,
 } from "@/lib/domain/adminOps";
-import { readPgConfig } from "@/lib/services/paymentService";
+import { nicepayApiBase, nicepayBasicAuth, readPgConfig } from "@/lib/services/paymentService";
 import { readOpsSettings } from "@/lib/services/opsService";
 import type { Payment, PaymentStatus } from "@/lib/domain/payments";
 import type { AiRunRecord, Repositories } from "@/lib/repositories";
@@ -349,6 +349,29 @@ async function cancelWithProvider(
   reason: string,
 ): Promise<{ ok: boolean; reason?: string }> {
   try {
+    if (pg.provider === "nicepay") {
+      if (!payment.paymentKey) return { ok: false, reason: "거래 ID(tid)가 없습니다." };
+      const response = await fetch(
+        `${nicepayApiBase(pg.mode)}/v1/payments/${encodeURIComponent(payment.paymentKey)}/cancel`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: nicepayBasicAuth(pg.clientKey, pg.secretKey),
+            "Content-Type": "application/json;charset=utf-8",
+          },
+          body: JSON.stringify({ reason: reason.slice(0, 100), orderId: payment.orderId }),
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+      const body = (await response.json().catch(() => ({}))) as { resultCode?: string; resultMsg?: string };
+      if (!response.ok || body.resultCode !== "0000") {
+        return {
+          ok: false,
+          reason: `${body.resultMsg ?? "나이스페이먼츠 취소 실패"}${body.resultCode ? ` (${body.resultCode})` : ` (HTTP ${response.status})`}`,
+        };
+      }
+      return { ok: true };
+    }
     if (pg.provider === "toss") {
       if (!payment.paymentKey) return { ok: false, reason: "paymentKey 가 없습니다." };
       const response = await fetch(`https://api.tosspayments.com/v1/payments/${encodeURIComponent(payment.paymentKey)}/cancel`, {

@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { config } from "@/lib/config";
 import { adminOverview, login, memberRows, signup, updateMember, verifyAdminCredentials, readCreditBonus } from "@/lib/services/authService";
 import {
   applyPaidOrder,
+  completeNicepayPayment,
   confirmOrder,
   createOrder,
   handleWebhook,
   isPgConfigured,
+  nicepayAuthSignature,
   pgStatus,
+  readPgConfig,
   savePgConfig,
 } from "@/lib/services/paymentService";
 import { hmacHex } from "@/lib/services/authService";
@@ -158,5 +161,170 @@ describe("PG 설정·결제", () => {
     // 같은 주문을 다시 반영해도 크레딧이 두 번 늘지 않는다.
     applyPaidOrder(repos, repos.payments.getByOrderId(order.orderId)!);
     expect(readCreditBonus(repos, user.ownerKey)).toBe(10);
+  });
+});
+
+describe("나이스페이먼츠 직접 연동", () => {
+  const CLIENT_KEY = "S2_af4543a0be4d49a98122e01ec2059a56";
+  const SECRET_KEY = "9eb85607103646da9f9c02b128f2e5eef";
+  const TID = "UT0000113m01012111051714341073";
+
+  function configure(repos: ReturnType<typeof testContext>["repos"], mode: "test" | "live" = "test") {
+    return savePgConfig(repos, { provider: "nicepay", mode, clientKey: CLIENT_KEY, secretKey: SECRET_KEY });
+  }
+
+  /** 테스트 파일 안에서는 DB 를 함께 쓰므로 앞 테스트가 저장한 키를 지우고 시작한다. */
+  function resetPg(repos: ReturnType<typeof testContext>["repos"]) {
+    return savePgConfig(repos, { provider: "nicepay", mode: "test", clientKey: "-", secretKey: "-", webhookSecret: "-" });
+  }
+
+  function authResponse(order: { orderId: string; amountKrw: number }, overrides: Record<string, string> = {}) {
+    const authToken = "NICEUNTTB06096FF8F653AA366E7EEED1101AAAE";
+    const amount = String(order.amountKrw);
+    return {
+      authResultCode: "0000",
+      authResultMsg: "인증 성공",
+      tid: TID,
+      clientId: CLIENT_KEY,
+      orderId: order.orderId,
+      amount,
+      authToken,
+      signature: nicepayAuthSignature({ authToken, clientId: CLIENT_KEY, amount, secretKey: SECRET_KEY }),
+      ...overrides,
+    };
+  }
+
+  it("기본 PG사가 나이스페이먼츠이고, 시그니처는 hex(sha256(authToken+clientId+amount+SecretKey)) 규칙을 따른다", () => {
+    const { repos } = testContext();
+    resetPg(repos);
+    expect(readPgConfig(repos).provider).toBe("nicepay");
+
+    const signature = nicepayAuthSignature({
+      authToken: "NICEUNTTB06096FF8F653AA366E7EEED1101AAAE",
+      clientId: CLIENT_KEY,
+      amount: "1004",
+      secretKey: SECRET_KEY,
+    });
+    expect(signature).toBe(
+      createHash("sha256").update(`NICEUNTTB06096FF8F653AA366E7EEED1101AAAE${CLIENT_KEY}1004${SECRET_KEY}`).digest("hex"),
+    );
+    expect(signature).toHaveLength(64);
+  });
+
+  it("키를 저장하면 나이스페이먼츠·샌드박스 모드로 표시하고 secret 은 숨긴다", () => {
+    const { repos } = testContext();
+    resetPg(repos);
+    expect(pgStatus(repos).statusText).toContain("미연동");
+    const status = configure(repos);
+    expect(status.provider).toBe("nicepay");
+    expect(status.providerLabel).toBe("나이스페이먼츠");
+    expect(status.modeLabel).toContain("샌드박스");
+    expect(status.statusText).toContain("나이스페이먼츠");
+    expect(status.configured).toBe(true);
+    expect(JSON.stringify(status)).not.toContain(SECRET_KEY);
+
+    const live = configure(repos, "live");
+    expect(live.modeLabel).toContain("운영");
+  });
+
+  it("인증 응답 검증을 통과하면 승인 API 호출 후 플랜을 반영한다 (샌드박스 스텁)", async () => {
+    const { repos } = testContext();
+    configure(repos);
+    const user = signup(repos, { email: uniqueEmail(), name: "셀러", password: "password123" });
+    const order = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "plan", itemId: "pro" });
+
+    let usedTid = "";
+    const result = await completeNicepayPayment(repos, authResponse(order), async (_pg, payment, tid) => {
+      usedTid = tid;
+      expect(payment.amountKrw).toBe(order.amountKrw);
+      return { ok: true, paymentKey: tid, receiptUrl: "https://npg.nicepay.co.kr/issue/x" };
+    });
+
+    expect(usedTid).toBe(TID);
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe("paid");
+    expect(result.payment?.status).toBe("paid");
+    expect(repos.settings.get(`plan:${user.ownerKey}`)).toBe("pro");
+    const stored = repos.payments.getByOrderId(order.orderId)!;
+    expect(stored.paymentKey).toBe(TID);
+    expect(stored.receiptUrl).toBe("https://npg.nicepay.co.kr/issue/x");
+  });
+
+  it("금액이 다르거나 signature 가 틀리면 승인하지 않고 실패로 남긴다", async () => {
+    const { repos } = testContext();
+    configure(repos);
+    const user = signup(repos, { email: uniqueEmail(), name: "셀러", password: "password123" });
+
+    const cheap = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "plan", itemId: "starter" });
+    const amountResult = await completeNicepayPayment(repos, authResponse(cheap, { amount: "1004" }), async () => {
+      throw new Error("승인 API 를 호출하면 안 된다");
+    });
+    expect(amountResult.ok).toBe(false);
+    expect(amountResult.code).toBe("amount_mismatch");
+    expect(repos.payments.getByOrderId(cheap.orderId)?.status).toBe("failed");
+    expect(repos.settings.get(`plan:${user.ownerKey}`)).toBe("free");
+
+    const forged = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "plan", itemId: "pro" });
+    const signatureResult = await completeNicepayPayment(repos, authResponse(forged, { signature: "deadbeef" }), async () => {
+      throw new Error("승인 API 를 호출하면 안 된다");
+    });
+    expect(signatureResult.code).toBe("signature_mismatch");
+    expect(repos.payments.getByOrderId(forged.orderId)?.status).toBe("failed");
+    expect(repos.payments.getByOrderId(forged.orderId)?.failureReason).toContain("위변조");
+  });
+
+  it("키가 없으면 승인으로 꾸미지 않고 대기 상태로 남긴다", async () => {
+    const { repos } = testContext();
+    resetPg(repos);
+    const user = signup(repos, { email: uniqueEmail(), name: "셀러", password: "password123" });
+    const order = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "credit", itemId: "credit-10" });
+    const result = await completeNicepayPayment(repos, authResponse(order), async () => ({ ok: true, paymentKey: TID }));
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("pg_not_configured");
+    expect(repos.payments.getByOrderId(order.orderId)?.status).toBe("pending");
+    expect(readCreditBonus(repos, user.ownerKey)).toBe(0);
+  });
+
+  it("승인 실패는 실패로 남고, 같은 주문을 다시 보내도 크레딧이 두 번 늘지 않는다", async () => {
+    const { repos } = testContext();
+    configure(repos);
+    const user = signup(repos, { email: uniqueEmail(), name: "셀러", password: "password123" });
+
+    const failed = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "credit", itemId: "credit-10" });
+    const failedResult = await completeNicepayPayment(repos, authResponse(failed), async () => ({
+      ok: false,
+      reason: "카드 한도 초과",
+    }));
+    expect(failedResult.code).toBe("approve_failed");
+    expect(failedResult.message).toContain("한도");
+    expect(repos.payments.getByOrderId(failed.orderId)?.status).toBe("failed");
+
+    const order = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "credit", itemId: "credit-10" });
+    const first = await completeNicepayPayment(repos, authResponse(order), async () => ({ ok: true, paymentKey: TID }));
+    expect(first.code).toBe("paid");
+    expect(readCreditBonus(repos, user.ownerKey)).toBe(10);
+
+    let approvedAgain = false;
+    const replay = await completeNicepayPayment(repos, authResponse(order), async () => {
+      approvedAgain = true;
+      return { ok: true, paymentKey: TID };
+    });
+    expect(replay.code).toBe("already_paid");
+    expect(approvedAgain).toBe(false);
+    expect(readCreditBonus(repos, user.ownerKey)).toBe(10);
+  });
+
+  it("인증 실패 응답은 주문을 실패로 기록한다", async () => {
+    const { repos } = testContext();
+    configure(repos);
+    const user = signup(repos, { email: uniqueEmail(), name: "셀러", password: "password123" });
+    const order = createOrder(repos, { ownerKey: user.ownerKey, userId: user.id, itemKind: "plan", itemId: "starter" });
+    const result = await completeNicepayPayment(
+      repos,
+      authResponse(order, { authResultCode: "9999", authResultMsg: "사용자 취소" }),
+      async () => ({ ok: true, paymentKey: TID }),
+    );
+    expect(result.code).toBe("auth_failed");
+    expect(repos.payments.getByOrderId(order.orderId)?.failureReason).toContain("사용자 취소");
   });
 });
