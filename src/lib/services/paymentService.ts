@@ -111,13 +111,22 @@ export function pgStatus(repos: Repositories): PgStatus {
     configured,
     statusText: configured
       ? `${PG_PROVIDER_LABEL[pg.provider]} ${modeLabel} · 키 저장됨`
-      : pubkeyNotice(pg.provider),
+      : (partialKeyNotice(pg) ?? pubkeyNotice(pg.provider)),
     clientKeyMasked: mask(pg.clientKey),
     hasSecretKey: Boolean(pg.secretKey),
     hasWebhookSecret: Boolean(pg.webhookSecret),
     updatedAt: pg.updatedAt,
     checkoutReady: configured,
   };
+}
+
+/** 둘 중 하나만 저장된 경우 — 왜 결제창이 안 열리는지 화면에 그대로 알려 준다. */
+function partialKeyNotice(pg: PgConfig): string | null {
+  if (pg.clientKey === pg.secretKey) return null; // 둘 다 있거나 둘 다 없음
+  const missing = [!pg.clientKey ? "Client Key" : null, !pg.secretKey ? "Secret Key" : null]
+    .filter(Boolean)
+    .join("·");
+  return `${PG_PROVIDER_LABEL[pg.provider]} ${pgModeLabel(pg.provider, pg.mode)} · ${missing}가 없어 결제창을 열 수 없습니다`;
 }
 
 function pubkeyNotice(provider: PgProvider): string {

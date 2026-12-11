@@ -184,6 +184,15 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
     expect(body.ready).toBe(true);
     expect(body.scriptUrl).toContain("pay.nicepay.co.kr/v1/js");
 
+    // 주문 생성 응답도 ready·clientKey 를 함께 내려 줘야 한다.
+    // (예전 버그: ready 필드가 없어 키를 저장해도 /checkout 이 "PG 연동 준비 중" 폴백으로 빠졌다.)
+    const order = await request.post("/api/payments/orders", { data: { itemKind: "plan", itemId: "starter" } });
+    expect(order.status(), await order.text()).toBe(201);
+    const orderBody = (await order.json()) as { pg: { ready: boolean; clientKey: string; statusText: string } };
+    expect(orderBody.pg.ready).toBe(true);
+    expect(orderBody.pg.clientKey).toBe("S2_af4543a0be4d49a98122e01ec2059a56");
+    expect(orderBody.pg.statusText).toContain("키 저장됨");
+
     // 정리: 검증용 키를 지워 미연동 상태로 되돌린다.
     const cleared = await request.put("/api/admin/pg", {
       data: { clientKey: "-", secretKey: "-", webhookSecret: "-" },

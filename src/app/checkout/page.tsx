@@ -23,7 +23,14 @@ interface PgInfo {
 
 interface OrderResponse {
   order: { orderId: string; itemName: string; amountKrw: number; status: string };
-  pg: { ready: boolean; statusText: string };
+  pg: {
+    provider: PgProvider;
+    mode: PgMode;
+    ready: boolean;
+    clientKey: string;
+    scriptUrl?: string;
+    statusText?: string;
+  };
 }
 
 function won(value: number): string {
@@ -93,14 +100,32 @@ export default function CheckoutPage() {
       });
       setPendingOrder(created.order.orderId);
 
-      if (!created.pg.ready) {
+      // 주문 응답의 PG 상태를 기준으로 판단한다. 화면을 연 뒤 관리자가 키를 저장해도 바로 반영된다.
+      const orderPg = created.pg;
+      setPg((prev) =>
+        prev ? { ...prev, provider: orderPg.provider, mode: orderPg.mode, ready: orderPg.ready, clientKey: orderPg.clientKey } : prev,
+      );
+
+      if (!orderPg.ready || !orderPg.clientKey) {
         setNotice(
           `PG 연동 준비 중(테스트 모드)입니다. 주문 ${created.order.orderId} 은 대기 상태로 저장됐고, 결제·크레딧 반영은 일어나지 않았습니다.`,
         );
         return;
       }
 
-      await requestProviderPayment(pg!, created.order, user, (message) => setError(message));
+      await requestProviderPayment(
+        {
+          provider: orderPg.provider,
+          mode: orderPg.mode,
+          clientKey: orderPg.clientKey,
+          ready: true,
+          scriptUrl: orderPg.scriptUrl ?? pg?.scriptUrl,
+          policy: pg?.policy ?? { notice: "", refund: "", termsVersion: "2026-12-09" },
+        },
+        created.order,
+        user,
+        (message) => setError(message),
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "결제를 시작하지 못했습니다.");
     } finally {
