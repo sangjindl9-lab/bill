@@ -9,6 +9,7 @@ export interface PgStatusView {
   modeLabel: string;
   configured: boolean;
   statusText: string;
+  blockedReason?: string | null;
   clientKeyMasked: string;
   hasSecretKey: boolean;
   hasWebhookSecret: boolean;
@@ -51,12 +52,17 @@ export default function AdminPg({
   return (
     <section className="card stack" data-testid="admin-pg">
       <h2 style={{ margin: 0 }}>PG 연결</h2>
-      <div className={`notice ${pg.configured ? "notice-ok" : "notice-warn"} small`} data-testid="pg-status">
+      <div
+        className={`notice ${pg.configured && !pg.blockedReason ? "notice-ok" : "notice-warn"} small`}
+        data-testid="pg-status"
+      >
         <strong>{pg.statusText}</strong>
         <p style={{ margin: "6px 0 0" }}>
-          {pg.configured
-            ? `${pg.providerLabel} ${pg.modeLabel} · Client ${pg.clientKeyMasked} · Secret ${pg.hasSecretKey ? "저장됨" : "없음"} · Webhook ${pg.hasWebhookSecret ? "저장됨" : "없음"}`
-            : "키를 등록하기 전에는 결제창을 열지 않고, 결제 승인을 흉내 내지 않습니다. 주문은 대기로만 저장됩니다."}
+          {pg.blockedReason
+            ? `Client ${pg.clientKeyMasked} · Secret ${pg.hasSecretKey ? "저장됨" : "없음"} — 키는 저장돼 있지만 위 이유로 결제창을 열지 않습니다.`
+            : pg.configured
+              ? `${pg.providerLabel} ${pg.modeLabel} · Client ${pg.clientKeyMasked} · Secret ${pg.hasSecretKey ? "저장됨" : "없음"} · Webhook ${pg.hasWebhookSecret ? "저장됨" : "없음"}`
+              : "키를 등록하기 전에는 결제창을 열지 않고, 결제 승인을 흉내 내지 않습니다. 주문은 대기로만 저장됩니다."}
         </p>
       </div>
 

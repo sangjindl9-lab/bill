@@ -17,6 +17,7 @@ interface PgInfo {
   mode: PgMode;
   clientKey: string;
   ready: boolean;
+  blockedReason?: string | null;
   scriptUrl?: string;
   policy: { notice: string; refund: string; credit?: string; termsVersion: string };
 }
@@ -30,6 +31,7 @@ interface OrderResponse {
     clientKey: string;
     scriptUrl?: string;
     statusText?: string;
+    blockedReason?: string | null;
   };
 }
 
@@ -108,7 +110,9 @@ export default function CheckoutPage() {
 
       if (!orderPg.ready || !orderPg.clientKey) {
         setNotice(
-          `PG 연동 준비 중(테스트 모드)입니다. 주문 ${created.order.orderId} 은 대기 상태로 저장됐고, 결제·크레딧 반영은 일어나지 않았습니다.`,
+          orderPg.blockedReason
+            ? `${orderPg.blockedReason} (주문 ${created.order.orderId} 은 대기 상태로 저장했고, 결제·크레딧 반영은 일어나지 않았습니다.)`
+            : `PG 연동 준비 중(테스트 모드)입니다. 주문 ${created.order.orderId} 은 대기 상태로 저장됐고, 결제·크레딧 반영은 일어나지 않았습니다.`,
         );
         return;
       }
@@ -182,7 +186,7 @@ export default function CheckoutPage() {
             <p style={{ margin: "6px 0 0" }}>
               {pg?.ready
                 ? "결제창이 열리고, 승인 결과를 서버에서 다시 확인한 뒤에만 반영합니다."
-                : "아직 PG 키가 등록되지 않았습니다. 결제 버튼을 눌러도 실제 결제·크레딧 반영은 되지 않습니다."}
+                : (pg?.blockedReason ?? "아직 PG 키가 등록되지 않았습니다. 결제 버튼을 눌러도 실제 결제·크레딧 반영은 되지 않습니다.")}
             </p>
           </div>
 

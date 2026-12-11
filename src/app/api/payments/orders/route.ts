@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
           ready: clientPg.ready,
           // 준비 전에는 키를 내보내지 않는다(서버는 결제창에 필요한 공개 키만 내려 준다).
           clientKey: clientPg.ready ? clientPg.clientKey : "",
+          blockedReason: clientPg.blockedReason,
           scriptUrl: NICEPAY_JS_SDK_URL,
           statusText: pgStatus(store).statusText,
         },

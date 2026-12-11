@@ -91,6 +91,8 @@ export interface PgStatus {
   configured: boolean;
   /** 사람이 읽는 상태 문구 — 미연동이면 '미연동(테스트 준비)' */
   statusText: string;
+  /** 키는 저장됐지만 종류와 모드가 어긋나 결제창을 열 수 없는 이유 (없으면 null) */
+  blockedReason: string | null;
   clientKeyMasked: string;
   hasSecretKey: boolean;
   hasWebhookSecret: boolean;
@@ -103,21 +105,47 @@ export function pgStatus(repos: Repositories): PgStatus {
   const pg = readPgConfig(repos);
   const configured = Boolean(pg.clientKey && pg.secretKey);
   const modeLabel = pgModeLabel(pg.provider, pg.mode);
+  const blockedReason = pgBlockedReason(pg);
   return {
     provider: pg.provider,
     providerLabel: PG_PROVIDER_LABEL[pg.provider],
     mode: pg.mode,
     modeLabel,
     configured,
-    statusText: configured
-      ? `${PG_PROVIDER_LABEL[pg.provider]} ${modeLabel} · 키 저장됨`
-      : (partialKeyNotice(pg) ?? pubkeyNotice(pg.provider)),
+    statusText:
+      blockedReason ??
+      (configured
+        ? `${PG_PROVIDER_LABEL[pg.provider]} ${modeLabel} · 키 저장됨`
+        : (partialKeyNotice(pg) ?? pubkeyNotice(pg.provider))),
+    blockedReason,
     clientKeyMasked: mask(pg.clientKey),
     hasSecretKey: Boolean(pg.secretKey),
     hasWebhookSecret: Boolean(pg.webhookSecret),
     updatedAt: pg.updatedAt,
-    checkoutReady: configured,
+    checkoutReady: configured && !blockedReason,
   };
+}
+
+/** 나이스페이먼츠 clientId 접두사 — R1_·R2_ 는 운영, S2_ 는 샌드박스. 다른 PG·형식 불명이면 null. */
+export function pgKeyMode(clientKey: string): PgMode | null {
+  if (/^R[12]_/i.test(clientKey)) return "live";
+  if (/^S2_/i.test(clientKey)) return "test";
+  return null;
+}
+
+/**
+ * 키 종류와 모드가 어긋났는지 본다.
+ * 운영 키를 샌드박스 모드로 두면 결제창은 실제 결제창이 열리는데 승인 API 는 샌드박스로 가서
+ * 승인이 실패한다. 반대로 테스트 키를 운영 모드로 두면 승인이 되지 않는다. 둘 다 막고 이유를 보여 준다.
+ */
+export function pgBlockedReason(pg: PgConfig): string | null {
+  if (!pg.clientKey || !pg.secretKey) return null;
+  const keyMode = pgKeyMode(pg.clientKey);
+  if (!keyMode || keyMode === pg.mode) return null;
+  if (keyMode === "live") {
+    return "운영(R2_) Client Key가 등록돼 있지만 모드가 샌드박스(테스트)입니다. 이대로면 실제 결제창이 열리고 승인이 실패하므로 결제를 막았습니다. 실제 결제를 받으려면 모드를 '운영 모드'로 바꿔 저장하고, 테스트만 하려면 테스트 상점의 S2_ 키를 넣어 주세요.";
+  }
+  return "샌드박스(S2_) Client Key가 등록돼 있지만 모드가 운영입니다. 테스트 키로는 승인이 되지 않으므로 모드를 '샌드박스(테스트) 모드'로 바꾸거나 운영 상점의 R2_ 키를 넣어 주세요.";
 }
 
 /** 둘 중 하나만 저장된 경우 — 왜 결제창이 안 열리는지 화면에 그대로 알려 준다. */
@@ -537,9 +565,24 @@ export function handleWebhook(
   return { ok: true, message: "반영할 상태가 아닙니다." };
 }
 
-export function pgClientConfig(repos: Repositories): { provider: PgProvider; mode: PgMode; clientKey: string; ready: boolean } {
+export function pgClientConfig(repos: Repositories): {
+  provider: PgProvider;
+  mode: PgMode;
+  clientKey: string;
+  ready: boolean;
+  blockedReason: string | null;
+} {
   const pg = readPgConfig(repos);
-  return { provider: pg.provider, mode: pg.mode, clientKey: pg.clientKey, ready: Boolean(pg.clientKey && pg.secretKey) };
+  const blockedReason = pgBlockedReason(pg);
+  const ready = Boolean(pg.clientKey && pg.secretKey) && !blockedReason;
+  return {
+    provider: pg.provider,
+    mode: pg.mode,
+    // 준비되지 않았으면 키를 내보내지 않는다(막힌 이유가 있어도 결제창을 열지 않는다).
+    clientKey: ready ? pg.clientKey : "",
+    ready,
+    blockedReason,
+  };
 }
 
 export const PAYMENT_POLICY = {

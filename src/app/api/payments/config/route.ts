@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
       mode: config.mode,
       clientKey: config.ready ? config.clientKey : "",
       ready: config.ready,
+      blockedReason: config.blockedReason,
       scriptUrl: NICEPAY_JS_SDK_URL,
       policy: PAYMENT_POLICY,
     });
