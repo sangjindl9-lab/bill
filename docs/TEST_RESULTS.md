@@ -230,7 +230,7 @@
 | `tsc --noEmit` | 통과 (오류 0) |
 | 단위 테스트 (`npx vitest run tests/unit`) | **231/231 통과** (신규 `auth-payments` 나이스페이먼츠 7건 + `nicepay-return` 3건 · 클로드 `42b0482` 요금제 30일 이용권 변경과 병합 후) |
 | 프로덕션 빌드 (`npm run build`) | 통과 (`.next` 삭제 후 클린 빌드) |
-| E2E `verify15-admin-payments.spec.ts` | **3/4 통과** — PG 키 저장·마스킹, 관리자 게이트, 탭 노출 통과. `회원 크레딧…` 1건 실패는 **결제와 무관한 기존 기대값 불일치**(아래) |
+| E2E `verify15-admin-payments.spec.ts` | **5/5 통과** — 관리자 게이트, 회원 크레딧·요금제·정지, 토스 키 저장·마스킹, **나이스페이먼츠 기본값·샌드박스 저장·안내 문구**, 관리자 최근 목록 |
 
 ### 바뀐 것
 
@@ -254,12 +254,27 @@
 - 승인 실패(`approve_failed`) → `failed`+사유, 같은 주문 재수신(`already_paid`) 시 승인 재호출 없음·크레딧 중복 없음
 - 인증 실패 응답(`auth_failed`) → `failed`+`authResultMsg` 기록
 
-### E2E 1건 실패 원인 (회귀 아님)
+### E2E 기대값 정정 (회귀 아님)
 
-`verify15-admin-payments.spec.ts` 의 `member-row` 가 `10건`을 기대하지만 실제 `9건`. 이는 2026-12-10 커밋 `3feab6c` 의
-**무료 체험 소진 판정**(같은 기기에서 체험을 쓴 계정은 무료 1건 미지급)이 E2E 환경(한 기기에서 여러 회원 생성)에 적용되어
-무료 몫 1건이 빠진 것이고, 결제·PG 코드와 무관합니다. 테스트 기대값이 정책 변경을 아직 반영하지 않은 상태입니다.
+`verify15-admin-payments.spec.ts` 의 `member-row` 가 `10건`을 기대하던 부분은 2026-12-10 커밋 `3feab6c` 의
+**무료 체험 소진 판정**(같은 기기에서 체험을 쓴 계정은 무료 1건 미지급) 이후 실제로 `9건`이 되어 실패하고 있었습니다.
+결제·PG 코드와 무관한 기대값 문제라, 충전이 반영됐는지 보는 값을 `보너스 10` 으로 바꿔 정책과 맞췄습니다.
 
-### 실서버
+### 실서버 (2026-12-11)
 
-- 배포 후 `/checkout`·`/admin` PG 탭에서 나이스페이먼츠 선택·키 입력·마스킹 저장 확인 예정(가맹점 키는 사용자 제공 후).
+- 주소: https://nuguna-detail-page-production.up.railway.app (로그인 없음)
+- 배포: Railway 프로젝트 `nuguna-detail-page`(`709c7ad2-451d-4597-b535-e8428358b256`) · 서비스 `nuguna-detail-page`(`4c22ac4a-5e82-4a5e-80c9-8281cfb8d239`) · production, 볼륨 `/data` 유지
+  - 1차 `railway up -d` → deployment `06306ce0-e9a5-4fbb-821d-91b26f255003` SUCCESS (커밋 `7a18ba0`)
+  - 2차(리다이렉트 수정) → deployment `f571dc7c-a29e-43c3-81cb-7f4c000794f4` SUCCESS (커밋 `5980b4b`)
+  - 임시 프로젝트 토큰 `pickle-nicepay-2026-12-11`·`pickle-nicepay-2026-12-11b` 발급 후 각각 **삭제**, 재사용 시도 시 둘 다 `Invalid RAILWAY_TOKEN` 확인. 대시보드는 "You have no tokens yet"
+
+| 항목 | 결과 |
+| --- | --- |
+| `GET /api/health` | 200 `{"status":"ok","app":"누구나 상세 페이지",...}` |
+| `/`·`/checkout`·`/checkout/complete`·`/plans`·`/admin` | 모두 200 |
+| `GET /api/payments/config` | `{"provider":"nicepay","mode":"test","clientKey":"","ready":false,"scriptUrl":"https://pay.nicepay.co.kr/v1/js/"}` — 기본 PG사가 나이스페이먼츠, 키 없으면 `ready:false` |
+| `/checkout?kind=plan&id=starter` | `나이스페이먼츠 · 샌드박스(테스트) 모드` + "아직 PG 키가 등록되지 않았습니다" 안내. 동의 후 결제하기 → **주문 `NDP-20261211-6AF9790B` 대기 저장, 결제·크레딧 반영 없음**(화면 확인). 스크린샷 `browser/bill-nicepay-checkout-live-2026-12-11-195552.png` |
+| `POST /api/payments/nicepay/return` (가짜 인증 응답) | 1차 배포에서 `location: https://localhost:8080/...` (내부 주소) → 수정 후 `303 location: https://nuguna-detail-page-production.up.railway.app/checkout/complete?orderId=NDP-20261211-DOESNOTEXIST&result=order_not_found` |
+| `GET /api/payments/nicepay/return` | 405 (결제창 POST 전용) |
+| `/admin` | 로그인 화면 200. **대시보드·PG 탭은 열지 못함** — 저장된 비밀번호와 기록된 `ddr3rdmix6014!` 모두 불일치(운영 설정에서 바뀐 것으로 보임). 같은 빌드로 E2E 에서 PG 탭을 확인함 |
+| 결제창 실제 호출 | **미검증** — 나이스페이먼츠 Client/Secret Key 가 없어 `AUTHNICE.requestPay` 실호출·샌드박스 승인은 못 돌려 봄 |

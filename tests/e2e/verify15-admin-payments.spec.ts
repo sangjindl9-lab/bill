@@ -69,7 +69,8 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
         return data.members.find((item: { id: string }) => item.id === member.id)?.creditBonus;
       }, { timeout: 30_000 })
       .toBe(10);
-    await expect(row).toContainText("10건");
+    // 무료 몫은 기기 체험 소진 여부에 따라 0~1건이므로, 충전이 반영됐는지는 보너스 값으로 확인한다.
+    await expect(row).toContainText("보너스 10");
 
     await page.getByTestId(`member-plan-${member.id}`).selectOption("starter");
     await expect
@@ -149,6 +150,45 @@ test.describe("관리자 페이지 · 회원 관리 · PG/결제", () => {
     });
     expect(cleared.status()).toBe(200);
     expect(((await cleared.json()) as { pg: { configured: boolean } }).pg.configured).toBe(false);
+  });
+
+  test("PG 기본값은 나이스페이먼츠이고, 키를 저장하면 샌드박스 모드로 마스킹된다", async ({ page, request }) => {
+    await adminLogin(request);
+    await syncCookies(page, request);
+    const prepared = await request.put("/api/admin/pg", {
+      data: { provider: "nicepay", mode: "test", clientKey: "-", secretKey: "-", webhookSecret: "-" },
+    });
+    expect(prepared.status(), await prepared.text()).toBe(200);
+
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-dashboard")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("admin-tab-pg").click();
+    await expect(page.getByTestId("pg-provider")).toHaveValue("nicepay");
+    await expect(page.getByTestId("pg-status")).toContainText("미연동");
+    await expect(page.getByTestId("pg-nicepay-guide")).toContainText("AUTHNICE.requestPay");
+    await expect(page.getByTestId("pg-nicepay-guide")).toContainText("/api/payments/nicepay/return");
+
+    await page.getByTestId("pg-client-key").fill("S2_af4543a0be4d49a98122e01ec2059a56");
+    await page.getByTestId("pg-secret-key").fill("9eb85607103646da9f9c02b128f2e5eef");
+    await page.getByTestId("pg-save").click();
+
+    await expect(page.getByTestId("pg-status")).toContainText("나이스페이먼츠", { timeout: 30_000 });
+    await expect(page.getByTestId("pg-status")).toContainText("샌드박스(테스트) 모드");
+    await expect(page.getByTestId("pg-status")).toContainText("키 저장됨");
+    const html = await page.content();
+    expect(html).not.toContain("9eb85607103646da9f9c02b128f2e5eef");
+
+    const config = await request.get("/api/payments/config");
+    const body = (await config.json()) as { provider: string; ready: boolean; clientKey: string; scriptUrl?: string };
+    expect(body.provider).toBe("nicepay");
+    expect(body.ready).toBe(true);
+    expect(body.scriptUrl).toContain("pay.nicepay.co.kr/v1/js");
+
+    // 정리: 검증용 키를 지워 미연동 상태로 되돌린다.
+    const cleared = await request.put("/api/admin/pg", {
+      data: { clientKey: "-", secretKey: "-", webhookSecret: "-" },
+    });
+    expect(cleared.status()).toBe(200);
   });
 
   test("회원 프로젝트가 관리자 최근 목록에 보인다", async ({ page, request }) => {
