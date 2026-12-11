@@ -27,10 +27,21 @@ export async function POST(request: NextRequest) {
     };
   }
 
-  const target = new URL("/checkout/complete", request.url);
+  const target = new URL("/checkout/complete", publicOrigin(request));
   if (params.orderId) target.searchParams.set("orderId", params.orderId);
   target.searchParams.set("result", result.code);
   return NextResponse.redirect(target, 303);
+}
+
+/**
+ * 리버스 프록시(Railway) 뒤에서는 request.url 이 내부 주소(localhost:8080)라
+ * 브라우저를 그 주소로 보내면 안 된다. 외부에서 보인 호스트·프로토콜을 먼저 쓴다.
+ */
+function publicOrigin(request: NextRequest): string {
+  const first = (value: string | null): string => (value ?? "").split(",")[0].trim();
+  const host = first(request.headers.get("x-forwarded-host")) || first(request.headers.get("host")) || request.nextUrl.host;
+  const proto = first(request.headers.get("x-forwarded-proto")) || request.nextUrl.protocol.replace(":", "") || "https";
+  return `${proto}://${host}`;
 }
 
 export async function GET() {

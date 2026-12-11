@@ -228,7 +228,7 @@
 | 구분 | 결과 |
 | --- | --- |
 | `tsc --noEmit` | 통과 (오류 0) |
-| 단위 테스트 (`npx vitest run tests/unit`) | **228/228 통과** (신규 `auth-payments` 나이스페이먼츠 7건 · 클로드 `42b0482` 요금제 30일 이용권 변경과 병합 후) |
+| 단위 테스트 (`npx vitest run tests/unit`) | **231/231 통과** (신규 `auth-payments` 나이스페이먼츠 7건 + `nicepay-return` 3건 · 클로드 `42b0482` 요금제 30일 이용권 변경과 병합 후) |
 | 프로덕션 빌드 (`npm run build`) | 통과 (`.next` 삭제 후 클린 빌드) |
 | E2E `verify15-admin-payments.spec.ts` | **3/4 통과** — PG 키 저장·마스킹, 관리자 게이트, 탭 노출 통과. `회원 크레딧…` 1건 실패는 **결제와 무관한 기존 기대값 불일치**(아래) |
 
@@ -239,7 +239,7 @@
 | 도메인 | `PgProvider` 에 `nicepay` 추가, 기본 PG사를 나이스페이먼츠로 변경(`EMPTY_PG_CONFIG`). 모드 라벨은 나이스페이먼츠일 때 `샌드박스(테스트) 모드`/`운영 모드` |
 | 서비스 | `nicepayApiBase`·`nicepayBasicAuth`·`nicepayAuthSignature`·`approveNicepayPayment`·`completeNicepayPayment` 추가. `readPgConfig`·`savePgConfig`·`pgStatus`·`verifyWithProvider` 가 nicepay 처리 |
 | 결제창 | `/checkout` 이 `https://pay.nicepay.co.kr/v1/js/` 의 `AUTHNICE.requestPay()` 를 호출(goodsName 40바이트 제한 적용, buyerName·buyerEmail 전달, `fnError` 로 결제창 오류 표시) |
-| 인증 응답 | 신규 `POST /api/payments/nicepay/return` — form-urlencoded/JSON 모두 파싱 → 금액·주문번호·clientId·signature 검증 → 승인 API → `303` `/checkout/complete` |
+| 인증 응답 | 신규 `POST /api/payments/nicepay/return` — form-urlencoded/JSON 모두 파싱 → 금액·주문번호·clientId·signature 검증 → 승인 API → `303` `/checkout/complete`. 리다이렉트 주소는 `x-forwarded-host`/`x-forwarded-proto` 로 만든 외부 주소(실서버 첫 배포에서 `localhost:8080` 으로 가던 것을 잡음) |
 | 결과 화면 | 신규 `/checkout/complete` + `GET /api/payments/orders/[orderId]` — 본인 주문만 조회, 대기면 1.5초 간격 4회 재확인, 매출전표 링크 |
 | 관리자 | PG 탭 기본값 나이스페이먼츠, Client Key(clientId)·Secret Key·모드(샌드박스/운영) 저장, 키 발급 위치·SDK·returnUrl·승인 API 안내. 기존 toss·portone 선택은 유지 |
 | 환불 | `cancelWithProvider` 에 nicepay 분기 — `POST {sandbox-}api.nicepay.co.kr/v1/payments/{tid}/cancel` `{ reason, orderId }`, `resultCode 0000` 만 성공 |
