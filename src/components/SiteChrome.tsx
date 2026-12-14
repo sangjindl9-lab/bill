@@ -68,6 +68,13 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <div className="app-footer-bottom">
           <span>© 2026 누구나 상세 페이지</span>
           <span>유료 결제(PG)는 아직 연결하지 않았습니다 · 무료 체험으로 시작</span>
+          <p className="app-footer-biz">
+            <span>상호 삼우전선</span> · <span>대표 이상진</span> · <span>사업자등록번호 722-08-02496</span> ·{" "}
+            <span>통신판매업신고 제2025-서울강남-02460호</span>
+            <br />
+            <span>서울특별시 강남구 테헤란로 201 (역삼동) 아주빌딩 2층 204호</span> ·{" "}
+            <span>고객센터 070-8983-7928</span> · <span>이메일 pm999@naver.com</span>
+          </p>
         </div>
       </footer>
     </>
