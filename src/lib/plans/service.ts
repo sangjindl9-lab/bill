@@ -161,7 +161,7 @@ export function planOverview(
     },
     billing: {
       enabled: false,
-      message: "결제(PG)는 아직 연동하지 않았습니다. 플랜 변경·충전은 실제 결제 없이 화면 안내로만 동작합니다.",
+      message: "플랜·추가 충전은 카드 결제로 바로 진행됩니다. 결제가 승인되면 크레딧이 반영되고, 자동 결제는 없습니다.",
       overagePolicy: "월 포함 건수를 넘어도 자동 결제하지 않습니다. 충전을 직접 선택할 때만 1건 2,500원 · 10건 19,000원이 적용됩니다.",
     },
     planExpiresAt: term ? term.expiresAt : null,

@@ -111,7 +111,7 @@ export default function PlansPage() {
               <span className="small muted">월 기준 · 부가세 포함</span>
             </div>
             <p className="small muted" style={{ margin: 0 }} data-testid="plans-pg-note">
-              결제 연동 전(PG 미연동)에는 결제창이 열리지 않습니다. 결제 확인 화면에서 현재 상태를 정직하게 안내하고, 승인 전에는 크레딧이 늘지 않습니다.
+              결제는 카드(나이스페이먼츠)로 바로 진행됩니다. 결제 승인 전에는 크레딧이 늘지 않고, 승인되지 않은 주문은 대기로 남습니다.
             </p>
             <div className="plan-grid">
               {data.plans.map((plan) => {
@@ -203,7 +203,7 @@ export default function PlansPage() {
               <li>건수는 AI 상세페이지를 새로 만든 기준입니다. 텍스트·이미지 수정과 다시 내보내기는 횟수에 포함되지 않습니다.</li>
               <li>무료 체험은 1건이며 미리보기·편집 전용입니다. 내보내기·다운로드는 유료 요금제에서 열립니다. 같은 기기·IP에서는 1회만 제공됩니다.</li>
               <li>중간에 플랜을 바꿔도 남은 기간은 일할 계산 없이 다음 결제일부터 새 플랜이 적용됩니다.</li>
-              <li>실제 PG 결제·구독 활성화는 아직 연결하지 않았습니다.</li>
+              <li>결제는 카드로 바로 진행되며, 결제일부터 30일 동안 이용할 수 있습니다. 자동 결제(정기 구독)는 없습니다.</li>
             </ul>
           </section>
         </>

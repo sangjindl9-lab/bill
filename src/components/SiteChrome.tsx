@@ -67,7 +67,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         </div>
         <div className="app-footer-bottom">
           <span>© 2026 누구나 상세 페이지</span>
-          <span>유료 결제(PG)는 아직 연결하지 않았습니다 · 무료 체험으로 시작</span>
+          <span>카드 결제로 바로 시작 · 결제일부터 30일 이용</span>
           <p className="app-footer-biz">
             <span>상호 삼우전선</span> · <span>대표 이상진</span> · <span>사업자등록번호 722-08-02496</span> ·{" "}
             <span>통신판매업신고 제2025-서울강남-02460호</span>
