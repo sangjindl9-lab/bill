@@ -1,4 +1,5 @@
 import type { BlockType } from "./types";
+import { DETAIL_BLOCK_ORDER } from "./persuasion";
 
 export interface Template {
   id: "living" | "fashion" | "digital";
@@ -39,7 +40,7 @@ export const TEMPLATES: Template[] = [
       text: "#0f172a",
     },
     fontFamily: "'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif",
-    blockOrder: ["hero", "hook", "points", "gallery", "usage", "spec", "components", "faq"],
+    blockOrder: DETAIL_BLOCK_ORDER,
     labels: {
       hook: "이런 순간에 필요했어요",
       points: "이런 점이 좋아요",
@@ -62,7 +63,7 @@ export const TEMPLATES: Template[] = [
       text: "#1b1b1b",
     },
     fontFamily: "'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif",
-    blockOrder: ["hero", "hook", "gallery", "points", "spec", "usage", "components", "faq"],
+    blockOrder: DETAIL_BLOCK_ORDER,
     labels: {
       hook: "매일 손이 가는 이유",
       points: "소재와 디테일",
@@ -85,7 +86,7 @@ export const TEMPLATES: Template[] = [
       text: "#101828",
     },
     fontFamily: "'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif",
-    blockOrder: ["hero", "hook", "points", "spec", "gallery", "usage", "components", "faq"],
+    blockOrder: DETAIL_BLOCK_ORDER,
     labels: {
       hook: "이런 순간에 필요했어요",
       points: "핵심 포인트",

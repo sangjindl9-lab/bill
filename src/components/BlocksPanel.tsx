@@ -9,6 +9,7 @@ import {
   type BlockType,
   type ProjectBundle,
 } from "@/lib/domain/types";
+import { journeyCoverage, journeyStepFor } from "@/lib/domain/persuasion";
 
 interface Props {
   projectId: string;
@@ -141,6 +142,35 @@ function BannerAttachPanel({
             </button>
           </div>
         ))
+      )}
+    </div>
+  );
+}
+
+/** 13섹션 설득 흐름에서 지금 블록이 몇 번째 섹션인지, 어떤 섹션이 비었는지 보여 준다. */
+function JourneyBanner({ blocks, currentType }: { blocks: AnyBlock[]; currentType: BlockType }) {
+  const coverage = journeyCoverage(blocks);
+  const current = journeyStepFor(currentType);
+  const missing = coverage.filter((item) => !item.present);
+  return (
+    <div className="card stack" style={{ padding: 12, gap: 6 }} data-testid="journey-banner">
+      <div className="row between">
+        <strong className="small">13섹션 설득 흐름</strong>
+        <span className="small muted">{coverage.length - missing.length}/13 채움</span>
+      </div>
+      {current ? (
+        <p className="small" style={{ margin: 0 }}>
+          지금 블록: <strong>{current.step}/13 · {current.label}</strong> — {current.purpose}
+        </p>
+      ) : (
+        <p className="small muted" style={{ margin: 0 }}>
+          이 블록은 13섹션 밖의 보조 섹션(상품 정보·구성품·배송 안내·배너)입니다.
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          비어 있음: {missing.map((item) => `${item.step}. ${item.label}`).join(" · ")}
+        </p>
       )}
     </div>
   );
@@ -321,6 +351,38 @@ export default function BlocksPanel(props: Props) {
     shipping?: string;
     exchange?: string;
   };
+  const problemData = data as { title?: string; body?: string; causes?: { title: string; body: string }[] };
+  const storyData = data as {
+    title?: string;
+    beforeLabel?: string;
+    beforeBody?: string;
+    afterLabel?: string;
+    afterBody?: string;
+    turn?: string;
+    photoId?: string | null;
+  };
+  const proofData = data as {
+    title?: string;
+    body?: string;
+    highlights?: string[];
+    quotes?: { quote: string; author: string }[];
+  };
+  const authorityData = data as { title?: string; body?: string; name?: string; role?: string; points?: string[] };
+  const riskData = data as { title?: string; body?: string; items?: { title: string; body: string }[]; note?: string };
+  const compareData = data as {
+    title?: string;
+    beforeLabel?: string;
+    afterLabel?: string;
+    rows?: { point: string; before: string; after: string }[];
+  };
+  const filterData = data as {
+    title?: string;
+    recommendTitle?: string;
+    recommend?: string[];
+    cautionTitle?: string;
+    caution?: string[];
+  };
+  const ctaData = data as { title?: string; body?: string; buttonLabel?: string; note?: string };
 
   return (
     <div className="stack" data-testid="blocks-panel">
@@ -382,6 +444,8 @@ export default function BlocksPanel(props: Props) {
       <BannerAttachPanel projectId={props.projectId} onBundle={props.onBundle} notify={props.notify} />
 
       {draftPanel}
+
+      <JourneyBanner blocks={bundle.blocks} currentType={block.type} />
 
       <div className="block-editor" data-testid="block-editor">
         {block.type === "hero" && (
@@ -841,6 +905,343 @@ export default function BlocksPanel(props: Props) {
             </Field>
             <Field label="교환·반품 안내">
               <textarea value={faqData.exchange ?? ""} onChange={(event) => set({ exchange: event.target.value })} data-ndp-field="exchange" />
+            </Field>
+          </>
+        )}
+
+        {block.type === "problem" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={problemData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="본문">
+              <textarea value={problemData.body ?? ""} onChange={(event) => set({ body: event.target.value })} data-ndp-field="body" />
+            </Field>
+            <span className="small muted">원인 (01/02/03 으로 번호가 붙습니다)</span>
+            {(problemData.causes ?? []).map((cause, index) => (
+              <div className="item-card" key={index}>
+                <input
+                  type="text"
+                  value={cause.title}
+                  onChange={(event) => {
+                    const causes = [...(problemData.causes ?? [])];
+                    causes[index] = { ...cause, title: event.target.value };
+                    set({ causes });
+                  }}
+                  placeholder={`원인 0${index + 1}`}
+                  data-ndp-field={`causes.${index}.title`}
+                />
+                <textarea
+                  value={cause.body}
+                  onChange={(event) => {
+                    const causes = [...(problemData.causes ?? [])];
+                    causes[index] = { ...cause, body: event.target.value };
+                    set({ causes });
+                  }}
+                  placeholder="설명 (선택)"
+                  data-ndp-field={`causes.${index}.body`}
+                />
+                <button
+                  type="button"
+                  className="btn btn-small btn-danger"
+                  onClick={() => set({ causes: (problemData.causes ?? []).filter((_, i) => i !== index) })}
+                >
+                  삭제
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => set({ causes: [...(problemData.causes ?? []), { title: "", body: "" }] })}
+            >
+              원인 추가
+            </button>
+          </>
+        )}
+
+        {block.type === "story" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={storyData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <div className="row">
+              <Field label="왼쪽 라벨">
+                <input type="text" value={storyData.beforeLabel ?? ""} onChange={(event) => set({ beforeLabel: event.target.value })} data-ndp-field="beforeLabel" />
+              </Field>
+              <Field label="오른쪽 라벨">
+                <input type="text" value={storyData.afterLabel ?? ""} onChange={(event) => set({ afterLabel: event.target.value })} data-ndp-field="afterLabel" />
+              </Field>
+            </div>
+            <Field label="왼쪽 이야기 (전)">
+              <textarea value={storyData.beforeBody ?? ""} onChange={(event) => set({ beforeBody: event.target.value })} data-ndp-field="beforeBody" />
+            </Field>
+            <Field label="오른쪽 이야기 (후)">
+              <textarea value={storyData.afterBody ?? ""} onChange={(event) => set({ afterBody: event.target.value })} data-ndp-field="afterBody" />
+            </Field>
+            <Field label="전환 한 줄">
+              <input type="text" value={storyData.turn ?? ""} onChange={(event) => set({ turn: event.target.value })} data-ndp-field="turn" />
+            </Field>
+            <Field label="곁들일 사진 (선택)">
+              <select value={storyData.photoId ?? ""} onChange={(event) => set({ photoId: event.target.value || null })} data-ndp-field="photoId">
+                <option value="">사진 없음</option>
+                {photos.map((photo) => (
+                  <option value={photo.id} key={photo.id}>
+                    {photo.originalName}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
+        )}
+
+        {block.type === "proof" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={proofData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="본문">
+              <textarea value={proofData.body ?? ""} onChange={(event) => set({ body: event.target.value })} data-ndp-field="body" />
+            </Field>
+            <Field label="확인 포인트 (줄바꿈으로 구분 · 사진에서 확인되는 것만)">
+              <textarea
+                value={(proofData.highlights ?? []).join("\n")}
+                onChange={(event) => set({ highlights: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="highlights"
+              />
+            </Field>
+            <span className="small muted">실제 후기 — 직접 확인한 후기만 넣어 주세요. 비워 두면 페이지에 나오지 않습니다.</span>
+            {(proofData.quotes ?? []).map((quote, index) => (
+              <div className="item-card" key={index}>
+                <textarea
+                  value={quote.quote}
+                  onChange={(event) => {
+                    const quotes = [...(proofData.quotes ?? [])];
+                    quotes[index] = { ...quote, quote: event.target.value };
+                    set({ quotes });
+                  }}
+                  placeholder="후기 내용"
+                  data-ndp-field={`quotes.${index}.quote`}
+                />
+                <input
+                  type="text"
+                  value={quote.author}
+                  onChange={(event) => {
+                    const quotes = [...(proofData.quotes ?? [])];
+                    quotes[index] = { ...quote, author: event.target.value };
+                    set({ quotes });
+                  }}
+                  placeholder="작성자 표기 (예: 구매자 A)"
+                  data-ndp-field={`quotes.${index}.author`}
+                />
+                <button
+                  type="button"
+                  className="btn btn-small btn-danger"
+                  onClick={() => set({ quotes: (proofData.quotes ?? []).filter((_, i) => i !== index) })}
+                >
+                  삭제
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => set({ quotes: [...(proofData.quotes ?? []), { quote: "", author: "" }] })}
+            >
+              후기 추가
+            </button>
+          </>
+        )}
+
+        {block.type === "authority" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={authorityData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="본문">
+              <textarea value={authorityData.body ?? ""} onChange={(event) => set({ body: event.target.value })} data-ndp-field="body" />
+            </Field>
+            <div className="row">
+              <Field label="이름·브랜드">
+                <input type="text" value={authorityData.name ?? ""} onChange={(event) => set({ name: event.target.value })} data-ndp-field="name" />
+              </Field>
+              <Field label="역할·한 줄 소개">
+                <input type="text" value={authorityData.role ?? ""} onChange={(event) => set({ role: event.target.value })} data-ndp-field="role" />
+              </Field>
+            </div>
+            <Field label="기준 (줄바꿈으로 구분)">
+              <textarea
+                value={(authorityData.points ?? []).join("\n")}
+                onChange={(event) => set({ points: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="points"
+              />
+            </Field>
+          </>
+        )}
+
+        {block.type === "risk" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={riskData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="본문">
+              <textarea value={riskData.body ?? ""} onChange={(event) => set({ body: event.target.value })} data-ndp-field="body" />
+            </Field>
+            {(riskData.items ?? []).map((item, index) => (
+              <div className="item-card" key={index}>
+                <input
+                  type="text"
+                  value={item.title}
+                  onChange={(event) => {
+                    const items = [...(riskData.items ?? [])];
+                    items[index] = { ...item, title: event.target.value };
+                    set({ items });
+                  }}
+                  placeholder="항목 (예: 배송 안내)"
+                  data-ndp-field={`items.${index}.title`}
+                />
+                <textarea
+                  value={item.body}
+                  onChange={(event) => {
+                    const items = [...(riskData.items ?? [])];
+                    items[index] = { ...item, body: event.target.value };
+                    set({ items });
+                  }}
+                  placeholder="안내 문장"
+                  data-ndp-field={`items.${index}.body`}
+                />
+                <button
+                  type="button"
+                  className="btn btn-small btn-danger"
+                  onClick={() => set({ items: (riskData.items ?? []).filter((_, i) => i !== index) })}
+                >
+                  삭제
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => set({ items: [...(riskData.items ?? []), { title: "", body: "" }] })}
+            >
+              항목 추가
+            </button>
+            <Field label="마무리 한 줄">
+              <input type="text" value={riskData.note ?? ""} onChange={(event) => set({ note: event.target.value })} data-ndp-field="note" />
+            </Field>
+          </>
+        )}
+
+        {block.type === "compare" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={compareData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <div className="row">
+              <Field label="왼쪽 열 (흔히 겪는 경우)">
+                <input type="text" value={compareData.beforeLabel ?? ""} onChange={(event) => set({ beforeLabel: event.target.value })} data-ndp-field="beforeLabel" />
+              </Field>
+              <Field label="오른쪽 열 (이 제품)">
+                <input type="text" value={compareData.afterLabel ?? ""} onChange={(event) => set({ afterLabel: event.target.value })} data-ndp-field="afterLabel" />
+              </Field>
+            </div>
+            {(compareData.rows ?? []).map((row, index) => (
+              <div className="item-card" key={index}>
+                <input
+                  type="text"
+                  value={row.point}
+                  onChange={(event) => {
+                    const rows = [...(compareData.rows ?? [])];
+                    rows[index] = { ...row, point: event.target.value };
+                    set({ rows });
+                  }}
+                  placeholder="비교 항목"
+                  data-ndp-field={`rows.${index}.point`}
+                />
+                <div className="row">
+                  <input
+                    type="text"
+                    value={row.before}
+                    onChange={(event) => {
+                      const rows = [...(compareData.rows ?? [])];
+                      rows[index] = { ...row, before: event.target.value };
+                      set({ rows });
+                    }}
+                    placeholder="흔히 겪는 경우"
+                    data-ndp-field={`rows.${index}.before`}
+                  />
+                  <input
+                    type="text"
+                    value={row.after}
+                    onChange={(event) => {
+                      const rows = [...(compareData.rows ?? [])];
+                      rows[index] = { ...row, after: event.target.value };
+                      set({ rows });
+                    }}
+                    placeholder="이 제품"
+                    data-ndp-field={`rows.${index}.after`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-small btn-danger"
+                  onClick={() => set({ rows: (compareData.rows ?? []).filter((_, i) => i !== index) })}
+                >
+                  삭제
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => set({ rows: [...(compareData.rows ?? []), { point: "", before: "", after: "" }] })}
+            >
+              비교 항목 추가
+            </button>
+          </>
+        )}
+
+        {block.type === "filter" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={filterData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="추천 제목">
+              <input type="text" value={filterData.recommendTitle ?? ""} onChange={(event) => set({ recommendTitle: event.target.value })} data-ndp-field="recommendTitle" />
+            </Field>
+            <Field label="이런 분께 맞아요 (줄바꿈으로 구분)">
+              <textarea
+                value={(filterData.recommend ?? []).join("\n")}
+                onChange={(event) => set({ recommend: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="recommend"
+              />
+            </Field>
+            <Field label="천천히 보실 제목">
+              <input type="text" value={filterData.cautionTitle ?? ""} onChange={(event) => set({ cautionTitle: event.target.value })} data-ndp-field="cautionTitle" />
+            </Field>
+            <Field label="이런 분은 천천히 보세요 (줄바꿈으로 구분)">
+              <textarea
+                value={(filterData.caution ?? []).join("\n")}
+                onChange={(event) => set({ caution: event.target.value.split("\n").filter((line) => line.trim()) })}
+                data-ndp-field="caution"
+              />
+            </Field>
+          </>
+        )}
+
+        {block.type === "cta" && (
+          <>
+            <Field label="제목">
+              <input type="text" value={ctaData.title ?? ""} onChange={(event) => set({ title: event.target.value })} data-ndp-field="title" />
+            </Field>
+            <Field label="본문">
+              <textarea value={ctaData.body ?? ""} onChange={(event) => set({ body: event.target.value })} data-ndp-field="body" />
+            </Field>
+            <Field label="버튼 문구">
+              <input type="text" value={ctaData.buttonLabel ?? ""} onChange={(event) => set({ buttonLabel: event.target.value })} data-ndp-field="buttonLabel" />
+            </Field>
+            <Field label="아래 안내 (선택)">
+              <input type="text" value={ctaData.note ?? ""} onChange={(event) => set({ note: event.target.value })} data-ndp-field="note" />
             </Field>
           </>
         )}

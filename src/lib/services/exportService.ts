@@ -27,6 +27,10 @@ export interface ExportOptions {
   channelPresetId?: string;
 }
 
+const COMBINED_WIDTH = 1080;
+/** 합본은 판매처 상한이 없는 마스터 파일이다. 실수로 거대한 파일이 나오지 않도록만 막는다. */
+const COMBINED_MAX_BYTES = 40 * 1024 * 1024;
+
 const MIME_BY_EXT: Record<string, string> = {
   jpg: "image/jpeg",
   png: "image/png",
@@ -119,6 +123,8 @@ export async function exportProject(
   let filename: string;
   let kind = options.kind;
   let extra: Record<string, unknown> = {};
+  let channelIdForRecord = channel.id;
+  let channelVersionForRecord = channel.version;
 
   switch (options.kind) {
     case "jpg":
@@ -128,6 +134,45 @@ export async function exportProject(
       await assertWithinSize(image, channel.maxBytes, filenameFor(baseName, 1, options.kind));
       buffer = image;
       filename = filenameFor(baseName, 1, options.kind);
+      break;
+    }
+    case "combined":
+    case "combined_png": {
+      // 고해상도 세로 합본 1장 — 판매처 규격과 무관하게 1080px 풀블리드로 그린다.
+      // (참고 오픈소스 codex-sangpye 의 1080×세로 합본과 같은 형식)
+      const combinedChannel = { width: COMBINED_WIDTH, maxHeight: null };
+      const combinedHtml = renderDetailPageHtml({
+        productTitle: renderTitle,
+        template,
+        channel: combinedChannel,
+        blocks: renderBlocks,
+        photos: bundle.photos,
+        facts: renderFacts,
+        brandKit: bundle.brandKit,
+        imageSrc: (photoId) => dataUris.get(photoId) ?? null,
+        watermark,
+        palette: project.palette ?? null,
+      });
+      const combinedHeights = await measureBlocks(combinedHtml, COMBINED_WIDTH);
+      const wideOverflow = combinedHeights.filter((item) => item.overflow);
+      if (wideOverflow.length > 0) {
+        const labels = wideOverflow
+          .map((item) => BLOCK_LABEL[item.type as keyof typeof BLOCK_LABEL] ?? item.type)
+          .join(", ");
+        throw unprocessable(`글자 넘침이 감지된 블록이 있습니다: ${labels}. 블록 내용을 줄여 주세요.`, "text_overflow");
+      }
+      const combinedPng = await renderStitched(combinedHtml, COMBINED_WIDTH, combinedHeights);
+      const ext = options.kind === "combined_png" ? "png" : "jpg";
+      buffer = ext === "png" ? combinedPng : await toJpeg(combinedPng, 92);
+      filename = `${buildBaseName(bundle, "combined1080", versionLabel, locale)}.${ext}`;
+      channelIdForRecord = "combined1080";
+      channelVersionForRecord = COMBINED_WIDTH.toString();
+      if (buffer.byteLength > COMBINED_MAX_BYTES) {
+        throw unprocessable(
+          `합본 파일이 ${(buffer.byteLength / 1024 / 1024).toFixed(1)}MB 입니다. 섹션을 줄이거나 사진 수를 줄여 주세요.`,
+          "file_too_large",
+        );
+      }
       break;
     }
     case "sections_zip": {
@@ -320,8 +365,8 @@ export async function exportProject(
     bytes: buffer.byteLength,
     projectVersion: version,
     templateVersion: template.version,
-    channelPresetId: channel.id,
-    channelVersion: channel.version,
+    channelPresetId: channelIdForRecord,
+    channelVersion: channelVersionForRecord,
     snapshot: snapshotOf(bundle),
     createdAt,
   };
@@ -342,6 +387,9 @@ function assertPhotosPresent(blocks: AnyBlock[], photos: Photo[]): void {
     if (!block.visible) continue;
     if (block.type === "hero" && block.data.imagePhotoId && !photoIds.has(block.data.imagePhotoId)) {
       missing.push("대표 이미지");
+    }
+    if (block.type === "story" && block.data.photoId && !photoIds.has(block.data.photoId)) {
+      missing.push("전후 이야기");
     }
     if (block.type === "gallery") {
       for (const item of block.data.items) {

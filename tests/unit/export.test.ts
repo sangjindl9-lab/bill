@@ -116,6 +116,24 @@ describe("출력 — 긴 표·분할·오프라인", () => {
     expect(naver.filename).toContain("naver_smartstore_860");
   }, 180_000);
 
+  it("판매처 규격과 별도로 1080px 세로 합본 1장을 만든다", async () => {
+    const { project, repos, storage } = await buildProject({ rows: 2 });
+    const jpg = await exportProject(repos, project, { kind: "combined", draft: true, channelPresetId: "coupang" }, storage);
+    expect(jpg.kind).toBe("combined");
+    expect(jpg.filename).toMatch(/^LONG-001_ko_combined1080_v\d{3}\.jpg$/);
+    expect(jpg.channelPresetId).toBe("combined1080");
+    const jpgMeta = await sharp(await storage.get(jpg.path)).metadata();
+    expect(jpgMeta.width).toBe(1080);
+    expect(jpgMeta.height).toBeGreaterThan(jpgMeta.width ?? 0);
+    expect(jpgMeta.format).toBe("jpeg");
+
+    const png = await exportProject(repos, project, { kind: "combined_png", draft: true }, storage);
+    const pngMeta = await sharp(await storage.get(png.path)).metadata();
+    expect(pngMeta.width).toBe(1080);
+    expect(pngMeta.format).toBe("png");
+    expect(png.filename.endsWith(".png")).toBe(true);
+  }, 180_000);
+
   it("1000×1000 대표 썸네일을 만들 수 있다", async () => {
     const { project, repos, storage } = await buildProject({ rows: 2 });
     const photo = await createThumbnail(repos, storage, project, { badge: "BEST", headline: "매일 쓰는 텀블러" });

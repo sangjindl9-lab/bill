@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const schema = z.object({
-  kind: z.enum(["jpg", "png", "sections_zip", "split_zip", "html_zip", "project_json", "bundle_zip"]),
+  kind: z.enum(["jpg", "png", "combined", "combined_png", "sections_zip", "split_zip", "html_zip", "project_json", "bundle_zip"]),
   draft: z.boolean().optional(),
   sectionBlockIds: z.array(z.string()).max(20).optional(),
   maxHeight: z.number().int().min(500).max(30000).nullable().optional(),

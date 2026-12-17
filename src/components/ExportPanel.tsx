@@ -41,6 +41,18 @@ function triggerDownload(url: string, filename: string) {
 }
 
 const EXPORTS: { kind: string; label: string; description: string; testid: string }[] = [
+  {
+    kind: "combined",
+    label: "세로 합본 1장 (1080px)",
+    description: "판매처 규격과 상관없이 1080px 폭으로 꽉 차게 그린 고해상도 합본 JPG 입니다.",
+    testid: "export-combined",
+  },
+  {
+    kind: "combined_png",
+    label: "세로 합본 1장 (1080px PNG)",
+    description: "글자 경계가 선명한 합본 PNG 입니다. 편집·인쇄용으로 쓰세요.",
+    testid: "export-combined-png",
+  },
   { kind: "jpg", label: "세로 JPG 한 장", description: "페이지 전체를 세로 이미지로 저장합니다.", testid: "export-jpg" },
   { kind: "png", label: "세로 PNG 한 장", description: "글자 경계가 선명한 PNG 로 저장합니다.", testid: "export-png" },
   { kind: "split_zip", label: "분할 ZIP", description: "블록 경계에서만 나눠 순서 번호를 붙입니다.", testid: "export-split" },
@@ -165,6 +177,8 @@ export default function ExportPanel({ projectId, bundle, busy, setBusy, onBundle
       )}
 
       <div className="notice notice-info small" data-testid="footer-notice">
+        상세페이지는 13섹션 설득 흐름(첫 화면 → 공감 → 문제 → 전후 → 솔루션 → 사용법 → 확인 → 신뢰 → 혜택 → 안심 → 비교 → 필터 → 마지막 안내)으로 구성됩니다. 판매처 규격(쿠팡 780 · 네이버 848/860 · 토스 1080 · 자사몰 1000px)과 별도로, 어디에나 올릴 수 있는 <strong>1080px 세로 합본</strong>을 함께 뽑을 수 있습니다.
+        <br />
         상세페이지 마지막에 제작사·결제·고객센터 푸터는 넣지 않습니다. 쇼핑몰에 올릴 상품 이미지로 바로 끝납니다.
         <br />
         연출·착용 컷을 쓴 경우 아래 문구를 상품 페이지 고지란에 함께 적어 주세요. “연출·착용 이미지 일부는 AI로 생성한 이미지이며, 실제 상품과 색·질감이 다르게 보일 수 있습니다.”

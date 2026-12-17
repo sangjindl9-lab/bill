@@ -7,11 +7,13 @@ import { analyzeProductImages, keywordList, type ProductAnalysis } from "@/lib/a
 import { generateSalesCopy, type SalesCopy } from "@/lib/ai/salesCopy";
 import { buildCategoryPlan, cutLabel } from "@/lib/domain/productCategory";
 import { buildPhotoLayout } from "@/lib/domain/photoLayout";
+import { DETAIL_BLOCK_ORDER } from "@/lib/domain/persuasion";
+import { resolvePersuasion } from "@/lib/ai/persuasionCopy";
 import type { ProviderAttempt } from "@/lib/ai/providers";
 import { createBlock } from "@/lib/domain/blocks";
 import { definitionFor } from "@/lib/domain/facts";
 import { getTemplate } from "@/lib/domain/templates";
-import { type AnyBlock, type Fact, type Photo, type Project } from "@/lib/domain/types";
+import { type AnyBlock, type BlockType, type Fact, type Photo, type Project } from "@/lib/domain/types";
 import type { Repositories } from "@/lib/repositories";
 import { HttpError, paymentRequired } from "@/lib/security/errors";
 import { logInfo } from "@/lib/security/redact";
@@ -427,7 +429,21 @@ export function buildBlocksFromCopy(
   const template = getTemplate(project.templateId);
   const plan = buildCategoryPlan(analysis);
   const approved = facts.filter((fact) => fact.status === "approved");
+  // 13섹션 설득 구조의 카피 — AI 가 비워 둔 섹션은 분석 결과로 채운다.
+  const persuasion = resolvePersuasion(copy, analysis);
   const layout = buildPhotoLayout(photos, Math.min(4, Math.max(1, copy.points.length)));
+  // 5번째(솔루션) 섹션은 사진이 있어야 설득이 된다. 사진이 모자라면 혜택 행에서
+  // 한 장을 옮겨 솔루션을 비우지 않는다(같은 사진을 두 번 쓰지는 않는다).
+  const galleryPhotoIds = [...layout.galleryPhotoIds];
+  const pointPhotoIds = [...layout.pointPhotoIds];
+  if (galleryPhotoIds.length === 0) {
+    const moveIndex = pointPhotoIds.findIndex((id) => Boolean(id));
+    const moved = moveIndex >= 0 ? pointPhotoIds[moveIndex] : null;
+    if (moved) {
+      pointPhotoIds[moveIndex] = null;
+      galleryPhotoIds.push(moved);
+    }
+  }
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
   const captionOf = (photoId: string): string => {
     const photo = photoById.get(photoId);
@@ -439,13 +455,15 @@ export function buildBlocksFromCopy(
   const blocks: AnyBlock[] = [];
   let order = 0;
 
-  const push = (type: (typeof template.blockOrder)[number], fill: (block: AnyBlock) => void) => {
+  const push = (type: BlockType, fill: (block: AnyBlock) => void) => {
     const block = createBlock(type, template, order++);
     fill(block);
     blocks.push(block);
   };
 
-  for (const type of template.blockOrder) {
+  // 13섹션 감정 여정 순서로 블록을 세운다 (히어로 → 공감 → 문제 → 전후 → 솔루션 →
+  // 사용법 → 확인 → 신뢰 → 혜택 → 상품 정보 → 안심 → 비교 → 필터 → 구성품 → FAQ → 마지막 안내).
+  for (const type of DETAIL_BLOCK_ORDER) {
     switch (type) {
       case "hero":
         push("hero", (block) => {
@@ -476,16 +494,17 @@ export function buildBlocksFromCopy(
             title: point.title,
             body: point.body,
             tag: point.tag,
-            photoId: layout.pointPhotoIds[index] ?? null,
+            photoId: pointPhotoIds[index] ?? null,
           }));
         });
         break;
       case "gallery":
         push("gallery", (block) => {
           const data = block.data as Extract<AnyBlock, { type: "gallery" }>["data"];
-          data.title = plan.galleryTitle || template.labels.gallery;
+          // 5번째 섹션(솔루션 소개) — 카테고리 배지는 그대로 두고 제목만 솔루션 카피를 쓴다.
+          data.title = persuasion.solution.title || plan.galleryTitle || template.labels.gallery;
           data.kicker = plan.galleryKicker;
-          data.items = layout.galleryPhotoIds.map((photoId) => ({ photoId, caption: captionOf(photoId) }));
+          data.items = galleryPhotoIds.map((photoId) => ({ photoId, caption: captionOf(photoId) }));
         });
         break;
       case "usage":
@@ -543,6 +562,85 @@ export function buildBlocksFromCopy(
           data.items = copy.faq;
           data.shipping = copy.shipping || "배송 일정은 결제 화면에서 확인하실 수 있습니다. 도서·산간 지역은 하루이틀 더 걸릴 수 있습니다.";
           data.exchange = copy.exchange || "수령 후 상품에 문제가 있으면 고객센터로 문의해 주세요. 단순 변심 반품은 상품 상태를 확인한 뒤 처리됩니다.";
+        });
+        break;
+      case "problem":
+        push("problem", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "problem" }>["data"];
+          data.title = persuasion.problem.title;
+          data.body = persuasion.problem.body;
+          data.causes = persuasion.problem.causes;
+        });
+        break;
+      case "story":
+        push("story", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "story" }>["data"];
+          data.title = persuasion.story.title;
+          data.beforeLabel = persuasion.story.beforeLabel;
+          data.beforeBody = persuasion.story.beforeBody;
+          data.afterLabel = persuasion.story.afterLabel;
+          data.afterBody = persuasion.story.afterBody;
+          data.turn = persuasion.story.turn;
+          // 전후 섹션은 글자로만 만든다 — 사진은 히어로·솔루션·혜택에 나눠 쓴다(같은 사진 재사용 금지).
+          data.photoId = null;
+        });
+        break;
+      case "proof":
+        push("proof", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "proof" }>["data"];
+          data.title = persuasion.proof.title;
+          data.body = persuasion.proof.body;
+          data.highlights = persuasion.proof.highlights;
+          // 실제 후기는 AI 가 쓰지 않는다 — 빈 칸을 남겨 판매자가 직접 넣는다.
+          data.quotes = [];
+        });
+        break;
+      case "authority":
+        push("authority", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "authority" }>["data"];
+          data.title = persuasion.authority.title;
+          data.body = persuasion.authority.body;
+          data.name = persuasion.authority.name;
+          data.role = persuasion.authority.role;
+          data.points = persuasion.authority.points;
+          block.factRefs = approved.filter((fact) => fact.kind === "brand" || fact.kind === "origin").map((fact) => fact.id);
+        });
+        break;
+      case "risk":
+        push("risk", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "risk" }>["data"];
+          data.title = persuasion.risk.title;
+          data.body = persuasion.risk.body;
+          data.items = persuasion.risk.items;
+          data.note = persuasion.risk.note;
+        });
+        break;
+      case "compare":
+        push("compare", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "compare" }>["data"];
+          data.title = persuasion.compare.title;
+          data.beforeLabel = persuasion.compare.beforeLabel;
+          data.afterLabel = persuasion.compare.afterLabel;
+          data.rows = persuasion.compare.rows;
+        });
+        break;
+      case "filter":
+        push("filter", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "filter" }>["data"];
+          data.title = persuasion.filter.title;
+          data.recommendTitle = persuasion.filter.recommendTitle;
+          data.recommend = persuasion.filter.recommend;
+          data.cautionTitle = persuasion.filter.cautionTitle;
+          data.caution = persuasion.filter.caution;
+        });
+        break;
+      case "cta":
+        push("cta", (block) => {
+          const data = block.data as Extract<AnyBlock, { type: "cta" }>["data"];
+          data.title = persuasion.cta.title;
+          data.body = persuasion.cta.body;
+          data.buttonLabel = persuasion.cta.buttonLabel;
+          data.note = persuasion.cta.note;
         });
         break;
       default:

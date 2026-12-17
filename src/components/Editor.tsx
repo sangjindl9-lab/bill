@@ -13,6 +13,7 @@ import {
   type ProjectBundle,
   type ReviewIssue,
 } from "@/lib/domain/types";
+import { journeyStepFor } from "@/lib/domain/persuasion";
 import FactsPanel from "./FactsPanel";
 import PhotosPanel from "./PhotosPanel";
 import ReviewPanel from "./ReviewPanel";
@@ -787,7 +788,14 @@ export default function Editor({ projectId }: { projectId: string }) {
                         data-testid={`block-item-${block.type}`}
                       >
                         <span className="idx">{index + 1}</span>
-                        <span>{BLOCK_LABEL[block.type]}</span>
+                        <span style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", wordBreak: "keep-all" }}>
+                          <span>{BLOCK_LABEL[block.type]}</span>
+                          {journeyStepFor(block.type) && (
+                            <span className="small muted" style={{ flex: "0 0 auto" }}>
+                              {journeyStepFor(block.type)!.step}/13
+                            </span>
+                          )}
+                        </span>
                         {block.recheck && <span className="chip chip-warn">재검수</span>}
                         {!block.visible && <span className="small muted">숨김</span>}
                       </button>

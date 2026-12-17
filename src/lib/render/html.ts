@@ -78,6 +78,7 @@ export function renderDetailPageHtml(input: RenderInput): string {
   const accent = palette.accent;
   const ink = palette.text;
   const inkRgb = hexTriplet(ink);
+  const accentRgb = hexTriplet(accent);
   /** 본문 보조 글자·구분선 — 팔레트 글자색을 투명도만 바꿔 쓴다(다크 테마에서도 읽힌다). */
   const soft = (alpha: number) => `rgba(${inkRgb}, ${alpha})`;
   const dark = darkPalette(palette.background);
@@ -197,6 +198,97 @@ export function renderDetailPageHtml(input: RenderInput): string {
     .notice-card { padding: ${px(22)}px; border-radius: ${px(6)}px; background: #ffffff; border: 1px solid ${soft(0.07)}; }
     .notice-card strong { display: block; font-size: calc(${px(13)}px * var(--fs, 1)); letter-spacing: 0.1em; color: ${primary}; margin-bottom: ${px(10)}px; }
     .notice-card p { font-size: calc(${px(14)}px * var(--fs, 1)); line-height: 1.68; color: ${soft(0.62)}; }
+
+    /* ─────────────── 13섹션 설득 구조 — 카드·표·문장형 섹션 ─────────────── */
+    .lead-copy { padding: 0 ${px(56)}px; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.82; color: ${soft(0.66)}; white-space: pre-line; }
+
+    /* 9. 문제 정의 — 원인 01/02/03 */
+    .ndp-problem { padding: ${px(84)}px 0; background: #ffffff; }
+    .cause-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(${px(200)}px, 1fr)); gap: ${px(12)}px; padding: 0 ${px(56)}px; margin-top: ${px(34)}px; }
+    .cause-card { padding: ${px(24)}px ${px(22)}px ${px(26)}px; border-radius: ${px(12)}px; background: ${soft(0.045)}; border: 1px solid ${soft(0.08)}; }
+    .cause-card .num { display: block; font-size: calc(${px(12)}px * var(--fs, 1)); font-weight: 800; letter-spacing: 0.2em; color: ${accent}; }
+    .cause-card h3 { margin-top: ${px(12)}px; font-size: calc(${px(19)}px * var(--fs, 1)); line-height: 1.42; letter-spacing: -0.02em; font-weight: 700; }
+    .cause-card p { margin-top: ${px(8)}px; font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.72; color: ${soft(0.62)}; white-space: pre-line; }
+
+    /* 10. 전후 이야기 — BEFORE / AFTER */
+    .ndp-story { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
+    .story-split { display: grid; grid-template-columns: 1fr 1fr; gap: ${px(10)}px; margin-top: ${px(28)}px; }
+    .story-panel { padding: ${px(26)}px ${px(22)}px ${px(28)}px; border-radius: ${px(12)}px; }
+    .story-panel .label { display: block; font-size: calc(${px(11)}px * var(--fs, 1)); letter-spacing: 0.26em; font-weight: 800; }
+    .story-panel p { margin-top: ${px(12)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.76; white-space: pre-line; }
+    .story-panel.before { background: ${soft(0.055)}; }
+    .story-panel.before .label { color: ${soft(0.42)}; }
+    .story-panel.before p { color: ${soft(0.6)}; }
+    .story-panel.after { background: rgba(${accentRgb}, 0.1); box-shadow: inset 0 0 0 1px rgba(${accentRgb}, 0.22); }
+    .story-panel.after .label { color: ${accent}; }
+    .story-panel.after p { color: ${ink}; }
+    .story-turn { margin-top: ${px(16)}px; padding: ${px(18)}px ${px(22)}px; border-left: ${px(4)}px solid ${accent}; background: ${soft(0.03)}; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.72; font-weight: 600; }
+    .story-photo { margin-top: ${px(22)}px; }
+    .story-photo img { display: block; width: 100%; height: auto; border-radius: ${px(10)}px; }
+
+    /* 11. 확인 포인트 — 체크 카드 + (직접 넣은) 후기 */
+    .ndp-proof { padding: ${px(84)}px 0; background: #ffffff; }
+    .proof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: ${px(10)}px; padding: 0 ${px(56)}px; margin-top: ${px(30)}px; }
+    .proof-card { display: flex; gap: ${px(12)}px; align-items: flex-start; padding: ${px(18)}px ${px(18)}px ${px(18)}px ${px(16)}px; border-radius: ${px(10)}px; border: 1px solid ${soft(0.1)}; }
+    .proof-card .mark { flex: 0 0 auto; width: ${px(20)}px; height: ${px(20)}px; margin-top: ${px(1)}px; border-radius: 50%; background: rgba(${accentRgb}, 0.14); color: ${accent}; font-size: calc(${px(12)}px * var(--fs, 1)); font-weight: 800; line-height: ${px(20)}px; text-align: center; }
+    .proof-card p { font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.68; font-weight: 500; }
+    .quote-list { margin: ${px(26)}px ${px(56)}px 0; }
+    .quote { padding: ${px(20)}px 0; border-top: 1px solid ${soft(0.1)}; }
+    .quote p { font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.78; color: ${soft(0.78)}; }
+    .quote .author { margin-top: ${px(10)}px; font-size: calc(${px(13)}px * var(--fs, 1)); letter-spacing: 0.04em; color: ${soft(0.45)}; }
+
+    /* 12. 만든 사람의 기준 */
+    .ndp-authority { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
+    .authority-card { margin-top: ${px(26)}px; padding: ${px(28)}px ${px(26)}px ${px(26)}px; border-radius: ${px(12)}px; background: ${soft(0.04)}; border-left: ${px(4)}px solid ${accent}; }
+    .authority-card .who { display: flex; gap: ${px(10)}px; align-items: baseline; justify-content: space-between; padding-bottom: ${px(14)}px; border-bottom: 1px solid ${soft(0.1)}; }
+    .authority-card .who strong { font-size: calc(${px(16)}px * var(--fs, 1)); font-weight: 800; letter-spacing: -0.01em; }
+    .authority-card .who span { font-size: calc(${px(13)}px * var(--fs, 1)); color: ${soft(0.5)}; }
+    .authority-card .body { margin-top: ${px(14)}px; font-size: calc(${px(16)}px * var(--fs, 1)); line-height: 1.8; color: ${soft(0.7)}; white-space: pre-line; }
+    .authority-points { list-style: none; margin: ${px(16)}px 0 0; padding: 0; }
+    .authority-points li { position: relative; padding-left: ${px(18)}px; margin-top: ${px(10)}px; font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.7; color: ${soft(0.72)}; }
+    .authority-points li::before { content: ""; position: absolute; left: 0; top: ${px(9)}px; width: ${px(6)}px; height: ${px(6)}px; border-radius: 50%; background: ${accent}; }
+
+    /* 13. 구매 안심 — 배송·교환·문의 */
+    .ndp-risk { padding: ${px(84)}px 0; background: #ffffff; }
+    .risk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(${px(190)}px, 1fr)); gap: ${px(10)}px; padding: 0 ${px(56)}px; margin-top: ${px(28)}px; }
+    .risk-card { padding: ${px(22)}px ${px(20)}px; border-radius: ${px(10)}px; border: 1px solid ${soft(0.1)}; background: ${soft(0.025)}; }
+    .risk-card .shield { display: block; font-size: calc(${px(11)}px * var(--fs, 1)); letter-spacing: 0.18em; font-weight: 800; color: ${accent}; }
+    .risk-card h3 { margin-top: ${px(10)}px; font-size: calc(${px(17)}px * var(--fs, 1)); font-weight: 700; line-height: 1.45; letter-spacing: -0.01em; }
+    .risk-card p { margin-top: ${px(8)}px; font-size: calc(${px(14)}px * var(--fs, 1)); line-height: 1.68; color: ${soft(0.62)}; white-space: pre-line; }
+    .risk-note { margin: ${px(20)}px ${px(56)}px 0; padding: ${px(16)}px ${px(18)}px; border-radius: ${px(8)}px; background: ${soft(0.04)}; font-size: calc(${px(14)}px * var(--fs, 1)); line-height: 1.7; color: ${soft(0.6)}; }
+
+    /* 14. 비교표 */
+    .ndp-compare { padding: ${px(84)}px ${px(56)}px; background: ${palette.background}; }
+    .compare-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: ${px(26)}px; }
+    .compare-table th { padding: ${px(12)}px ${px(10)}px; font-size: calc(${px(12)}px * var(--fs, 1)); letter-spacing: 0.06em; font-weight: 700; color: ${soft(0.5)}; text-align: left; border-bottom: 1px solid ${soft(0.16)}; }
+    .compare-table th.after-col { color: ${accent}; }
+    .compare-table td { padding: ${px(16)}px ${px(10)}px; border-bottom: 1px solid ${soft(0.08)}; font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.66; vertical-align: top; overflow-wrap: anywhere; }
+    .compare-table td.point { font-weight: 700; letter-spacing: -0.01em; }
+    .compare-table td.before { color: ${soft(0.48)}; }
+    .compare-table td.after { color: ${accent}; font-weight: 600; }
+
+    /* 15. 대상 필터 — 추천 / 천천히 */
+    .ndp-filter { padding: ${px(84)}px ${px(56)}px; background: #ffffff; }
+    .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: ${px(10)}px; margin-top: ${px(26)}px; }
+    .filter-col { padding: ${px(22)}px ${px(20)}px ${px(24)}px; border-radius: ${px(12)}px; }
+    .filter-col.yes { background: rgba(${accentRgb}, 0.09); }
+    .filter-col.no { background: ${soft(0.045)}; }
+    .filter-col h3 { font-size: calc(${px(15)}px * var(--fs, 1)); font-weight: 800; letter-spacing: -0.01em; }
+    .filter-col.yes h3 { color: ${accent}; }
+    .filter-col.no h3 { color: ${soft(0.62)}; }
+    .filter-col ul { list-style: none; margin: ${px(14)}px 0 0; padding: 0; }
+    .filter-col li { position: relative; padding-left: ${px(20)}px; margin-top: ${px(10)}px; font-size: calc(${px(15)}px * var(--fs, 1)); line-height: 1.66; }
+    .filter-col.yes li::before { content: "✓"; position: absolute; left: 0; top: 0; color: ${accent}; font-weight: 800; }
+    .filter-col.no li::before { content: "–"; position: absolute; left: 0; top: 0; color: ${soft(0.4)}; font-weight: 700; }
+    .filter-col.no li { color: ${soft(0.62)}; }
+
+    /* 16. 마지막 안내 (CTA) */
+    .ndp-cta { background: ${primary}; }
+    .cta-inner { padding: ${px(74)}px ${px(48)}px ${px(70)}px; background: ${primary}; text-align: center; color: #ffffff; }
+    .cta-inner h2 { font-size: calc(${px(34)}px * var(--fs, 1)); line-height: 1.3; letter-spacing: -0.03em; font-weight: 800; }
+    .cta-inner p { margin: ${px(16)}px auto 0; max-width: ${px(560)}px; font-size: calc(${px(17)}px * var(--fs, 1)); line-height: 1.78; color: rgba(255,255,255,0.84); white-space: pre-line; }
+    .cta-button { display: inline-block; margin-top: ${px(28)}px; padding: ${px(16)}px ${px(40)}px; border-radius: ${px(999)}px; background: ${accent}; color: #ffffff; font-size: calc(${px(17)}px * var(--fs, 1)); font-weight: 800; letter-spacing: -0.01em; }
+    .cta-note { margin-top: ${px(14)}px; font-size: calc(${px(13)}px * var(--fs, 1)); line-height: 1.6; color: rgba(255,255,255,0.6); }
 
     /* 편집 화면에서만 쓰는 클릭 안내 (내보내기 HTML 에는 들어가지 않는다) */
     .ndp-editor [data-block-id] { cursor: pointer; }
@@ -402,9 +494,10 @@ function blockShell(
   const padding = Math.max(0, Math.min(160, style.paddingY));
   const align = style.align === "center" ? "center" : style.align === "right" ? "right" : "left";
   const fontScale = Math.min(1.5, Math.max(0.7, Number(style.fontScale ?? 1) || 1));
-  // 표지(hero)는 사진을 화면 폭에 꽉 채우므로 위아래 여백을 두지 않는다. 카드형은 여백을 둔다.
-  const heroFull = extraClass.includes("ndp-hero") && !extraClass.includes("ndp-hero-card");
-  const paddingStyle = heroFull ? "padding-top:0;padding-bottom:0;" : `padding-top:${px(padding)}px;padding-bottom:${px(padding)}px;`;
+  // 표지(hero)는 사진을 화면 폭에 꽉 채우고, 마지막 안내(cta)는 색면을 폭에 꽉 채운다.
+  const fullBleed =
+    (extraClass.includes("ndp-hero") && !extraClass.includes("ndp-hero-card")) || extraClass.includes("ndp-cta");
+  const paddingStyle = fullBleed ? "padding-top:0;padding-bottom:0;" : `padding-top:${px(padding)}px;padding-bottom:${px(padding)}px;`;
   return `<section class="ndp-block ${extraClass}" data-block-id="${escapeHtml(block.id)}" data-block-type="${block.type}" style="background:${background};color:${textColor};--fs:${fontScale};${paddingStyle}text-align:${align}">
 ${inner}
 </section>`;
@@ -562,6 +655,121 @@ function renderBlock(block: AnyBlock, input: RenderInput, px: (value: number) =>
       const inner = `<div class="section-head"><span class="kicker">Q&amp;A</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${qa}${notices ? `<div class="notice-grid">${notices}</div>` : ""}`;
       return blockShell(block, inner, "ndp-faq", px);
     }
+    case "problem": {
+      const causes = block.data.causes.length
+        ? `<div class="cause-grid">${block.data.causes
+            .map(
+              (cause, index) =>
+                `<div class="cause-card"><span class="num">0${index + 1}</span><h3${f(`causes.${index}.title`)}>${escapeHtml(cause.title)}</h3>${
+                  cause.body ? `<p${f(`causes.${index}.body`)}>${escapeHtml(cause.body)}</p>` : ""
+                }</div>`,
+            )
+            .join("")}</div>`
+        : "";
+      const inner = `<div class="section-head"><span class="kicker">PROBLEM</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${
+        block.data.body ? `<div class="lead-copy"${f("body")}>${escapeHtml(block.data.body)}</div>` : ""
+      }${causes}`;
+      return blockShell(block, inner, "ndp-problem", px);
+    }
+    case "story": {
+      const image = photoSrc(input, block.data.photoId);
+      const photo = image ? `<figure class="story-photo">${imageTag(image, block.data.title || "사용 모습")}</figure>` : "";
+      const turn = block.data.turn ? `<div class="story-turn"${f("turn")}>${escapeHtml(block.data.turn)}</div>` : "";
+      const inner = `<div class="section-head"><span class="kicker">STORY</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>
+        <div class="story-split">
+          <div class="story-panel before"><span class="label"${f("beforeLabel")}>${escapeHtml(block.data.beforeLabel)}</span><p${f("beforeBody")}>${escapeHtml(block.data.beforeBody)}</p></div>
+          <div class="story-panel after"><span class="label"${f("afterLabel")}>${escapeHtml(block.data.afterLabel)}</span><p${f("afterBody")}>${escapeHtml(block.data.afterBody)}</p></div>
+        </div>
+        ${turn}${photo}`;
+      return blockShell(block, inner, "ndp-story", px);
+    }
+    case "proof": {
+      const highlights = block.data.highlights.length
+        ? `<div class="proof-grid">${block.data.highlights
+            .map((item, index) => `<div class="proof-card"><span class="mark">✓</span><p${f(`highlights.${index}`)}>${escapeHtml(item)}</p></div>`)
+            .join("")}</div>`
+        : "";
+      const quotes = block.data.quotes.length
+        ? `<div class="quote-list">${block.data.quotes
+            .map(
+              (quote, index) =>
+                `<div class="quote"><p${f(`quotes.${index}.quote`)}>“${escapeHtml(quote.quote)}”</p>${
+                  quote.author ? `<div class="author"${f(`quotes.${index}.author`)}>${escapeHtml(quote.author)}</div>` : ""
+                }</div>`,
+            )
+            .join("")}</div>`
+        : "";
+      const empty = !highlights && !quotes ? `<div class="ndp-empty">확인 포인트를 입력해 주세요</div>` : "";
+      const inner = `<div class="section-head"><span class="kicker">PROOF</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2>${
+        block.data.body ? `<p${f("body")}>${escapeHtml(block.data.body)}</p>` : ""
+      }</div>${highlights}${quotes}${empty}`;
+      return blockShell(block, inner, "ndp-proof", px);
+    }
+    case "authority": {
+      const who =
+        block.data.name || block.data.role
+          ? `<div class="who"><strong${f("name")}>${escapeHtml(block.data.name)}</strong><span${f("role")}>${escapeHtml(block.data.role)}</span></div>`
+          : "";
+      const points = block.data.points.length
+        ? `<ul class="authority-points">${block.data.points.map((item, index) => `<li${f(`points.${index}`)}>${escapeHtml(item)}</li>`).join("")}</ul>`
+        : "";
+      const inner = `<div class="section-head"><span class="kicker">BRAND</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>
+        <div class="authority-card">${who}${block.data.body ? `<p class="body"${f("body")}>${escapeHtml(block.data.body)}</p>` : ""}${points}</div>`;
+      return blockShell(block, inner, "ndp-authority", px);
+    }
+    case "risk": {
+      const items = block.data.items.length
+        ? `<div class="risk-grid">${block.data.items
+            .map(
+              (item, index) =>
+                `<div class="risk-card"><span class="shield">CHECK 0${index + 1}</span><h3${f(`items.${index}.title`)}>${escapeHtml(item.title)}</h3>${
+                  item.body ? `<p${f(`items.${index}.body`)}>${escapeHtml(item.body)}</p>` : ""
+                }</div>`,
+            )
+            .join("")}</div>`
+        : "";
+      const note = block.data.note ? `<div class="risk-note"${f("note")}>${escapeHtml(block.data.note)}</div>` : "";
+      const inner = `<div class="section-head"><span class="kicker">GUARANTEE</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2>${
+        block.data.body ? `<p${f("body")}>${escapeHtml(block.data.body)}</p>` : ""
+      }</div>${items}${note}`;
+      return blockShell(block, inner, "ndp-risk", px);
+    }
+    case "compare": {
+      if (block.data.rows.length === 0) {
+        return blockShell(block, `<div class="section-head"><span class="kicker">COMPARE</span><h2>${escapeHtml(block.data.title)}</h2></div><div class="ndp-empty">비교 항목을 입력해 주세요</div>`, "ndp-compare", px);
+      }
+      const rows = `<table class="compare-table"><colgroup><col style="width:26%" /><col /><col /></colgroup><thead><tr><th scope="col">항목</th><th scope="col"><span${f("beforeLabel")}>${escapeHtml(block.data.beforeLabel)}</span></th><th scope="col" class="after-col"><span${f("afterLabel")}>${escapeHtml(block.data.afterLabel)}</span></th></tr></thead><tbody>${block.data.rows
+        .map(
+          (row, index) =>
+            `<tr><td class="point"${f(`rows.${index}.point`)}>${escapeHtml(row.point)}</td><td class="before"${f(`rows.${index}.before`)}>${escapeHtml(row.before)}</td><td class="after"${f(`rows.${index}.after`)}>${escapeHtml(row.after)}</td></tr>`,
+        )
+        .join("")}</tbody></table>`;
+      const inner = `<div class="section-head"><span class="kicker">COMPARE</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>${rows}`;
+      return blockShell(block, inner, "ndp-compare", px);
+    }
+    case "filter": {
+      const yes = block.data.recommend.length
+        ? `<ul>${block.data.recommend.map((item, index) => `<li${f(`recommend.${index}`)}>${escapeHtml(item)}</li>`).join("")}</ul>`
+        : "";
+      const no = block.data.caution.length
+        ? `<ul>${block.data.caution.map((item, index) => `<li${f(`caution.${index}`)}>${escapeHtml(item)}</li>`).join("")}</ul>`
+        : "";
+      const inner = `<div class="section-head"><span class="kicker">FOR YOU</span><h2${f("title")}>${escapeHtml(block.data.title)}</h2></div>
+        <div class="filter-grid">
+          <div class="filter-col yes"><h3${f("recommendTitle")}>${escapeHtml(block.data.recommendTitle)}</h3>${yes}</div>
+          <div class="filter-col no"><h3${f("cautionTitle")}>${escapeHtml(block.data.cautionTitle)}</h3>${no}</div>
+        </div>`;
+      return blockShell(block, inner, "ndp-filter", px);
+    }
+    case "cta": {
+      const inner = `<div class="cta-inner">
+        <h2${f("title")}>${escapeHtml(block.data.title)}</h2>
+        ${block.data.body ? `<p${f("body")}>${escapeHtml(block.data.body)}</p>` : ""}
+        <div class="cta-button"${f("buttonLabel")}>${escapeHtml(block.data.buttonLabel)}</div>
+        ${block.data.note ? `<div class="cta-note"${f("note")}>${escapeHtml(block.data.note)}</div>` : ""}
+      </div>`;
+      return blockShell(block, inner, "ndp-cta", px);
+    }
     default:
       return "";
   }
@@ -589,6 +797,22 @@ export function snippetForBlock(block: AnyBlock): string {
     case "usage":
       return block.data.title;
     case "spec":
+      return block.data.title;
+    case "problem":
+      return block.data.title;
+    case "story":
+      return block.data.title;
+    case "proof":
+      return block.data.title;
+    case "authority":
+      return block.data.title;
+    case "risk":
+      return block.data.title;
+    case "compare":
+      return block.data.title;
+    case "filter":
+      return block.data.title;
+    case "cta":
       return block.data.title;
     case "components":
       return block.data.title;

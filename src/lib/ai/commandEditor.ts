@@ -233,7 +233,7 @@ export async function runCommand(
     return {
       runId,
       instruction: clean,
-      message: `${getTemplate(target).name} 템플릿으로 전체 디자인을 바꿨습니다. 색감·여백·서체 위계·섹션 순서가 함께 바뀌었고, 되돌리기로 한 번에 복구할 수 있습니다.`,
+      message: `${getTemplate(target).name} 템플릿으로 전체 디자인을 바꿨습니다. 색감·여백·서체 위계가 함께 바뀌었고, 섹션 순서는 13섹션 설득 흐름(Hero → Pain → … → CTA)을 그대로 따릅니다. 되돌리기로 한 번에 복구할 수 있습니다.`,
       changes: switched.changes,
       skipped: switched.skipped,
       provider: "template_preset",

@@ -13,6 +13,7 @@ import {
 } from "./providers";
 import type { ProductAnalysis } from "./productAnalysis";
 import { buildCategoryPlan } from "@/lib/domain/productCategory";
+import { journeyPromptBlock } from "@/lib/domain/persuasion";
 
 /**
  * 한국 쇼핑몰(쿠팡·스마트스토어·무신사) 톤의 세일즈 카피를 만든다.
@@ -33,7 +34,112 @@ export interface SalesCopy {
   shipping: string;
   exchange: string;
   keywords: string[];
+  /** 13섹션 설득 구조의 나머지 섹션 — 없으면 분석 결과로 기본값을 채운다. */
+  persuasion?: PersuasionCopy;
 }
+
+/**
+ * 13섹션 설득 구조 중 카피가 필요한 섹션.
+ * hero·hook(pain)·points(benefits)·usage(how)·gallery(solution 제목)는 기존 키를 그대로 쓴다.
+ */
+export interface PersuasionCopy {
+  problem: { title: string; body: string; causes: { title: string; body: string }[] };
+  story: {
+    title: string;
+    beforeLabel: string;
+    beforeBody: string;
+    afterLabel: string;
+    afterBody: string;
+    turn: string;
+  };
+  solution: { title: string };
+  proof: { title: string; body: string; highlights: string[] };
+  authority: { title: string; body: string; name: string; role: string; points: string[] };
+  compare: {
+    title: string;
+    beforeLabel: string;
+    afterLabel: string;
+    rows: { point: string; before: string; after: string }[];
+  };
+  filter: {
+    title: string;
+    recommendTitle: string;
+    recommend: string[];
+    cautionTitle: string;
+    caution: string[];
+  };
+  risk: { title: string; body: string; items: { title: string; body: string }[]; note: string };
+  cta: { title: string; body: string; buttonLabel: string; note: string };
+}
+
+const persuasionSchema = z.object({
+  problem: z.object({
+    title: z.string().max(80).default(""),
+    body: z.string().max(600).default(""),
+    causes: z
+      .array(z.object({ title: z.string().max(60).default(""), body: z.string().max(300).default("") }))
+      .max(4)
+      .default([]),
+  }),
+  story: z.object({
+    title: z.string().max(80).default(""),
+    beforeLabel: z.string().max(24).default("BEFORE"),
+    beforeBody: z.string().max(400).default(""),
+    afterLabel: z.string().max(24).default("AFTER"),
+    afterBody: z.string().max(400).default(""),
+    turn: z.string().max(200).default(""),
+  }),
+  solution: z.object({ title: z.string().max(80).default("") }),
+  proof: z.object({
+    title: z.string().max(80).default(""),
+    body: z.string().max(600).default(""),
+    highlights: z.array(z.string().max(120)).max(5).default([]),
+  }),
+  authority: z.object({
+    title: z.string().max(80).default(""),
+    body: z.string().max(600).default(""),
+    name: z.string().max(40).default(""),
+    role: z.string().max(60).default(""),
+    points: z.array(z.string().max(120)).max(5).default([]),
+  }),
+  compare: z.object({
+    title: z.string().max(80).default(""),
+    beforeLabel: z.string().max(24).default("흔히 겪는 경우"),
+    afterLabel: z.string().max(24).default("이 제품"),
+    rows: z
+      .array(
+        z.object({
+          point: z.string().max(40).default(""),
+          before: z.string().max(160).default(""),
+          after: z.string().max(160).default(""),
+        }),
+      )
+      .max(6)
+      .default([]),
+  }),
+  filter: z.object({
+    title: z.string().max(80).default(""),
+    recommendTitle: z.string().max(40).default("이런 분께 맞아요"),
+    recommend: z.array(z.string().max(120)).max(4).default([]),
+    cautionTitle: z.string().max(40).default("이런 분은 천천히 보세요"),
+    caution: z.array(z.string().max(120)).max(4).default([]),
+  }),
+  risk: z.object({
+    title: z.string().max(80).default(""),
+    body: z.string().max(400).default(""),
+    items: z
+      .array(z.object({ title: z.string().max(60).default(""), body: z.string().max(300).default("") }))
+      .max(4)
+      .default([]),
+    note: z.string().max(300).default(""),
+  }),
+  cta: z.object({
+    title: z.string().max(80).default(""),
+    body: z.string().max(400).default(""),
+    buttonLabel: z.string().max(30).default("장바구니 담기"),
+    note: z.string().max(200).default(""),
+  }),
+});
 
 const copySchema = z.object({
   hero: z.object({ badge: z.string().max(40).default(""), headline: z.string().min(2).max(120), subheading: z.string().max(300).default("") }),
@@ -48,6 +154,7 @@ const copySchema = z.object({
   shipping: z.string().max(400).default(""),
   exchange: z.string().max(400).default(""),
   keywords: z.array(z.string().max(30)).max(20).default([]),
+  persuasion: persuasionSchema.optional(),
 });
 
 export const COPY_SYSTEM = [
@@ -69,7 +176,17 @@ export const COPY_SYSTEM = [
   "- spec: 사진에서 확인되거나 사실로 주어진 항목만. 없으면 빈 배열.",
   "- components: 구성품. 모르면 빈 배열. cautions: 세탁·보관 등 일반적인 주의 2~3개.",
   "- faq: 실제 구매자가 물을 질문 3~4개와 답. 사이즈·소재·관리·배송 관련. 배송/교환은 판매처 정책에 따라 달라질 수 있다고 안내.",
-  '반환 JSON: {"hero":{"badge":"","headline":"","subheading":""},"hook":{"eyebrow":"","title":"","body":"","bullets":[],"detailTitle":"","detailBody":""},"points":[{"tag":"","title":"","body":""}],"usage":{"title":"","steps":[]},"styling":{"title":"","body":""},"spec":[{"label":"","value":""}],"components":[],"cautions":[],"faq":[{"q":"","a":""}],"shipping":"","exchange":"","keywords":[]}',
+  "",
+  "이 상세페이지는 한국형 13섹션 설득 구조를 따른다. 아래 섹션 지침대로 persuasion 객체를 채운다.",
+  journeyPromptBlock(),
+  "",
+  "추가 금지 사항(법과 신뢰 문제):",
+  "- proof.quotes(실제 후기)는 네가 쓰지 않는다. 비워 둔다. highlights 에는 사진에서 확인되는 특징만 적는다.",
+  "- 비교(compare)의 before 는 '흔히 겪는 상황'만 쓴다. 특정 브랜드·경쟁 제품을 지목해 깎아내리지 않는다.",
+  "- filter.caution(맞지 않는 경우)은 솔직하게 2~3개 쓴다. 모두에게 좋은 제품처럼 쓰지 않는다.",
+  "- risk 의 기간·조건 숫자는 승인된 사실에 있을 때만 쓴다. 없으면 '판매처 안내 확인'으로 쓴다.",
+  "- cta 에 가짜 마감·재고·할인율을 쓰지 않는다.",
+  '반환 JSON: {"hero":{"badge":"","headline":"","subheading":""},"hook":{"eyebrow":"","title":"","body":"","bullets":[],"detailTitle":"","detailBody":""},"points":[{"tag":"","title":"","body":""}],"usage":{"title":"","steps":[]},"styling":{"title":"","body":""},"spec":[{"label":"","value":""}],"components":[],"cautions":[],"faq":[{"q":"","a":""}],"shipping":"","exchange":"","keywords":[],"persuasion":{"problem":{"title":"","body":"","causes":[{"title":"","body":""}]},"story":{"title":"","beforeLabel":"BEFORE","beforeBody":"","afterLabel":"AFTER","afterBody":"","turn":""},"solution":{"title":""},"proof":{"title":"","body":"","highlights":[]},"authority":{"title":"","body":"","name":"","role":"","points":[]},"compare":{"title":"","beforeLabel":"흔히 겪는 경우","afterLabel":"이 제품","rows":[{"point":"","before":"","after":""}]},"filter":{"title":"","recommendTitle":"","recommend":[],"cautionTitle":"","caution":[]},"risk":{"title":"","body":"","items":[{"title":"","body":""}],"note":""},"cta":{"title":"","body":"","buttonLabel":"","note":""}}}',
 ].join("\n");
 
 const CLAIM_REPLACEMENTS: [RegExp, string][] = [
@@ -125,6 +242,77 @@ function clip(value: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`;
 }
 
+function sanitizePersuasion(persuasion: PersuasionCopy, text: (value: string) => string): PersuasionCopy {
+  const clipAll = (items: string[], max: number) =>
+    items.map((item) => clip(text(item), max)).filter(Boolean);
+  return {
+    problem: {
+      title: clip(text(persuasion.problem.title), 80),
+      body: clip(text(persuasion.problem.body), 600),
+      causes: persuasion.problem.causes
+        .map((cause) => ({ title: clip(text(cause.title), 60), body: clip(text(cause.body), 300) }))
+        .filter((cause) => cause.title)
+        .slice(0, 4),
+    },
+    story: {
+      title: clip(text(persuasion.story.title), 80),
+      beforeLabel: clip(text(persuasion.story.beforeLabel) || "BEFORE", 24),
+      beforeBody: clip(text(persuasion.story.beforeBody), 400),
+      afterLabel: clip(text(persuasion.story.afterLabel) || "AFTER", 24),
+      afterBody: clip(text(persuasion.story.afterBody), 400),
+      turn: clip(text(persuasion.story.turn), 200),
+    },
+    solution: { title: clip(text(persuasion.solution.title), 80) },
+    proof: {
+      title: clip(text(persuasion.proof.title), 80),
+      body: clip(text(persuasion.proof.body), 600),
+      highlights: clipAll(persuasion.proof.highlights, 120).slice(0, 5),
+    },
+    authority: {
+      title: clip(text(persuasion.authority.title), 80),
+      body: clip(text(persuasion.authority.body), 600),
+      name: clip(text(persuasion.authority.name), 40),
+      role: clip(text(persuasion.authority.role), 60),
+      points: clipAll(persuasion.authority.points, 120).slice(0, 5),
+    },
+    compare: {
+      title: clip(text(persuasion.compare.title), 80),
+      beforeLabel: clip(text(persuasion.compare.beforeLabel) || "흔히 겪는 경우", 24),
+      afterLabel: clip(text(persuasion.compare.afterLabel) || "이 제품", 24),
+      rows: persuasion.compare.rows
+        .map((row) => ({
+          point: clip(text(row.point), 40),
+          before: clip(text(row.before), 160),
+          after: clip(text(row.after), 160),
+        }))
+        .filter((row) => row.point && row.after)
+        .slice(0, 6),
+    },
+    filter: {
+      title: clip(text(persuasion.filter.title), 80),
+      recommendTitle: clip(text(persuasion.filter.recommendTitle) || "이런 분께 맞아요", 40),
+      recommend: clipAll(persuasion.filter.recommend, 120).slice(0, 4),
+      cautionTitle: clip(text(persuasion.filter.cautionTitle) || "이런 분은 천천히 보세요", 40),
+      caution: clipAll(persuasion.filter.caution, 120).slice(0, 4),
+    },
+    risk: {
+      title: clip(text(persuasion.risk.title), 80),
+      body: clip(text(persuasion.risk.body), 400),
+      items: persuasion.risk.items
+        .map((item) => ({ title: clip(text(item.title), 60), body: clip(text(item.body), 300) }))
+        .filter((item) => item.title)
+        .slice(0, 4),
+      note: clip(text(persuasion.risk.note), 300),
+    },
+    cta: {
+      title: clip(text(persuasion.cta.title), 80),
+      body: clip(text(persuasion.cta.body), 400),
+      buttonLabel: clip(text(persuasion.cta.buttonLabel) || "장바구니 담기", 30),
+      note: clip(text(persuasion.cta.note), 200),
+    },
+  };
+}
+
 export function sanitizeCopy(copy: SalesCopy, facts: Fact[], brandKit: BrandKit | null): SalesCopy {
   const approved = approvedText(facts, brandKit);
   const text = (value: string) => sanitizeCopyText(value, approved);
@@ -162,6 +350,7 @@ export function sanitizeCopy(copy: SalesCopy, facts: Fact[], brandKit: BrandKit 
     shipping: clip(text(copy.shipping), 400),
     exchange: clip(text(copy.exchange), 400),
     keywords: copy.keywords.map((item) => clip(text(item), 30)).filter(Boolean).slice(0, 20),
+    persuasion: copy.persuasion ? sanitizePersuasion(copy.persuasion, text) : undefined,
   };
 }
 

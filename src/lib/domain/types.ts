@@ -161,14 +161,22 @@ export interface PhotoDerivative {
 /* ────────────────────────────── 블록 ────────────────────────────── */
 
 export const BLOCK_TYPES = [
-  "hero", // 대표 이미지
-  "hook", // 후킹·공감 (고객 고민 자극)
-  "points", // 구매 포인트
-  "gallery", // 사진·확대 컷
-  "usage", // 사용법
+  "hero", // 1 Hero — 대표 이미지
+  "hook", // 2 Pain — 후킹·공감 (고객 고민 자극)
+  "problem", // 3 Problem — 문제 정의 (원인 정리)
+  "story", // 4 Story — 전후 이야기 (Before→After)
+  "gallery", // 5 Solution — 사진·확대 컷
+  "usage", // 6 How — 사용법
+  "proof", // 7 Proof — 확인 포인트 (사회적 증거)
+  "authority", // 8 Authority — 만든 사람의 기준
+  "points", // 9 Benefits — 구매 포인트
   "spec", // 옵션·스펙표
+  "risk", // 10 Risk — 구매 안심 (배송·교환·문의)
+  "compare", // 11 Compare — 비교표
+  "filter", // 12 Filter — 대상 필터 (이런 분께)
   "components", // 구성품·주의사항
   "faq", // FAQ·배송/교환
+  "cta", // 13 CTA — 마지막 안내
   "banner", // 고정 배너 (이벤트·공지·안내 이미지)
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
@@ -176,12 +184,20 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
 export const BLOCK_LABEL: Record<BlockType, string> = {
   hero: "대표 이미지",
   hook: "후킹·공감",
+  problem: "문제 정의",
+  story: "전후 이야기",
   points: "구매 포인트",
   gallery: "사진·확대 컷",
   usage: "사용법",
   spec: "옵션·스펙표",
+  proof: "확인 포인트",
+  authority: "브랜드 기준",
+  risk: "구매 안심",
+  compare: "비교표",
+  filter: "대상 필터",
   components: "구성품·주의사항",
   faq: "FAQ·배송/교환",
+  cta: "마지막 안내",
   banner: "고정 배너",
 };
 
@@ -221,6 +237,89 @@ const pointsDataSchema = z.object({
     )
     .max(8)
     .default([]),
+});
+
+const problemDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  body: z.string().max(600).default(""),
+  /** 원인 01/02/03 — 상황 설명이지 다른 제품 비방이 아니다 */
+  causes: z
+    .array(z.object({ title: z.string().max(60).default(""), body: z.string().max(300).default("") }))
+    .max(4)
+    .default([]),
+});
+
+const storyDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  beforeLabel: z.string().max(24).default("BEFORE"),
+  beforeBody: z.string().max(400).default(""),
+  afterLabel: z.string().max(24).default("AFTER"),
+  afterBody: z.string().max(400).default(""),
+  /** 두 장면을 잇는 전환 한 줄 */
+  turn: z.string().max(200).default(""),
+  /** 전후 장면에 곁들일 사진 (선택) */
+  photoId: z.string().nullable().default(null),
+});
+
+const proofDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  body: z.string().max(600).default(""),
+  /** 사진·사실로 확인되는 점 — 지어낸 후기가 아니다 */
+  highlights: z.array(z.string().max(120)).max(5).default([]),
+  /** 판매자가 직접 넣는 실제 후기 — AI 는 비워 둔다 */
+  quotes: z
+    .array(z.object({ quote: z.string().max(200).default(""), author: z.string().max(40).default("") }))
+    .max(3)
+    .default([]),
+});
+
+const authorityDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  body: z.string().max(600).default(""),
+  name: z.string().max(40).default(""),
+  role: z.string().max(60).default(""),
+  points: z.array(z.string().max(120)).max(5).default([]),
+});
+
+const riskDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  body: z.string().max(400).default(""),
+  items: z
+    .array(z.object({ title: z.string().max(60).default(""), body: z.string().max(300).default("") }))
+    .max(4)
+    .default([]),
+  note: z.string().max(300).default(""),
+});
+
+const compareDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  beforeLabel: z.string().max(24).default("흔히 겪는 경우"),
+  afterLabel: z.string().max(24).default("이 제품"),
+  rows: z
+    .array(
+      z.object({
+        point: z.string().max(40).default(""),
+        before: z.string().max(160).default(""),
+        after: z.string().max(160).default(""),
+      }),
+    )
+    .max(6)
+    .default([]),
+});
+
+const filterDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  recommendTitle: z.string().max(40).default("이런 분께 맞아요"),
+  recommend: z.array(z.string().max(120)).max(4).default([]),
+  cautionTitle: z.string().max(40).default("이런 분은 천천히 보세요"),
+  caution: z.array(z.string().max(120)).max(4).default([]),
+});
+
+const ctaDataSchema = z.object({
+  title: z.string().max(80).default(""),
+  body: z.string().max(400).default(""),
+  buttonLabel: z.string().max(30).default("장바구니 담기"),
+  note: z.string().max(200).default(""),
 });
 
 const bannerDataSchema = z.object({
@@ -288,24 +387,40 @@ const faqDataSchema = z.object({
 export const BLOCK_DATA_SCHEMAS = {
   hero: heroDataSchema,
   hook: hookDataSchema,
+  problem: problemDataSchema,
+  story: storyDataSchema,
   points: pointsDataSchema,
   gallery: galleryDataSchema,
   usage: usageDataSchema,
   spec: specDataSchema,
+  proof: proofDataSchema,
+  authority: authorityDataSchema,
+  risk: riskDataSchema,
+  compare: compareDataSchema,
+  filter: filterDataSchema,
   components: componentsDataSchema,
   faq: faqDataSchema,
+  cta: ctaDataSchema,
   banner: bannerDataSchema,
 } as const;
 
 export type BlockData = {
   hero: z.infer<typeof heroDataSchema>;
   hook: z.infer<typeof hookDataSchema>;
+  problem: z.infer<typeof problemDataSchema>;
+  story: z.infer<typeof storyDataSchema>;
   points: z.infer<typeof pointsDataSchema>;
   gallery: z.infer<typeof galleryDataSchema>;
   usage: z.infer<typeof usageDataSchema>;
   spec: z.infer<typeof specDataSchema>;
+  proof: z.infer<typeof proofDataSchema>;
+  authority: z.infer<typeof authorityDataSchema>;
+  risk: z.infer<typeof riskDataSchema>;
+  compare: z.infer<typeof compareDataSchema>;
+  filter: z.infer<typeof filterDataSchema>;
   components: z.infer<typeof componentsDataSchema>;
   faq: z.infer<typeof faqDataSchema>;
+  cta: z.infer<typeof ctaDataSchema>;
   banner: z.infer<typeof bannerDataSchema>;
 };
 
@@ -415,6 +530,8 @@ export interface OutputRecord {
   kind:
     | "jpg"
     | "png"
+    | "combined"
+    | "combined_png"
     | "sections_zip"
     | "split_zip"
     | "html_zip"
