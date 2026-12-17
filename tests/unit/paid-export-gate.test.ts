@@ -114,6 +114,21 @@ describe("무료 체험 — 내보내기·다운로드 차단", () => {
     expect(allowed.status).toBe(201);
   }, 120_000);
 
+  it("세로 합본(combined) 내보내기도 무료 회원에게는 402 로 막힌다", async () => {
+    const { user, project } = await memberWithProject();
+    for (const kind of ["combined", "combined_png"]) {
+      const request = memberRequest(`http://localhost/api/projects/${project.id}/export`, user.id, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind, draft: true }),
+      });
+      const response = await exportRoute.POST(request, { params: Promise.resolve({ id: project.id }) });
+      expect(response.status).toBe(402);
+      const payload = (await response.json()) as { code: string };
+      expect(payload.code).toBe(PAID_EXPORT_CODE);
+    }
+  }, 120_000);
+
   it("출력물 다운로드 API 도 무료 회원에게 402 를 돌려준다", async () => {
     const { repos, user, project } = await memberWithProject();
     repos.outputs.insert({
